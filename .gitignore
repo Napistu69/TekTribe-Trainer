@@ -15,6 +15,10 @@ build/
 .env
 .env.local
 .env.production
+# Secrets / deploy credentials
+.fly_token
+*.token
+.fly/
 
 # IDE
 .vscode/
