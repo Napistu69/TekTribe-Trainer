@@ -1,0 +1,35 @@
+# Docker build context = backend/ (fly deploy runs from backend/).
+# Dockerfile stays in the context so `docker build -f Dockerfile .` can read it.
+.git
+.gitignore
+.fly*
+.fly_token
+*.token
+.env
+.env.*
+!.env.example
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage/
+htmlcov/
+*.log
+tests/
+pytest.ini
+# Render-only startup and ad hoc schema-fix scripts; Fly uses the release command instead.
+start.sh
+scripts/
+.dockerignore
+fly.toml
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
