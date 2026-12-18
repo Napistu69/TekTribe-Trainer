@@ -1,4 +1,6 @@
 """Authentication API router."""
+import logging
+
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -6,6 +8,8 @@ from app.core.database import get_db
 from app.core.security import create_session_token, verify_session_token
 from app.schemas import AuthResponse, LoginRequest, UserResponse
 from app.services import session_service, user_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -46,10 +50,11 @@ async def login(
         )
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception:
+        logger.exception("Unexpected error during login")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Login error: {str(e)}",
+            detail="Authentication failed",
         )
 
 

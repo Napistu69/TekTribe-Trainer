@@ -1,7 +1,11 @@
 """FastAPI application entry point."""
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger(__name__)
 
 from app.api.auth import router as auth_router
 from app.api.eggs import router as eggs_router
@@ -59,9 +63,10 @@ def _error_cors_headers(request: Request) -> dict[str, str]:
 # Global exception handler to ensure CORS headers on error responses
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    logger.exception("Unhandled exception", exc_info=exc)
     return JSONResponse(
         status_code=500,
-        content={"detail": f"Internal error: {str(exc)}"},
+        content={"detail": "Internal server error"},
         headers=_error_cors_headers(request),
     )
 
