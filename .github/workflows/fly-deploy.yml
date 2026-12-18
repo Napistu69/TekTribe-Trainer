@@ -1,0 +1,40 @@
+name: Deploy Backend to Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - ".github/workflows/fly-deploy.yml"
+  workflow_dispatch:
+
+# release_command in backend/fly.toml runs `alembic upgrade head` before the
+# machine rollout. Never cancel a deploy that is already applying migrations.
+concurrency:
+  group: fly-deploy-tektribe-trainer
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Check FLY_API_TOKEN
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "::error title=Missing FLY_API_TOKEN::FLY_API_TOKEN is unset or empty. Generate a scoped deploy token with: fly tokens create deploy -x 999999h -a tektribe-trainer — then add it as a repository secret named FLY_API_TOKEN (GitHub → Napistu69/TekTribe-Trainer → Settings → Secrets and variables → Actions → New repository secret)."
+            exit 1
+          fi
+
+      - name: Deploy backend to Fly.io
+        working-directory: backend
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only
