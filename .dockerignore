@@ -1,0 +1,29 @@
+# Only used if a Docker build is run from the repo root.
+# The Fly build context is backend/ (see backend/.dockerignore and backend/fly.toml).
+.git
+.gitignore
+.hermes
+.fly*
+.fly_token
+*.token
+**/.env
+**/.env.*
+!**/.env.example
+**/__pycache__/
+**/*.pyc
+**/.venv/
+**/venv/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+frontend/
+shared/
+hermes-verify-scaffold.py
+tests/
+backend/tests/
+backend/start.sh
+start.sh
+backend/scripts/
+**/node_modules/
+**/dist/
+**/*.log

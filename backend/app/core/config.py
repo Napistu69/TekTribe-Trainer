@@ -3,6 +3,17 @@ import os
 from pydantic_settings import BaseSettings
 
 
+# Browser origins allowed to call the API with credentials.
+# CORS_ORIGINS (comma-separated) is merged on top of this list.
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "https://napisnest.com",
+    "https://www.napisnest.com",
+    "https://tektribe-trainer.vercel.app",
+    "https://tektribe-trainer.pages.dev",
+)
+
+
 class Settings(BaseSettings):
     """Environment-based configuration."""
     
@@ -15,6 +26,9 @@ class Settings(BaseSettings):
     # Security
     secret_key: str = "change-me-in-production"
     session_ttl_hours: int = 24
+
+    # Extra browser origins, comma-separated. Merged into DEFAULT_CORS_ORIGINS.
+    cors_origins: str = ""
     
     # Game settings
     lockdown_min_imprint: int = 0
@@ -28,3 +42,22 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+def merge_cors_origins(extra: str | None = None) -> list[str]:
+    """Built-in CORS allowlist plus comma-separated extras.
+
+    Blank entries are dropped. An extra that repeats a default is kept once.
+    `extra` defaults to the CORS_ORIGINS setting.
+    """
+    if extra is None:
+        extra = settings.cors_origins
+    origins: list[str] = []
+    seen: set[str] = set()
+    for origin in (*DEFAULT_CORS_ORIGINS, *extra.split(",")):
+        cleaned = origin.strip()
+        if not cleaned or cleaned in seen:
+            continue
+        seen.add(cleaned)
+        origins.append(cleaned)
+    return origins

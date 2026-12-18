@@ -1,0 +1,52 @@
+# TekTribe Trainer API — Fly.io config.
+# Run fly commands from backend/ so the Docker build context is backend/
+# (see backend/.dockerignore). Do not commit secrets in this file.
+#
+# Fresh start: Fly does not carry Render data. release_command applies the
+# full Alembic chain on an empty database (02af346352f7 -> a1b2c3d4e5f6 -> b7c1d2e3f4a5).
+#
+# SECRETS — set with `fly secrets set`, never in this file.
+# Names match backend/app/core/config.py:
+#   DATABASE_URL   required. Must be postgresql+asyncpg://...
+#                  (Fly Postgres attach often writes postgres:// or postgresql:// — rewrite the scheme.)
+#   REDIS_URL      required. Sessions live in Redis; sign-in fails if Redis is unreachable.
+#   SECRET_KEY     required. Signs session JWTs. The code default is "change-me-in-production".
+#                  (There is no JWT_SECRET setting in this repo.)
+#   CORS_ORIGINS   optional. Comma-separated extra browser origins merged into the default
+#                  allowlist (localhost:5173, napisnest.com, www.napisnest.com,
+#                  tektribe-trainer.vercel.app, tektribe-trainer.pages.dev).
+#   SESSION_TTL_HOURS            optional, default 24
+#   LOCKDOWN_MIN_IMPRINT, LOCKDOWN_MIN_CARE_ACTIONS, LOCKDOWN_MIN_DAYS, IMPRINT_MAX   optional
+
+app = "tektribe-trainer"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[deploy]
+  # Runs once per deploy in a temporary Machine; a failure stops the deploy.
+  release_command = "alembic upgrade head"
+
+[env]
+  PORT = "8000"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  # /health returns HTTP 200 with "redis":"ok" when Redis answers, and HTTP 503
+  # with "status":"degraded" when the ping fails. This check reads the status code.
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

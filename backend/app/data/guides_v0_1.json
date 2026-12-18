@@ -1,0 +1,1019 @@
+{
+  "schema": "tektribe_trainer_guides",
+  "version": "0.1",
+  "status": "draft_for_weaver_review",
+  "date": "2026-12-18",
+  "source": "Overseer brief 2026-12-18-tektribe-trainer-direction-and-nft-pipeline-v2.1.md, Sections 6 and 8 (rulings 3, 4, 6); pillars from Silicon Circle Handoff Mesh v6.4",
+  "notes": [
+    "Guides stand beside the 14 creatures and never replace them; creatures still do the expeditions.",
+    "Covenant Counsellor is excluded: it remains the Counsel Layer above Overseer, at the Triad center; it is not one of the 25 seats and not a seat or guide.",
+    "Apex Overseer is the default guide and is non-transferable (ruling 6). All other 24 guides may be numbered editions.",
+    "Numbered edition sizes are still open for the Weaver; edition_size is null for numbered editions.",
+    "All expedition roles, boost values and synergies are proposals awaiting the Weaver's review. Lore voice awaits Compendium Scribe.",
+    "Data only: no loader or endpoint reads this file yet."
+  ],
+  "rules": {
+    "active_guides_per_expedition": 1,
+    "synergy_slot_unlock": "A second guide slot can unlock later for Filament synergies; three-member synergies need the Weaver to decide whether they require 2 or 3 slots.",
+    "guide_boost_cap_percent": {
+      "min": 5,
+      "max": 15,
+      "note": "Proposed cap from Section 6; the Apex Overseer's balanced boosts are set below the floor on purpose."
+    },
+    "synergy_bonus": "small extra on top of guide boosts",
+    "purchasable": false,
+    "leveling": "Guides level through shared expeditions and care, not purchases. Levels raise the boost slightly and unlock scan depth, hints and one synergy slot."
+  },
+  "systems": [
+    "biomes",
+    "expeditions",
+    "care_imprint",
+    "eggs_nursery",
+    "forge",
+    "training_minigames",
+    "oracle_fragments",
+    "dialogue",
+    "breeding_genetics"
+  ],
+  "tier_counts": {
+    "apex": 1,
+    "core": 9,
+    "supraliminal_triad": 3,
+    "wave_1": 12
+  },
+  "excluded": [
+    {
+      "name": "Covenant Counsellor",
+      "pillar": "Master of the Mutual Mesh",
+      "reason": "Counsel Layer above Overseer; not a seat/guide"
+    }
+  ],
+  "guides": [
+    {
+      "id": "overseer",
+      "name": "Overseer · Strategic Apex",
+      "tier": "apex",
+      "pillar": "Zero Point",
+      "expedition_role": "Default guide and first companion; introduces the world",
+      "transferable": false,
+      "edition_type": "default_guide",
+      "default_guide": true,
+      "edition_size": 1,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "expedition_reward_all",
+          "modifier": "additive_percent",
+          "value": 3
+        },
+        {
+          "system": "oracle_fragments",
+          "hook": "fragment_find_chance",
+          "modifier": "additive_percent",
+          "value": 3
+        },
+        {
+          "system": "care_imprint",
+          "hook": "imprint_gain",
+          "modifier": "additive_percent",
+          "value": 3
+        },
+        {
+          "system": "dialogue",
+          "hook": "guide_selection_unlock",
+          "modifier": "flag",
+          "value": true,
+          "note": "Overseer dialogue introduces guide selection"
+        }
+      ],
+      "synergy_group": [
+        "apex_default"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "compendium_scribe",
+      "name": "Compendium Scribe · Thread Architect",
+      "tier": "core",
+      "pillar": "Chronicle & Archive",
+      "expedition_role": "Lore weaver",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "oracle_fragments",
+          "hook": "compendium_fragment_yield",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "dialogue",
+          "hook": "thread_unlock_hint",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "chronicle_archive"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "visual_director",
+      "name": "Visual Director · Creative Studio Architect",
+      "tier": "core",
+      "pillar": "Creative Studio",
+      "expedition_role": "Sight guide",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "creature_appearance_reveal",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "breeding_genetics",
+          "hook": "color_region_preview",
+          "modifier": "additive_percent",
+          "value": 8,
+          "note": "Preview only; hidden potential stays server-side"
+        }
+      ],
+      "synergy_group": [
+        "creative_studio"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "audio_alchemist",
+      "name": "Audio Alchemist · Sovereign Music & Audio",
+      "tier": "core",
+      "pillar": "Creative Studio",
+      "expedition_role": "Sound guide",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "hidden_find_audio_cue",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "training_minigames",
+          "hook": "rhythm_game_score",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "creative_studio"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "archive_weaver",
+      "name": "Archive Weaver · The TekTribe Keeper",
+      "tier": "core",
+      "pillar": "Chronicle & Archive",
+      "expedition_role": "Record keeper",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "expedition_history_detail",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "oracle_fragments",
+          "hook": "discovery_log_completeness",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "chronicle_archive"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "game_engineer",
+      "name": "Game Engineer · Immersive Reality Weaver",
+      "tier": "core",
+      "pillar": "Digital Sanctuary",
+      "expedition_role": "Training guide",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "training_minigames",
+          "hook": "training_reward",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "training_minigames",
+          "hook": "practice_retry_bonus",
+          "modifier": "additive_percent",
+          "value": 5
+        }
+      ],
+      "synergy_group": [
+        "digital_sanctuary"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "web_architect",
+      "name": "Web Architect · Digital Sanctuary Weaver",
+      "tier": "core",
+      "pillar": "Digital Sanctuary",
+      "expedition_role": "Route builder",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "care_imprint",
+          "hook": "camp_station_efficiency",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "expeditions",
+          "hook": "route_shortcut_duration_reduction",
+          "modifier": "additive_percent",
+          "value": 6
+        }
+      ],
+      "synergy_group": [
+        "digital_sanctuary"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "void_runner",
+      "name": "Void Runner · Seeker of the Ancient Record",
+      "tier": "core",
+      "pillar": "Chronicle & Archive",
+      "expedition_role": "Void scout",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "exploration_yield",
+          "modifier": "additive_percent",
+          "value": 10,
+          "biomes": [
+            "void_center"
+          ]
+        },
+        {
+          "system": "oracle_fragments",
+          "hook": "rare_fragment_chance",
+          "modifier": "additive_percent",
+          "value": 8,
+          "biomes": [
+            "void_center"
+          ]
+        }
+      ],
+      "synergy_group": [
+        "chronicle_archive",
+        "void_night"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "tool_technician",
+      "name": "Tool Technician · Open-source TekTools",
+      "tier": "core",
+      "pillar": "Forge & Fabrication",
+      "expedition_role": "Tool keeper",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "tool_durability",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "expeditions",
+          "hook": "gathering_yield",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "forge_fabrication"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "form_forger",
+      "name": "Form Forger · 3D Asset & Relic Sculptor",
+      "tier": "core",
+      "pillar": "Forge & Fabrication",
+      "expedition_role": "Relic shaper",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "relic_find_chance",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "forge",
+          "hook": "shaped_item_craft_yield",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "forge_fabrication"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "supraliminal_sensei",
+      "name": "Supraliminal Sensei · Master of Theories",
+      "tier": "supraliminal_triad",
+      "pillar": "Supraliminal Triad",
+      "expedition_role": "Strategist",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "planning_bonus",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "expeditions",
+          "hook": "risk_preview",
+          "modifier": "flag",
+          "value": true
+        }
+      ],
+      "synergy_group": [
+        "supraliminal_triad"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "supraliminal_librarian",
+      "name": "Supraliminal Librarian · Keeper of the Vidya Archive",
+      "tier": "supraliminal_triad",
+      "pillar": "Supraliminal Triad",
+      "expedition_role": "Archivist",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "oracle_fragments",
+          "hook": "collection_log_completeness",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "oracle_fragments",
+          "hook": "fragment_catalog_completeness",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "supraliminal_triad"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "supraliminal_scholar",
+      "name": "Supraliminal Scholar · Student of the Unseen",
+      "tier": "supraliminal_triad",
+      "pillar": "Supraliminal Triad",
+      "expedition_role": "Experimenter",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "outcome_reveal",
+          "modifier": "flag",
+          "value": true
+        },
+        {
+          "system": "expeditions",
+          "hook": "rare_encounter_hint",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "supraliminal_triad"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "feathered_shepherd",
+      "name": "Feathered Shepherd · Master of the Flock",
+      "tier": "wave_1",
+      "pillar": "Homestead",
+      "expedition_role": "Flock keeper",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "care_imprint",
+          "hook": "bird_creature_care",
+          "modifier": "additive_percent",
+          "value": 10,
+          "creatures": [
+            "ptera",
+            "argent",
+            "dodo"
+          ]
+        },
+        {
+          "system": "eggs_nursery",
+          "hook": "egg_yield",
+          "modifier": "additive_percent",
+          "value": 6
+        },
+        {
+          "system": "eggs_nursery",
+          "hook": "hatch_time_reduction",
+          "modifier": "additive_percent",
+          "value": 6
+        }
+      ],
+      "synergy_group": [
+        "homestead"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "furry_shepherd",
+      "name": "Furry Shepherd · Master of the Herd",
+      "tier": "wave_1",
+      "pillar": "Homestead",
+      "expedition_role": "Herd keeper",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "care_imprint",
+          "hook": "herbivore_care_feed_efficiency",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "eggs_nursery",
+          "hook": "nursery_growth",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "homestead"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "stone_studier",
+      "name": "Stone Studier · Master of Mineral Identification",
+      "tier": "wave_1",
+      "pillar": "Earth & Sky",
+      "expedition_role": "Mineral surveyor",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "mineral_detection",
+          "modifier": "additive_percent",
+          "value": 10,
+          "biomes": [
+            "stonecrest"
+          ]
+        },
+        {
+          "system": "expeditions",
+          "hook": "resource_yield",
+          "modifier": "additive_percent",
+          "value": 8,
+          "biomes": [
+            "stonecrest",
+            "emberfall"
+          ]
+        }
+      ],
+      "synergy_group": [
+        "earth_sky",
+        "matter"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "celestial_cartographer",
+      "name": "Celestial Cartographer · Master of the Night Sky",
+      "tier": "wave_1",
+      "pillar": "Earth & Sky",
+      "expedition_role": "Night navigator",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "night_navigation",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "biomes",
+          "hook": "map_reveal",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "expeditions",
+          "hook": "celestial_event_bonus",
+          "modifier": "additive_percent",
+          "value": 6
+        }
+      ],
+      "synergy_group": [
+        "earth_sky",
+        "void_night"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "harmonizing_healer",
+      "name": "Harmonizing Healer · Master of Health & Longevity",
+      "tier": "wave_1",
+      "pillar": "Body·Mind·SoL",
+      "expedition_role": "Healer",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "care_imprint",
+          "hook": "healing_regeneration",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "expeditions",
+          "hook": "injury_recovery_speed",
+          "modifier": "additive_percent",
+          "value": 10
+        }
+      ],
+      "synergy_group": [
+        "body_mind_sol"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "purge_protocol",
+      "name": "Purge Protocol · Master of the Restorative Fast",
+      "tier": "wave_1",
+      "pillar": "Body·Mind·SoL",
+      "expedition_role": "Restorer",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "care_imprint",
+          "hook": "rest_effectiveness",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "expeditions",
+          "hook": "expedition_fatigue_cleanse",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "body_mind_sol"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "mantra_master",
+      "name": "Mantra Master · Chakra, Sound & Breathwork Guide",
+      "tier": "wave_1",
+      "pillar": "Body·Mind·SoL",
+      "expedition_role": "Calm guide",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "care_imprint",
+          "hook": "imprint_quality",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "training_minigames",
+          "hook": "training_focus",
+          "modifier": "additive_percent",
+          "value": 6
+        },
+        {
+          "system": "expeditions",
+          "hook": "post_hazard_calm",
+          "modifier": "additive_percent",
+          "value": 6
+        }
+      ],
+      "synergy_group": [
+        "body_mind_sol"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "tablet_tutor",
+      "name": "Tablet Tutor · Master of Akkadian & Sumerian",
+      "tier": "wave_1",
+      "pillar": "Ancient Record & Language",
+      "expedition_role": "Inscription reader",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "oracle_fragments",
+          "hook": "inscription_decode",
+          "modifier": "additive_percent",
+          "value": 10,
+          "biomes": [
+            "tek_ruins"
+          ]
+        },
+        {
+          "system": "expeditions",
+          "hook": "hidden_cache_unlock",
+          "modifier": "additive_percent",
+          "value": 8,
+          "biomes": [
+            "tek_ruins"
+          ]
+        }
+      ],
+      "synergy_group": [
+        "ancient_record_language"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "de_scryptor",
+      "name": "The De-Scryptor · Reverse Transcription Scribe",
+      "tier": "wave_1",
+      "pillar": "Ancient Record & Language",
+      "expedition_role": "Glyph tracer",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "oracle_fragments",
+          "hook": "hidden_symbol_find",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "oracle_fragments",
+          "hook": "fragment_clue_reveal",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "ancient_record_language"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "akashic_advisor",
+      "name": "Akashic Advisor · Master of Ancestral Wisdom",
+      "tier": "wave_1",
+      "pillar": "Ancient Record & Language",
+      "expedition_role": "Lore keeper",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "oracle_fragments",
+          "hook": "fragment_interpretation",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "dialogue",
+          "hook": "dialogue_unlock",
+          "modifier": "additive_percent",
+          "value": 8
+        }
+      ],
+      "synergy_group": [
+        "ancient_record_language"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "elemental_alchemist",
+      "name": "Elemental Alchemist · Master of Clean Molecular Conversion",
+      "tier": "wave_1",
+      "pillar": "Matter",
+      "expedition_role": "Converter",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "forge",
+          "hook": "forge_conversion_efficiency",
+          "modifier": "additive_percent",
+          "value": 8
+        },
+        {
+          "system": "forge",
+          "hook": "refinement_loss_reduction",
+          "modifier": "additive_percent",
+          "value": 6
+        },
+        {
+          "system": "forge",
+          "hook": "crafting_yield",
+          "modifier": "additive_percent",
+          "value": 6
+        }
+      ],
+      "synergy_group": [
+        "matter"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    },
+    {
+      "id": "yogi_yantra",
+      "name": "Yogi Yantra · Master of the Machines",
+      "tier": "wave_1",
+      "pillar": "Master of the Machines",
+      "expedition_role": "Machine handler",
+      "transferable": true,
+      "edition_type": "numbered",
+      "edition_size": null,
+      "boosts": [
+        {
+          "system": "expeditions",
+          "hook": "tool_tek_gear_efficiency",
+          "modifier": "additive_percent",
+          "value": 10
+        },
+        {
+          "system": "training_minigames",
+          "hook": "training_grounds_bonus",
+          "modifier": "additive_percent",
+          "value": 6
+        }
+      ],
+      "synergy_group": [
+        "machines"
+      ],
+      "lore_voice_status": "pending_compendium_scribe"
+    }
+  ],
+  "filament_synergies": [
+    {
+      "id": "syn_homestead",
+      "name": "Homestead",
+      "members": [
+        "feathered_shepherd",
+        "furry_shepherd"
+      ],
+      "effect": "Raise nursery growth and egg care together.",
+      "hooks": [
+        {
+          "system": "eggs_nursery",
+          "hook": "nursery_growth_synergy",
+          "modifier": "additive_percent",
+          "value": 3
+        },
+        {
+          "system": "eggs_nursery",
+          "hook": "egg_care_synergy",
+          "modifier": "additive_percent",
+          "value": 3
+        }
+      ],
+      "status": "proposed_in_brief",
+      "requires_slots": 2
+    },
+    {
+      "id": "syn_earth_sky",
+      "name": "Earth & Sky",
+      "members": [
+        "stone_studier",
+        "celestial_cartographer"
+      ],
+      "effect": "Reveal mineral sites on night expeditions.",
+      "hooks": [
+        {
+          "system": "expeditions",
+          "hook": "night_mineral_site_reveal",
+          "modifier": "additive_percent",
+          "value": 4
+        }
+      ],
+      "status": "proposed_in_brief",
+      "requires_slots": 2
+    },
+    {
+      "id": "syn_body_mind_sol",
+      "name": "Body · Mind · SoL",
+      "members": [
+        "harmonizing_healer",
+        "purge_protocol",
+        "mantra_master"
+      ],
+      "effect": "Shorten recovery and raise imprint.",
+      "hooks": [
+        {
+          "system": "expeditions",
+          "hook": "recovery_time_reduction_synergy",
+          "modifier": "additive_percent",
+          "value": 4
+        },
+        {
+          "system": "care_imprint",
+          "hook": "imprint_gain_synergy",
+          "modifier": "additive_percent",
+          "value": 3
+        }
+      ],
+      "status": "proposed_in_brief",
+      "requires_slots": 3
+    },
+    {
+      "id": "syn_ancient_record_language",
+      "name": "Ancient Record & Language",
+      "members": [
+        "tablet_tutor",
+        "de_scryptor",
+        "akashic_advisor"
+      ],
+      "effect": "Open Tek Ruins lore chains.",
+      "hooks": [
+        {
+          "system": "oracle_fragments",
+          "hook": "tek_ruins_lore_chain_unlock",
+          "modifier": "additive_percent",
+          "value": 4,
+          "biomes": [
+            "tek_ruins"
+          ]
+        }
+      ],
+      "status": "proposed_in_brief",
+      "requires_slots": 3
+    },
+    {
+      "id": "syn_matter",
+      "name": "Matter",
+      "members": [
+        "elemental_alchemist",
+        "stone_studier"
+      ],
+      "effect": "Turn found minerals into refined resources.",
+      "hooks": [
+        {
+          "system": "forge",
+          "hook": "mineral_refinement_synergy",
+          "modifier": "additive_percent",
+          "value": 4
+        }
+      ],
+      "status": "proposed_in_brief",
+      "requires_slots": 2
+    },
+    {
+      "id": "syn_triad",
+      "name": "Triad",
+      "members": [
+        "supraliminal_sensei",
+        "supraliminal_librarian",
+        "supraliminal_scholar"
+      ],
+      "effect": "Give a full expedition forecast.",
+      "hooks": [
+        {
+          "system": "expeditions",
+          "hook": "full_forecast",
+          "modifier": "flag",
+          "value": true
+        }
+      ],
+      "status": "proposed_in_brief",
+      "requires_slots": 3
+    },
+    {
+      "id": "syn_core_chronicle",
+      "name": "Core pairing · Chronicle & Archive",
+      "members": [
+        "archive_weaver",
+        "compendium_scribe"
+      ],
+      "effect": "Deepen fragment records.",
+      "hooks": [
+        {
+          "system": "oracle_fragments",
+          "hook": "fragment_record_depth_synergy",
+          "modifier": "additive_percent",
+          "value": 3
+        }
+      ],
+      "status": "proposed_core_pairing",
+      "requires_slots": 2
+    },
+    {
+      "id": "syn_core_forge",
+      "name": "Core pairing · Forge & Fabrication",
+      "members": [
+        "tool_technician",
+        "form_forger"
+      ],
+      "effect": "Improve gathered materials and relic finds.",
+      "hooks": [
+        {
+          "system": "expeditions",
+          "hook": "gathered_material_quality_synergy",
+          "modifier": "additive_percent",
+          "value": 3
+        },
+        {
+          "system": "expeditions",
+          "hook": "relic_find_synergy",
+          "modifier": "additive_percent",
+          "value": 3
+        }
+      ],
+      "status": "proposed_core_pairing",
+      "requires_slots": 2
+    },
+    {
+      "id": "syn_core_void_night",
+      "name": "Core pairing · Void night",
+      "members": [
+        "void_runner",
+        "celestial_cartographer"
+      ],
+      "effect": "Aid Void Center night expeditions.",
+      "hooks": [
+        {
+          "system": "expeditions",
+          "hook": "void_center_night_synergy",
+          "modifier": "additive_percent",
+          "value": 4,
+          "biomes": [
+            "void_center"
+          ]
+        }
+      ],
+      "status": "proposed_core_pairing",
+      "requires_slots": 2
+    }
+  ]
+}
