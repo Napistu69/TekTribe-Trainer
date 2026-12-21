@@ -1,0 +1,36 @@
+{
+  "materials": [
+    {
+      "item_id": "stone_chip",
+      "name": "Stone Chip",
+      "rarity": "common",
+      "category": "material",
+      "icon": "🪨",
+      "description": "Broken pit rock; basic crafting base"
+    },
+    {
+      "item_id": "copper_ore",
+      "name": "Copper Ore",
+      "rarity": "uncommon",
+      "category": "material",
+      "icon": "🟠",
+      "description": "Raw metal; Ankylo's favorite ore"
+    },
+    {
+      "item_id": "stonecrest_crystal",
+      "name": "Stonecrest Crystal",
+      "rarity": "rare",
+      "category": "material",
+      "icon": "🔷",
+      "description": "Rare mineral from the Stonecrest peaks"
+    },
+    {
+      "item_id": "mycelial_geode",
+      "name": "Mycelial Geode",
+      "rarity": "epic",
+      "category": "material",
+      "icon": "💠",
+      "description": "Geode veined with glowing fungal threads"
+    }
+  ]
+}

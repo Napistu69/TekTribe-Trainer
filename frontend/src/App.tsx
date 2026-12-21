@@ -12,6 +12,7 @@ import { EconomyView } from './views/EconomyView';
 import { OverseerView } from './views/OverseerView';
 import { ForgeView } from './views/ForgeView';
 import { MapView } from './views/MapView';
+import { MiningView } from './views/MiningView';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { AuthGuard } from './components/auth/AuthGuard';
 import { CallbackPage } from './components/auth/CallbackPage';
@@ -51,6 +52,7 @@ function App() {
           <Route path="explore" element={<ExploreView />} />
           <Route path="economy" element={<EconomyView />} />
           <Route path="forge" element={<ForgeView />} />
+          <Route path="mining" element={<MiningView />} />
           <Route path="overseer" element={<OverseerView />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

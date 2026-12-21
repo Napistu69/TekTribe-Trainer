@@ -117,6 +117,7 @@ async def test_inventory_get_without_trailing_slash_returns_purchased_items(sche
             "quantity": 1,
             "name": "Meat",
             "description": "Carnivore feed. Restores 40% hunger",
+            "category": "feed",
         }
     ]
 

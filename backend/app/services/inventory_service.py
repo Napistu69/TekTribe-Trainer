@@ -16,8 +16,18 @@ SHOP_ITEMS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "shop_it
 with open(SHOP_ITEMS_PATH) as f:
     SHOP_ITEMS = json.load(f)["shop_items"]
 
-# Item lookup by ID
+# Item lookup by ID. Shop items stay separate from mined materials so
+# materials are never purchasable and cannot be consumed via /inventory/use.
 ITEM_MAP = {item["item_id"]: item for item in SHOP_ITEMS}
+
+MINING_MATERIALS_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "data", "mining_materials.json"
+)
+with open(MINING_MATERIALS_PATH) as f:
+    MINING_MATERIALS = json.load(f)["materials"]
+
+MATERIAL_MAP = {item["item_id"]: item for item in MINING_MATERIALS}
+DISPLAY_MAP = {**ITEM_MAP, **MATERIAL_MAP}
 
 # Diet-compatible feed items
 FEED_ITEMS = {
@@ -53,16 +63,25 @@ async def get_inventory(db: AsyncSession, user_id: str) -> list[dict]:
         select(InventoryItem).where(InventoryItem.user_id == user_id)
     )
     items = result.scalars().all()
-    return [
-        {
-            "item_id": item.item_id,
-            "quantity": item.quantity,
-            "name": ITEM_MAP.get(item.item_id, {}).get("name", item.item_id),
-            "description": ITEM_MAP.get(item.item_id, {}).get("description", ""),
-        }
-        for item in items
-        if item.quantity > 0
-    ]
+    catalog = []
+    for item in items:
+        if item.quantity <= 0:
+            continue
+        defined = DISPLAY_MAP.get(item.item_id, {})
+        if item.item_id in MATERIAL_MAP:
+            category = "material"
+        else:
+            category = ITEM_MAP.get(item.item_id, {}).get("category", "")
+        catalog.append(
+            {
+                "item_id": item.item_id,
+                "quantity": item.quantity,
+                "name": defined.get("name", item.item_id),
+                "description": defined.get("description", ""),
+                "category": category,
+            }
+        )
+    return catalog
 
 
 async def purchase_item(db: AsyncSession, user_id: str, item_id: str, quantity: int = 1) -> dict:

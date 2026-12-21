@@ -22,6 +22,7 @@ from app.api.egg_shop import router as egg_shop_router
 from app.api.inventory import router as inventory_router
 from app.api.forge import router as forge_router
 from app.api.biome_unlock import router as biome_unlock_router
+from app.api.mining import router as mining_router
 from app.core.config import merge_cors_origins
 
 app = FastAPI(
@@ -91,6 +92,7 @@ app.include_router(inventory_router, prefix="/api")
 app.include_router(egg_shop_router, prefix="/api")
 app.include_router(forge_router, prefix="/api")
 app.include_router(biome_unlock_router, prefix="/api")
+app.include_router(mining_router, prefix="/api")
 
 
 @app.get("/health")

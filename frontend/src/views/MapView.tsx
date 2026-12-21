@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../stores/authStore';
 
 interface Station {
   id: string;
@@ -9,6 +10,7 @@ interface Station {
   route?: string;
   locked: boolean;
   unlockHint?: string;
+  progressLabel?: string;
 }
 
 const STATIONS: Station[] = [
@@ -73,8 +75,9 @@ const STATIONS: Station[] = [
     name: 'Mining Pit',
     description: 'Mine Dust with your pickaxe',
     image: '/assets/Habitat & Camp/mining_pit.png',
+    route: '/mining',
     locked: true,
-    unlockHint: 'Hatch your first companion to unlock',
+    unlockHint: 'Reach 25 imprint with any companion',
   },
   {
     id: 'overseer_shrine',
@@ -88,7 +91,48 @@ const STATIONS: Station[] = [
 
 export function MapView() {
   const navigate = useNavigate();
+  const sessionToken = useAuthStore((s) => s.sessionToken);
   const [hoveredStation, setHoveredStation] = useState<string | null>(null);
+  const [stations, setStations] = useState<Station[]>(STATIONS);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    let cancelled = false;
+
+    const loadMiningStatus = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/mining/status`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        if (!response.ok || cancelled) return;
+        const data = await response.json() as {
+          unlocked: boolean;
+          unlock?: { best_imprint?: number; threshold?: number };
+        };
+        const unlocked = Boolean(data.unlocked);
+        const best = data.unlock?.best_imprint ?? 0;
+        const threshold = data.unlock?.threshold ?? 25;
+        if (cancelled) return;
+        setStations((current) => current.map((station) => {
+          if (station.id !== 'mining_pit') return station;
+          return {
+            ...station,
+            route: '/mining',
+            locked: !unlocked,
+            unlockHint: unlocked ? undefined : 'Reach 25 imprint with any companion',
+            progressLabel: unlocked ? undefined : `Best: ${best}/${threshold}`,
+          };
+        }));
+      } catch {
+        // Keep the pit locked until status can be read.
+      }
+    };
+
+    void loadMiningStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionToken]);
 
   const handleStationClick = (station: Station) => {
     if (station.locked || !station.route) return;
@@ -103,7 +147,7 @@ export function MapView() {
       </div>
 
       <div className="map-grid">
-        {STATIONS.map((station) => (
+        {stations.map((station) => (
           <div
             key={station.id}
             className={`station-card ${station.locked ? 'locked' : ''} ${hoveredStation === station.id ? 'hovered' : ''}`}
@@ -124,6 +168,9 @@ export function MapView() {
               <p>{station.description}</p>
               {station.locked && station.unlockHint && (
                 <span className="unlock-hint">{station.unlockHint}</span>
+              )}
+              {station.locked && station.progressLabel && (
+                <span className="unlock-progress">{station.progressLabel}</span>
               )}
             </div>
           </div>

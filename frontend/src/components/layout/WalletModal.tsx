@@ -13,6 +13,7 @@ interface InventoryItem {
   name: string;
   description: string;
   quantity: number;
+  category?: string;
 }
 
 const ITEM_ICONS: Record<string, string> = {
@@ -23,6 +24,10 @@ const ITEM_ICONS: Record<string, string> = {
   sponge: '🧽',
   imprint_elixir: '🧪',
   care_kit: '🧰',
+  stone_chip: '🪨',
+  copper_ore: '🟠',
+  stonecrest_crystal: '🔷',
+  mycelial_geode: '💠',
 };
 
 export function WalletModal({ onClose }: WalletModalProps) {
@@ -147,17 +152,42 @@ export function WalletModal({ onClose }: WalletModalProps) {
           )}
 
           {activeTab === 'inventory' && (
-            <div className="inventory-grid">
+            <div className="inventory-panel">
               {inventory.length === 0 ? (
-                <p className="empty-history">No items yet. Visit the Trading Post to buy items!</p>
+                <p className="empty-history">No items yet. Visit the Shop or the Mining Pit.</p>
               ) : (
-                inventory.map((item) => (
-                  <div key={item.item_id} className="inventory-item">
-                    <span className="item-icon">{ITEM_ICONS[item.item_id] || '📦'}</span>
-                    <span className="item-name">{item.name}</span>
-                    <span className="item-count">×{item.quantity}</span>
-                  </div>
-                ))
+                <>
+                  {(['supply', 'material'] as const).map((group) => {
+                    const items = inventory.filter((item) =>
+                      group === 'material'
+                        ? item.category === 'material'
+                        : item.category !== 'material',
+                    );
+                    if (items.length === 0) return null;
+                    return (
+                      <section key={group} className="inventory-group">
+                        <h3 className="inventory-group-title">
+                          {group === 'material' ? 'Materials' : 'Supplies'}
+                        </h3>
+                        <div className="inventory-grid">
+                          {items.map((item) => (
+                            <div
+                              key={item.item_id}
+                              className={`inventory-item ${item.category === 'material' ? 'is-material' : ''}`}
+                            >
+                              <span className="item-icon">{ITEM_ICONS[item.item_id] || '📦'}</span>
+                              <span className="item-name">{item.name}</span>
+                              {item.category === 'material' && (
+                                <span className="item-tag">Material</span>
+                              )}
+                              <span className="item-count">×{item.quantity}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </>
               )}
             </div>
           )}
