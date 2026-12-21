@@ -25,6 +25,7 @@ async def get_current_user_id(authorization: str = Header(None, alias="Authoriza
     return user_id
 
 
+@router.get("", include_in_schema=False)
 @router.get("/")
 async def get_inventory(
     authorization: str = Header(None, alias="Authorization"),

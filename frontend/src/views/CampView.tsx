@@ -138,7 +138,7 @@ export function CampView() {
   const fetchInventory = async () => {
     if (!sessionToken) return;
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory`, {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory/`, {
         headers: { Authorization: `Bearer ${sessionToken}` },
       });
       if (!response.ok) return;

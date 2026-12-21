@@ -77,7 +77,7 @@ export function WalletModal({ onClose }: WalletModalProps) {
     if (!sessionToken) return;
     const fetchInventory = async () => {
       try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory`, {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory/`, {
           headers: { Authorization: `Bearer ${sessionToken}` },
         });
         if (response.ok) {

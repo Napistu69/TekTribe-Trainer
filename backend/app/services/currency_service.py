@@ -111,17 +111,31 @@ async def award_cuboids(user_id: str, amount: int, source: str) -> int:
         return ledger.cuboid_balance
 
 
-async def spend_dust(user_id: str, amount: int, sink: str) -> tuple[bool, int]:
-    """Spend Dust. Returns (success, new_balance)."""
-    async with AsyncSessionLocal() as session:
-        result = await session.execute(
-            select(CurrencyLedger).where(CurrencyLedger.user_id == user_id)
+async def spend_dust(
+    user_id: str,
+    amount: int,
+    sink: str,
+    session: Optional[AsyncSession] = None,
+) -> tuple[bool, int]:
+    """Spend Dust. Returns (success, new_balance).
+
+    When ``session`` is provided, the deduction and transaction_log append
+    stay uncommitted on that session so the caller can commit them together
+    with related writes (for example an inventory upsert).
+    """
+
+    async def _spend(active: AsyncSession, *, commit: bool) -> tuple[bool, int]:
+        result = await active.execute(
+            select(CurrencyLedger)
+            .where(CurrencyLedger.user_id == user_id)
+            .with_for_update()
         )
         ledger = result.scalar_one_or_none()
-        if not ledger or ledger.dust_balance < amount:
-            return False, ledger.dust_balance if ledger else 0
-        
-        ledger.dust_balance -= amount
+        balance = (ledger.dust_balance or 0) if ledger else 0
+        if not ledger or balance < amount:
+            return False, balance
+
+        ledger.dust_balance = balance - amount
         ledger.updated_at = datetime.now(timezone.utc)
         _append_transaction(ledger, {
             "type": "spend",
@@ -130,8 +144,15 @@ async def spend_dust(user_id: str, amount: int, sink: str) -> tuple[bool, int]:
             "sink": sink,
             "timestamp": str(datetime.now(timezone.utc)),
         })
-        await session.commit()
+        if commit:
+            await active.commit()
         return True, ledger.dust_balance
+
+    if session is not None:
+        return await _spend(session, commit=False)
+
+    async with AsyncSessionLocal() as own:
+        return await _spend(own, commit=True)
 
 
 async def spend_shards(user_id: str, amount: int, sink: str) -> tuple[bool, int]:
