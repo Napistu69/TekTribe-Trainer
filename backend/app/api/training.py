@@ -68,4 +68,12 @@ async def submit_training(
             raise HTTPException(status_code=429, detail=error_msg)
         raise HTTPException(status_code=400, detail=error_msg)
     
-    return TrainingResultResponse(**result)
+    return TrainingResultResponse(
+        success=True,
+        companion_uuid=request.companion_uuid,
+        game_id=request.game_id,
+        score=int(result["score"]),
+        stat_gains=result["stat_gains"],
+        imprint_gained=result["imprint_gained"],
+        dust_gained=result["dust_earned"],
+    )

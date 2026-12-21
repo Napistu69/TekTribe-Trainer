@@ -1089,6 +1089,7 @@ body::before {
 /* Training View */
 .training-view {
   padding: 1rem;
+  padding-bottom: 5.5rem;
 }
 
 .minigame-grid {
@@ -1164,6 +1165,140 @@ body::before {
 
 .train-btn {
   margin-top: 1rem;
+}
+
+.minigame-canvas-container {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.minigame-canvas {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.minigame-canvas-container.is-finished .minigame-canvas {
+  display: none;
+}
+
+.minigame-submit-status {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: rgba(26, 62, 42, 0.95);
+  border: 1px solid var(--color-patina);
+  color: var(--color-gold);
+  font-weight: 600;
+  text-align: center;
+}
+
+.minigame-canvas canvas {
+  max-width: 100%;
+  height: auto !important;
+}
+
+.minigame-cooldown {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--color-gold);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.minigame-submit-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 28, 20, 0.82);
+  color: var(--color-gold);
+  font-weight: 700;
+  border-radius: 12px;
+  z-index: 2;
+}
+
+.minigame-submit-error {
+  margin-top: 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  background: rgba(26, 62, 42, 0.95);
+  border: 1px solid var(--color-patina);
+  color: var(--color-stone);
+}
+
+.minigame-submit-error p {
+  margin-bottom: 0.75rem;
+}
+
+.minigame-submit-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+}
+
+.training-rewards-panel,
+.training-error-panel {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-patina);
+  border-radius: 16px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.training-rewards-panel h2,
+.training-error-panel h2 {
+  color: var(--color-gold);
+  margin-bottom: 0.35rem;
+}
+
+.training-rewards-kicker {
+  color: var(--color-patina);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+}
+
+.training-rewards-game {
+  color: var(--color-stone);
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.training-rewards-score {
+  color: var(--color-text-muted);
+  margin: 0.35rem 0 1rem;
+}
+
+.training-rewards-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 8px;
+  color: var(--color-stone);
+}
+
+.training-rewards-list span {
+  color: var(--color-gold);
+  font-weight: 700;
+  margin-right: 0.35rem;
+}
+
+.training-error-panel p {
+  color: var(--color-amber);
+  margin-bottom: 1rem;
+}
+
+.minigame-submit-error p {
+  color: var(--color-amber);
 }
 
 /* Explore View */

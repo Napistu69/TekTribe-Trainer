@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuthStore } from '../stores/authStore';
+import { useEconomyStore } from '../stores/economyStore';
+import { useTrainingStore } from '../stores/trainingStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
-import { MiniGameCanvas } from '../components/MiniGameCanvas';
+import { MiniGameCanvas, type TrainingResult } from '../components/MiniGameCanvas';
 
 const TUTORIAL_STEPS = [
   { title: 'Training Grounds', text: 'Train your companions in mini-games to improve their stats and earn rewards.' },
@@ -18,14 +20,32 @@ const GAME_DURATIONS: Record<string, number> = {
   alpha_resolve: 60,
 };
 
+function formatStatName(stat: string): string {
+  return stat
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+function formatStatGain(value: number): string {
+  return `+${value.toFixed(1)}`;
+}
+
 export function TrainingView() {
   const [selectedGame, setSelectedGame] = useState<{id: string; name: string; icon: string; difficulty: string} | null>(null);
   const [companionUuid, setCompanionUuid] = useState<string | null>(null);
   const [training, setTraining] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<TrainingResult | null>(null);
+  const [cooldowns, setCooldowns] = useState<Record<string, number>>({});
   const { showTutorial, completeTutorial } = useTutorial('tutorial-training');
   const sessionToken = useAuthStore((s) => s.sessionToken);
+  const setBalance = useEconomyStore((s) => s.setBalance);
+  const completeGame = useTrainingStore((s) => s.completeGame);
+  const resetGame = useTrainingStore((s) => s.resetGame);
   const mountedRef = useRef(true);
 
   useEffect(() => {
@@ -33,41 +53,118 @@ export function TrainingView() {
     return () => { mountedRef.current = false; };
   }, []);
 
-  // Fetch the first companion on mount
-  useEffect(() => {
+  const refreshCompanionState = useCallback(async () => {
     if (!sessionToken) return;
-    void fetch(`${import.meta.env.VITE_API_URL}/api/companions`, {
-      headers: { Authorization: `Bearer ${sessionToken}` },
-    })
-      .then(r => r.json())
-      .then((data: Array<{uuid: string; name?: string; species: string}>) => {
+    try {
+      const companionsResp = await fetch(`${import.meta.env.VITE_API_URL}/api/companions`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (companionsResp.ok) {
+        const data = await companionsResp.json() as Array<{uuid: string; name?: string; species: string}>;
         if (mountedRef.current) {
           setCompanionUuid(data[0]?.uuid || null);
         }
-      })
-      .catch(() => {
-        if (mountedRef.current) setMessage('Failed to fetch companions');
+        const uuid = data[0]?.uuid;
+        if (uuid) {
+          const gamesResp = await fetch(`${import.meta.env.VITE_API_URL}/api/training/available/${uuid}`, {
+            headers: { Authorization: `Bearer ${sessionToken}` },
+          });
+          if (gamesResp.ok && mountedRef.current) {
+            const games = await gamesResp.json() as Array<{id: string; cooldown_remaining?: number | null}>;
+            const next: Record<string, number> = {};
+            for (const game of games) {
+              if (game.cooldown_remaining && game.cooldown_remaining > 0) {
+                next[game.id] = game.cooldown_remaining;
+              }
+            }
+            setCooldowns((prev) => {
+              const merged = { ...prev };
+              for (const game of games) {
+                if (game.cooldown_remaining && game.cooldown_remaining > 0) {
+                  merged[game.id] = game.cooldown_remaining;
+                } else {
+                  delete merged[game.id];
+                }
+              }
+              return merged;
+            });
+          }
+        }
+      }
+      const balanceResp = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
       });
-  }, [sessionToken]);
+      if (balanceResp.ok && mountedRef.current) {
+        const balance = await balanceResp.json();
+        setBalance(balance);
+      }
+    } catch {
+      if (mountedRef.current) setMessage('Failed to refresh companion state');
+    }
+  }, [sessionToken, setBalance]);
 
-  const handleGameComplete = (score: number) => {
+  useEffect(() => {
+    void refreshCompanionState();
+  }, [refreshCompanionState]);
+
+  const returnToHub = () => {
+    setPlaying(false);
+    setTraining(false);
+    setSelectedGame(null);
+    setResult(null);
+    setSubmitError(null);
+    setSubmitting(false);
+    setMessage(null);
+    resetGame();
+    void refreshCompanionState();
+  };
+
+  const handleGameComplete = (trainingResult: TrainingResult) => {
     if (!mountedRef.current) return;
     setPlaying(false);
     setTraining(false);
-    setMessage(`Training complete! Score: ${score}/100`);
+    setSubmitError(null);
+    setSubmitting(false);
+    setResult(trainingResult);
+    completeGame({
+      score: trainingResult.score,
+      statGains: trainingResult.stat_gains,
+      imprintGained: trainingResult.imprint_gained,
+      dustEarned: trainingResult.dust_gained,
+    });
+    setCooldowns((prev) => ({ ...prev, [trainingResult.game_id]: 3600 }));
+    void refreshCompanionState();
   };
 
+  const handleGameError = (errorMessage: string) => {
+    if (!mountedRef.current) return;
+    setSubmitError(errorMessage);
+    const cooldownMatch = errorMessage.match(/(\d+)\s*seconds/i);
+    if (cooldownMatch && selectedGame) {
+      setCooldowns((prev) => ({ ...prev, [selectedGame.id]: Number(cooldownMatch[1]) }));
+    }
+  };
+
+  const selectedCooldown = selectedGame ? cooldowns[selectedGame.id] ?? 0 : 0;
+  const selectedOnCooldown = selectedCooldown > 0;
+
   const startGame = () => {
-    if (!selectedGame || training || !sessionToken || !companionUuid) return;
+    if (!selectedGame || training || !sessionToken || !companionUuid || selectedOnCooldown) return;
     setPlaying(true);
     setTraining(true);
     setMessage(null);
+    setSubmitError(null);
+    setSubmitting(false);
+    setResult(null);
   };
 
   const cancelGame = () => {
     setPlaying(false);
     setTraining(false);
+    setSubmitError(null);
+    setSubmitting(false);
     setMessage(null);
+    void refreshCompanionState();
   };
 
   const games = [
@@ -84,39 +181,78 @@ export function TrainingView() {
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-training" onComplete={completeTutorial} />}
       <h1>Training</h1>
       {message && <div className="game-message">{message}</div>}
-      <div className="minigame-grid">
-        {games.map(game => (
-          <div key={game.id} className={`minigame-card ${selectedGame?.id === game.id ? 'selected' : ''}`} onClick={() => setSelectedGame(game)}>
-            <span className="minigame-icon">{game.icon}</span>
-            <h3>{game.name}</h3>
-            <span className="difficulty">{game.difficulty}</span>
-          </div>
-        ))}
-      </div>
-      {selectedGame && (
-        <div className="minigame-detail">
-          <h3>{selectedGame.name}</h3>
-          {playing ? (
-            <>
-              <MiniGameCanvas
-                gameId={selectedGame.id}
-                gameName={selectedGame.name}
-                difficulty={selectedGame.difficulty}
-                duration={GAME_DURATIONS[selectedGame.id] || 30}
-                companionUuid={companionUuid || ''}
-                onGameComplete={handleGameComplete}
-                onCancel={cancelGame}
-              />
-              <button className="btn-secondary" onClick={cancelGame}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button className="btn-primary train-btn" onClick={startGame} disabled={training || !sessionToken}>
-              {training ? 'Starting...' : 'Start Training'}
-            </button>
-          )}
+
+      {result && (
+        <div className="training-rewards-panel" role="status">
+          <h2>Training Complete</h2>
+          <p className="training-rewards-kicker">Rewards</p>
+          <p className="training-rewards-game">{selectedGame?.name ?? result.game_id}</p>
+          <p className="training-rewards-score">Score: {result.score} / 100</p>
+          <ul className="training-rewards-list">
+            {Object.entries(result.stat_gains).map(([stat, gain]) => (
+              <li key={stat}>
+                <span>{formatStatGain(gain)}</span> {formatStatName(stat)}
+              </li>
+            ))}
+            <li>
+              <span>+{result.imprint_gained}</span> Imprint
+            </li>
+            <li>
+              <span>+{result.dust_gained}</span> Dust
+            </li>
+          </ul>
+          <button className="btn-primary" type="button" onClick={returnToHub}>
+            Collect & Return
+          </button>
         </div>
+      )}
+
+      {!result && (
+        <>
+          {!playing && (
+            <div className="minigame-grid">
+              {games.map(game => (
+                <div key={game.id} className={`minigame-card ${selectedGame?.id === game.id ? 'selected' : ''}`} onClick={() => { setSelectedGame(game); setSubmitError(null); }}>
+                  <span className="minigame-icon">{game.icon}</span>
+                  <h3>{game.name}</h3>
+                  <span className="difficulty">{game.difficulty}</span>
+                  {(cooldowns[game.id] ?? 0) > 0 && (
+                    <span className="minigame-cooldown">Cooldown {cooldowns[game.id]}s</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {selectedGame && (
+            <div className="minigame-detail">
+              <h3>{selectedGame.name}</h3>
+              {playing ? (
+                <>
+                  <MiniGameCanvas
+                    gameId={selectedGame.id}
+                    gameName={selectedGame.name}
+                    difficulty={selectedGame.difficulty}
+                    duration={GAME_DURATIONS[selectedGame.id] || 30}
+                    companionUuid={companionUuid || ''}
+                    onGameComplete={handleGameComplete}
+                    onGameError={handleGameError}
+                    onCancel={returnToHub}
+                    onSubmittingChange={setSubmitting}
+                  />
+                  {!submitError && !submitting && (
+                    <button className="btn-secondary" onClick={cancelGame}>
+                      Cancel
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button className="btn-primary train-btn" onClick={startGame} disabled={training || !sessionToken || selectedOnCooldown}>
+                  {selectedOnCooldown ? `On Cooldown (${selectedCooldown}s)` : training ? 'Starting...' : 'Start Training'}
+                </button>
+              )}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
