@@ -234,6 +234,8 @@ class TrainingResultResponse(BaseModel):
     success: bool
     companion_uuid: str
     game_id: str
+    score: int
     stat_gains: dict
+    imprint_gained: int
     dust_gained: int
     cooldown_until: Optional[str] = None

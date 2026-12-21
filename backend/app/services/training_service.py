@@ -4,6 +4,7 @@ from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.database import AsyncSessionLocal
 from app.models import Companion, ImprintEvent
@@ -150,25 +151,16 @@ async def apply_training(
     imprint_gain = calculate_imprint_gain(score)
     dust_reward = calculate_dust_reward(score)
     
-    # Apply stat gains to mutated_stats
-    if not companion.mutated_stats:
-        companion.mutated_stats = {}
-    
+    # Apply stat gains to a fresh dict so SQLAlchemy persists JSONB updates
+    mutated_stats = dict(companion.mutated_stats or {})
     for stat, gain in stat_gains.items():
-        current = companion.mutated_stats.get(stat, 0)
-        companion.mutated_stats[stat] = current + gain
+        current = mutated_stats.get(stat, 0)
+        mutated_stats[stat] = current + gain
+    companion.mutated_stats = mutated_stats
+    flag_modified(companion, "mutated_stats")
     
     # Apply imprint gain
     companion.imprint_level += imprint_gain
-    
-    # Set cooldown
-    import redis.asyncio as redis
-    from app.core.config import settings
-    
-    r = redis.Redis.from_url(settings.redis_url, decode_responses=True)
-    key = f"training_cooldown:{companion_uuid}:{game_id}"
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=COOLDOWN_HOURS)
-    await r.setex(key, COOLDOWN_HOURS * 3600, expires_at.isoformat())
     
     # Log imprint event
     if imprint_gain > 0:
@@ -186,6 +178,15 @@ async def apply_training(
         await award_dust(user_id, dust_reward, f"training_{game_id}")
     
     await db.commit()
+
+    # Set cooldown only after the training commit succeeds
+    import redis.asyncio as redis
+    from app.core.config import settings
+    
+    r = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+    key = f"training_cooldown:{companion_uuid}:{game_id}"
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=COOLDOWN_HOURS)
+    await r.setex(key, COOLDOWN_HOURS * 3600, expires_at.isoformat())
     
     return {
         "score": score,

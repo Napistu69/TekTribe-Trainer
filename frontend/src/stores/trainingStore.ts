@@ -1,24 +1,21 @@
 import { create } from 'zustand';
 
+interface TrainingResultState {
+  score: number;
+  statGains: Record<string, number>;
+  imprintGained: number;
+  dustEarned: number;
+}
+
 interface TrainingState {
   selectedGame: string | null;
   lastScore: number | null;
-  lastResult: {
-    score: number;
-    statGains: Record<string, number>;
-    imprintGained: number;
-    dustEarned: number;
-  } | null;
+  lastResult: TrainingResultState | null;
   isPlaying: boolean;
   
   selectGame: (gameId: string) => void;
   startGame: () => void;
-  completeGame: (result: {
-    score: number;
-    statGains: Record<string, number>;
-    imprintGained: number;
-    dustEarned: number;
-  }) => void;
+  completeGame: (result: TrainingResultState) => void;
   resetGame: () => void;
 }
 

@@ -4,9 +4,30 @@ from typing import Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.database import AsyncSessionLocal
 from app.models import CurrencyLedger
+
+
+def _new_ledger(user_id: str) -> CurrencyLedger:
+    """Create a ledger with explicit zero balances so += never sees None."""
+    return CurrencyLedger(
+        user_id=user_id,
+        dust_balance=0,
+        shard_balance=0,
+        cuboid_balance=0,
+        ele_balance=0,
+        transaction_log=[],
+    )
+
+
+def _append_transaction(ledger: CurrencyLedger, entry: dict) -> None:
+    """Assign a fresh transaction_log list so JSONB changes persist."""
+    log = list(ledger.transaction_log or [])
+    log.append(entry)
+    ledger.transaction_log = log
+    flag_modified(ledger, "transaction_log")
 
 
 async def get_balance(user_id: str) -> Optional[CurrencyLedger]:
@@ -26,12 +47,12 @@ async def award_dust(user_id: str, amount: int, source: str) -> int:
         )
         ledger = result.scalar_one_or_none()
         if not ledger:
-            ledger = CurrencyLedger(user_id=user_id)
+            ledger = _new_ledger(user_id)
             session.add(ledger)
         
-        ledger.dust_balance += amount
+        ledger.dust_balance = (ledger.dust_balance or 0) + amount
         ledger.updated_at = datetime.now(timezone.utc)
-        ledger.transaction_log.append({
+        _append_transaction(ledger, {
             "type": "award",
             "currency": "dust",
             "amount": amount,
@@ -50,12 +71,12 @@ async def award_shards(user_id: str, amount: int, source: str) -> int:
         )
         ledger = result.scalar_one_or_none()
         if not ledger:
-            ledger = CurrencyLedger(user_id=user_id)
+            ledger = _new_ledger(user_id)
             session.add(ledger)
         
-        ledger.shard_balance += amount
+        ledger.shard_balance = (ledger.shard_balance or 0) + amount
         ledger.updated_at = datetime.now(timezone.utc)
-        ledger.transaction_log.append({
+        _append_transaction(ledger, {
             "type": "award",
             "currency": "shard",
             "amount": amount,
@@ -74,12 +95,12 @@ async def award_cuboids(user_id: str, amount: int, source: str) -> int:
         )
         ledger = result.scalar_one_or_none()
         if not ledger:
-            ledger = CurrencyLedger(user_id=user_id)
+            ledger = _new_ledger(user_id)
             session.add(ledger)
         
-        ledger.cuboid_balance += amount
+        ledger.cuboid_balance = (ledger.cuboid_balance or 0) + amount
         ledger.updated_at = datetime.now(timezone.utc)
-        ledger.transaction_log.append({
+        _append_transaction(ledger, {
             "type": "award",
             "currency": "cuboid",
             "amount": amount,
@@ -102,7 +123,7 @@ async def spend_dust(user_id: str, amount: int, sink: str) -> tuple[bool, int]:
         
         ledger.dust_balance -= amount
         ledger.updated_at = datetime.now(timezone.utc)
-        ledger.transaction_log.append({
+        _append_transaction(ledger, {
             "type": "spend",
             "currency": "dust",
             "amount": amount,
@@ -125,7 +146,7 @@ async def spend_shards(user_id: str, amount: int, sink: str) -> tuple[bool, int]
         
         ledger.shard_balance -= amount
         ledger.updated_at = datetime.now(timezone.utc)
-        ledger.transaction_log.append({
+        _append_transaction(ledger, {
             "type": "spend",
             "currency": "shard",
             "amount": amount,
