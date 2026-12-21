@@ -39,28 +39,47 @@ async def get_balance(user_id: str) -> Optional[CurrencyLedger]:
         return result.scalar_one_or_none()
 
 
+async def award_dust_in_session(
+    db: AsyncSession,
+    user_id: str,
+    amount: int,
+    source: str,
+) -> int:
+    """Add Dust on the caller's session without committing.
+
+    Locks an existing ledger with FOR UPDATE. A missing ledger is created at
+    zero first, matching award_dust, so the balance increment never sees None.
+    The caller commits this write together with any related rows.
+    """
+    result = await db.execute(
+        select(CurrencyLedger)
+        .where(CurrencyLedger.user_id == user_id)
+        .with_for_update()
+    )
+    ledger = result.scalar_one_or_none()
+    if ledger is None:
+        ledger = _new_ledger(user_id)
+        db.add(ledger)
+        await db.flush()
+
+    ledger.dust_balance = (ledger.dust_balance or 0) + amount
+    ledger.updated_at = datetime.now(timezone.utc)
+    _append_transaction(ledger, {
+        "type": "award",
+        "currency": "dust",
+        "amount": amount,
+        "source": source,
+        "timestamp": str(datetime.now(timezone.utc)),
+    })
+    return ledger.dust_balance
+
+
 async def award_dust(user_id: str, amount: int, source: str) -> int:
     """Award Dust to a user. Returns new balance."""
     async with AsyncSessionLocal() as session:
-        result = await session.execute(
-            select(CurrencyLedger).where(CurrencyLedger.user_id == user_id)
-        )
-        ledger = result.scalar_one_or_none()
-        if not ledger:
-            ledger = _new_ledger(user_id)
-            session.add(ledger)
-        
-        ledger.dust_balance = (ledger.dust_balance or 0) + amount
-        ledger.updated_at = datetime.now(timezone.utc)
-        _append_transaction(ledger, {
-            "type": "award",
-            "currency": "dust",
-            "amount": amount,
-            "source": source,
-            "timestamp": str(datetime.now(timezone.utc)),
-        })
+        balance = await award_dust_in_session(session, user_id, amount, source)
         await session.commit()
-        return ledger.dust_balance
+        return balance
 
 
 async def award_shards(user_id: str, amount: int, source: str) -> int:
