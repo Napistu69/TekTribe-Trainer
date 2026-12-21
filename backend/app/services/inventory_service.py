@@ -66,42 +66,51 @@ async def get_inventory(db: AsyncSession, user_id: str) -> list[dict]:
 
 
 async def purchase_item(db: AsyncSession, user_id: str, item_id: str, quantity: int = 1) -> dict:
-    """Purchase an item from the shop."""
+    """Purchase an item from the shop.
+
+    Dust is deducted and the inventory row is upserted on ``db`` so a failure
+    rolls both writes back. ``spend_dust`` must succeed before the item is granted.
+    """
     if item_id not in ITEM_MAP:
         return {"success": False, "error": "Item not found"}
     
     item_def = ITEM_MAP[item_id]
     total_cost = item_def["cost"] * quantity
     
-    # Check user balance
-    from app.services.currency_service import get_balance, spend_dust
-    balance = await get_balance(user_id)
-    if not balance or balance.dust_balance < total_cost:
+    from app.services.currency_service import spend_dust
+
+    success, _new_balance = await spend_dust(
+        user_id,
+        total_cost,
+        f"shop_purchase_{item_id}",
+        session=db,
+    )
+    if not success:
         return {"success": False, "error": "Insufficient dust"}
     
-    # Deduct dust
-    await spend_dust(user_id, total_cost, f"shop_purchase_{item_id}")
-    
-    # Add to inventory
-    result = await db.execute(
-        select(InventoryItem).where(
-            InventoryItem.user_id == user_id,
-            InventoryItem.item_id == item_id,
+    try:
+        result = await db.execute(
+            select(InventoryItem).where(
+                InventoryItem.user_id == user_id,
+                InventoryItem.item_id == item_id,
+            )
         )
-    )
-    inv_item = result.scalar_one_or_none()
-    
-    if inv_item:
-        inv_item.quantity += quantity
-    else:
-        inv_item = InventoryItem(
-            user_id=user_id,
-            item_id=item_id,
-            quantity=quantity,
-        )
-        db.add(inv_item)
-    
-    await db.commit()
+        inv_item = result.scalar_one_or_none()
+        
+        if inv_item:
+            inv_item.quantity += quantity
+        else:
+            inv_item = InventoryItem(
+                user_id=user_id,
+                item_id=item_id,
+                quantity=quantity,
+            )
+            db.add(inv_item)
+        
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     
     return {
         "success": True,

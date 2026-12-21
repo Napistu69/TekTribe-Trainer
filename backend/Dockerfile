@@ -27,4 +27,4 @@ USER app
 EXPOSE 8000
 
 # Honors $PORT when the platform sets it; defaults to 8000 (matches fly.toml internal_port).
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
