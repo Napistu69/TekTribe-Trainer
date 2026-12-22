@@ -41,7 +41,7 @@ const STATIONS: Station[] = [
   {
     id: 'forge',
     name: 'Forge',
-    description: 'Refine Dust into Shards and Cuboids',
+    description: 'Craft tools and companion gear',
     image: '/assets/Habitat & Camp/forge.png',
     route: '/forge',
     locked: false,

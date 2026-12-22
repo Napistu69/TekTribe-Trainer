@@ -1,15 +1,32 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { SettingsModal } from './SettingsModal';
-import { WalletModal } from './WalletModal';
-import { useState } from 'react';
+import { WalletModal, type WalletTab } from './WalletModal';
+import { useEffect, useState } from 'react';
 import { useEconomyStore } from '../../stores/economyStore';
+
+const WALLET_TABS: WalletTab[] = ['currencies', 'inventory', 'history'];
+
+function isWalletTab(value: unknown): value is WalletTab {
+  return typeof value === 'string' && WALLET_TABS.includes(value as WalletTab);
+}
 
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [showSettings, setShowSettings] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
+  const [walletTab, setWalletTab] = useState<WalletTab>('currencies');
   const dust = useEconomyStore((s) => s.dust);
+
+  useEffect(() => {
+    const onOpenWallet = (event: Event) => {
+      const tab = (event as CustomEvent<{ tab?: string }>).detail?.tab;
+      setWalletTab(isWalletTab(tab) ? tab : 'currencies');
+      setShowWallet(true);
+    };
+    window.addEventListener('tektribe-open-wallet', onOpenWallet);
+    return () => window.removeEventListener('tektribe-open-wallet', onOpenWallet);
+  }, []);
 
   const tabs = [
     { id: 'map', label: 'Map', image: '/assets/Habitat & Camp/habitat.png', path: '/' },
@@ -29,7 +46,14 @@ export function AppShell() {
           <span className="app-title">TekTribe Trainer</span>
         </div>
         <div className="header-right">
-          <button className="wallet-btn" onClick={() => setShowWallet(true)} aria-label="Open Wallet">
+          <button
+            className="wallet-btn"
+            onClick={() => {
+              setWalletTab('currencies');
+              setShowWallet(true);
+            }}
+            aria-label="Open Wallet"
+          >
             <img className="wallet-btn-icon" src="/assets/Currency & Resource/ELE_Dust_20.png" alt="" />
             <span className="wallet-balance-display">{dust.toLocaleString()}</span>
           </button>
@@ -61,7 +85,12 @@ export function AppShell() {
       </nav>
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
-      {showWallet && <WalletModal onClose={() => setShowWallet(false)} />}
+      {showWallet && (
+        <WalletModal
+          initialTab={walletTab}
+          onClose={() => setShowWallet(false)}
+        />
+      )}
     </div>
   );
 }
