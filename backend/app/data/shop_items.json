@@ -51,7 +51,7 @@
     {
       "item_id": "care_kit",
       "name": "Care Kit",
-      "description": "Restores all meters to 70%",
+      "description": "Boosts all care meters by +70% (capped at 100%)"
       "cost": 45,
       "effect": {"type": "care_all", "value": 0.7},
       "category": "all"

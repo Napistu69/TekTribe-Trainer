@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
-from app.models import InventoryItem, Companion, CareState
+from app.models import InventoryItem, Companion, CareState, Expedition
 
 # Load shop items
 SHOP_ITEMS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "shop_items.json")
@@ -28,6 +28,23 @@ with open(MINING_MATERIALS_PATH) as f:
 
 MATERIAL_MAP = {item["item_id"]: item for item in MINING_MATERIALS}
 DISPLAY_MAP = {**ITEM_MAP, **MATERIAL_MAP}
+
+# Legacy expedition drops used an uncataloged imprint_boost id.
+ITEM_ID_ALIASES = {"imprint_boost": "imprint_elixir"}
+EXPEDITION_STATES = {"on_expedition", "expedition"}
+
+
+def canonical_item_id(item_id: str) -> str:
+    """Map legacy inventory ids onto cataloged shop items."""
+    return ITEM_ID_ALIASES.get(item_id, item_id)
+
+
+def _effect_is_supported(effect: dict) -> bool:
+    """Return True when the item effect has a handler in use_item_on_companion."""
+    action_type = effect.get("type", "")
+    if action_type == "care" and effect.get("action") in ("feed", "clean"):
+        return True
+    return action_type in ("imprint_elixir", "care_all")
 
 # Diet-compatible feed items
 FEED_ITEMS = {
@@ -63,25 +80,27 @@ async def get_inventory(db: AsyncSession, user_id: str) -> list[dict]:
         select(InventoryItem).where(InventoryItem.user_id == user_id)
     )
     items = result.scalars().all()
-    catalog = []
+    merged: dict[str, dict] = {}
     for item in items:
         if item.quantity <= 0:
             continue
-        defined = DISPLAY_MAP.get(item.item_id, {})
-        if item.item_id in MATERIAL_MAP:
+        item_id = canonical_item_id(item.item_id)
+        defined = DISPLAY_MAP.get(item_id, DISPLAY_MAP.get(item.item_id, {}))
+        if item_id in MATERIAL_MAP or item.item_id in MATERIAL_MAP:
             category = "material"
         else:
-            category = ITEM_MAP.get(item.item_id, {}).get("category", "")
-        catalog.append(
-            {
-                "item_id": item.item_id,
-                "quantity": item.quantity,
-                "name": defined.get("name", item.item_id),
-                "description": defined.get("description", ""),
-                "category": category,
-            }
-        )
-    return catalog
+            category = ITEM_MAP.get(item_id, {}).get("category", "")
+        if item_id in merged:
+            merged[item_id]["quantity"] += item.quantity
+            continue
+        merged[item_id] = {
+            "item_id": item_id,
+            "quantity": item.quantity,
+            "name": defined.get("name", item_id),
+            "description": defined.get("description", ""),
+            "category": category,
+        }
+    return list(merged.values())
 
 
 async def purchase_item(db: AsyncSession, user_id: str, item_id: str, quantity: int = 1) -> dict:
@@ -139,15 +158,73 @@ async def purchase_item(db: AsyncSession, user_id: str, item_id: str, quantity: 
     }
 
 
+async def _companion_is_on_expedition(
+    db: AsyncSession,
+    user_id: str,
+    companion: Companion,
+) -> bool:
+    """True when the companion is away on a dispatched expedition."""
+    if companion.current_state in EXPEDITION_STATES:
+        return True
+
+    result = await db.execute(
+        select(Expedition).where(
+            Expedition.user_id == user_id,
+            Expedition.status == "dispatched",
+        )
+    )
+    companion_uuid = str(companion.uuid)
+    for expedition in result.scalars().all():
+        uuids = (expedition.result or {}).get("companion_uuids") or []
+        if companion_uuid in {str(uuid) for uuid in uuids}:
+            return True
+    return False
+
+
+async def _usable_inventory_row(
+    db: AsyncSession,
+    user_id: str,
+    item_id: str,
+) -> Optional[InventoryItem]:
+    """Find a positive-quantity row for the item, including legacy aliases."""
+    lookup_ids = [item_id]
+    if item_id == "imprint_elixir":
+        lookup_ids.append("imprint_boost")
+
+    result = await db.execute(
+        select(InventoryItem).where(
+            InventoryItem.user_id == user_id,
+            InventoryItem.item_id.in_(lookup_ids),
+            InventoryItem.quantity > 0,
+        )
+    )
+    rows = list(result.scalars().all())
+    for preferred in lookup_ids:
+        for row in rows:
+            if row.item_id == preferred:
+                return row
+    return None
+
+
 async def use_item_on_companion(
     db: AsyncSession,
     user_id: str,
     companion_uuid: str,
     item_id: str,
 ) -> dict:
-    """Use an inventory item on a companion."""
+    """Use an inventory item on a companion.
+
+    Dust, care meters, imprint, origin_metadata, and inventory quantity all
+    commit on ``db``. Unknown effects are rejected before inventory changes.
+    """
+    item_id = canonical_item_id(item_id)
     if item_id not in ITEM_MAP:
         return {"success": False, "error": "Item not found"}
+
+    item_def = ITEM_MAP[item_id]
+    effect = item_def.get("effect", {})
+    if not _effect_is_supported(effect):
+        return {"success": False, "error": "Unsupported item effect"}
     
     # Verify companion ownership
     result = await db.execute(
@@ -159,21 +236,14 @@ async def use_item_on_companion(
     companion = result.scalar_one_or_none()
     if not companion:
         return {"success": False, "error": "Companion not found"}
+
+    if await _companion_is_on_expedition(db, user_id, companion):
+        return {"success": False, "error": "Companion is currently on an expedition"}
     
-    # Check inventory
-    result = await db.execute(
-        select(InventoryItem).where(
-            InventoryItem.user_id == user_id,
-            InventoryItem.item_id == item_id,
-            InventoryItem.quantity > 0,
-        )
-    )
-    inv_item = result.scalar_one_or_none()
+    # Check inventory, including legacy imprint_boost rows
+    inv_item = await _usable_inventory_row(db, user_id, item_id)
     if not inv_item:
         return {"success": False, "error": "Item not in inventory"}
-    
-    item_def = ITEM_MAP[item_id]
-    effect = item_def.get("effect", {})
     
     # Get care state
     result = await db.execute(
@@ -243,15 +313,21 @@ async def use_item_on_companion(
         care_state.morale = min(1.0, care_state.morale + restore_value)
         dust_gained = floor(item_def["cost"] * DUST_PAYOUT_RATE)
     
-    # Consume item
-    inv_item.quantity -= 1
-    
-    # Award dust
-    if dust_gained > 0:
-        from app.services.currency_service import award_dust
-        await award_dust(user_id, dust_gained, f"care_{action_type}_{item_id}")
-    
-    await db.commit()
+    try:
+        # Consume item
+        inv_item.quantity -= 1
+
+        # Award dust on this session so the reward commits with the item use
+        if dust_gained > 0:
+            from app.services.currency_service import award_dust_in_session
+            await award_dust_in_session(
+                db, user_id, dust_gained, f"care_{action_type}_{item_id}"
+            )
+
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise
     
     # Check for life stage progression
     from app.services.companion_service import update_life_stage

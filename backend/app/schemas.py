@@ -63,6 +63,7 @@ class CompanionResponse(BaseModel):
     current_state: str
     health_status: float
     breeding_cooldown_until: Optional[str] = None
+    care_state: dict = {}
 
 
 class CompanionReleaseRequest(BaseModel):

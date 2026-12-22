@@ -16,6 +16,32 @@ interface InventoryItem {
   category?: string;
 }
 
+interface CompanionOption {
+  uuid: string;
+  species: string;
+  name: string | null;
+  diet: string;
+  current_state: string;
+  origin_metadata?: Record<string, unknown>;
+}
+
+const USABLE_ITEM_IDS = new Set([
+  'meat',
+  'jerky',
+  'berries',
+  'crops',
+  'sponge',
+  'imprint_elixir',
+  'care_kit',
+]);
+
+const FEED_ITEMS: Record<string, string[]> = {
+  carnivore: ['meat', 'jerky'],
+  herbivore: ['berries', 'crops'],
+  omnivore: ['meat', 'jerky', 'berries', 'crops'],
+  aquatic: [],
+};
+
 const ITEM_ICONS: Record<string, string> = {
   meat: '🥩',
   jerky: '🥓',
@@ -23,12 +49,56 @@ const ITEM_ICONS: Record<string, string> = {
   crops: '🥕',
   sponge: '🧽',
   imprint_elixir: '🧪',
+  imprint_boost: '🧪',
   care_kit: '🧰',
   stone_chip: '🪨',
   copper_ore: '🟠',
   stonecrest_crystal: '🔷',
   mycelial_geode: '💠',
 };
+
+function companionLabel(companion: CompanionOption): string {
+  const species = companion.species.charAt(0).toUpperCase() + companion.species.slice(1);
+  return companion.name || species;
+}
+
+function ineligibleReason(companion: CompanionOption, itemId: string): string | null {
+  if (companion.current_state === 'on_expedition' || companion.current_state === 'expedition') {
+    return 'On expedition';
+  }
+  if (itemId === 'imprint_elixir' && companion.origin_metadata?._imprint_elixir_used) {
+    return 'Elixir already used';
+  }
+  if (['meat', 'jerky', 'berries', 'crops'].includes(itemId)) {
+    const compatible = FEED_ITEMS[companion.diet] || [];
+    if (!compatible.includes(itemId)) {
+      return `Wrong diet (${companion.diet})`;
+    }
+  }
+  return null;
+}
+
+function formatUseItemMessage(itemId: string, dustGained: number): string {
+  const dustSuffix = dustGained > 0 ? ` (+${dustGained} Dust)` : '';
+  switch (itemId) {
+    case 'imprint_elixir':
+      return 'Used Imprint Elixir: +50 Imprint!';
+    case 'care_kit':
+      return `Used Care Kit: +70% all meters${dustSuffix}`;
+    case 'sponge':
+      return `Used Sponge: Cleanliness restored${dustSuffix}`;
+    case 'meat':
+      return `Used Meat: Hunger restored${dustSuffix}`;
+    case 'jerky':
+      return `Used Jerky: Hunger restored${dustSuffix}`;
+    case 'berries':
+      return `Used Berries: Hunger restored${dustSuffix}`;
+    case 'crops':
+      return `Used Crops: Hunger restored${dustSuffix}`;
+    default:
+      return dustGained > 0 ? `Item used${dustSuffix}` : 'Item used';
+  }
+}
 
 export function WalletModal({ onClose }: WalletModalProps) {
   const [activeTab, setActiveTab] = useState<WalletTab>('currencies');
@@ -41,22 +111,59 @@ export function WalletModal({ onClose }: WalletModalProps) {
   const setTransactions = useEconomyStore((s) => s.setTransactions);
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const [companions, setCompanions] = useState<CompanionOption[]>([]);
+  const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null);
+  const [pendingCompanion, setPendingCompanion] = useState<CompanionOption | null>(null);
+  const [useMessage, setUseMessage] = useState<string | null>(null);
+  const [useError, setUseError] = useState(false);
+  const [usingItem, setUsingItem] = useState(false);
+
+  const fetchBalance = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setBalance(data);
+      }
+    } catch (err) {
+      console.error('Failed to fetch balance:', err);
+    }
+  };
+
+  const fetchInventory = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory/`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setInventory(data.items || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch inventory:', err);
+    }
+  };
+
+  const fetchCompanions = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/companions`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setCompanions(Array.isArray(data) ? data : []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch companions:', err);
+    }
+  };
 
   useEffect(() => {
-    if (!sessionToken) return;
-    const fetchBalance = async () => {
-      try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setBalance(data);
-        }
-      } catch (err) {
-        console.error('Failed to fetch balance:', err);
-      }
-    };
     fetchBalance();
   }, [sessionToken, setBalance]);
 
@@ -79,22 +186,64 @@ export function WalletModal({ onClose }: WalletModalProps) {
   }, [sessionToken, activeTab]);
 
   useEffect(() => {
-    if (!sessionToken) return;
-    const fetchInventory = async () => {
-      try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory/`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setInventory(data.items || []);
-        }
-      } catch (err) {
-        console.error('Failed to fetch inventory:', err);
-      }
-    };
     fetchInventory();
   }, [sessionToken]);
+
+  const openUsePicker = async (item: InventoryItem) => {
+    setSelectedItem(item);
+    setPendingCompanion(null);
+    setUseMessage(null);
+    setUseError(false);
+    await fetchCompanions();
+  };
+
+  const closeUsePicker = () => {
+    setSelectedItem(null);
+    setPendingCompanion(null);
+  };
+
+  const submitUse = async (companion: CompanionOption) => {
+    if (!sessionToken || !selectedItem || usingItem) return;
+    setUsingItem(true);
+    setUseMessage(null);
+    setUseError(false);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory/use`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ companion_uuid: companion.uuid, item_id: selectedItem.item_id }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setUseMessage(formatUseItemMessage(selectedItem.item_id, data.dust_gained || 0));
+        setUseError(false);
+        closeUsePicker();
+        await Promise.all([fetchInventory(), fetchBalance(), fetchCompanions()]);
+      } else {
+        const err = await response.json();
+        setUseMessage(err.detail || 'Could not use item');
+        setUseError(true);
+      }
+    } catch (err) {
+      setUseMessage('Network error');
+      setUseError(true);
+    } finally {
+      setUsingItem(false);
+    }
+  };
+
+  const handlePickCompanion = (companion: CompanionOption) => {
+    if (!selectedItem) return;
+    if (ineligibleReason(companion, selectedItem.item_id)) return;
+    if (selectedItem.item_id === 'imprint_elixir') {
+      setPendingCompanion(companion);
+      return;
+    }
+    submitUse(companion);
+  };
 
   return (
     <div className="wallet-overlay" onClick={onClose}>
@@ -153,6 +302,11 @@ export function WalletModal({ onClose }: WalletModalProps) {
 
           {activeTab === 'inventory' && (
             <div className="inventory-panel">
+              {useMessage && (
+                <div className={`wallet-use-feedback ${useError ? 'is-error' : 'is-success'}`}>
+                  {useMessage}
+                </div>
+              )}
               {inventory.length === 0 ? (
                 <p className="empty-history">No items yet. Visit the Shop or the Mining Pit.</p>
               ) : (
@@ -170,24 +324,83 @@ export function WalletModal({ onClose }: WalletModalProps) {
                           {group === 'material' ? 'Materials' : 'Supplies'}
                         </h3>
                         <div className="inventory-grid">
-                          {items.map((item) => (
-                            <div
-                              key={item.item_id}
-                              className={`inventory-item ${item.category === 'material' ? 'is-material' : ''}`}
-                            >
-                              <span className="item-icon">{ITEM_ICONS[item.item_id] || '📦'}</span>
-                              <span className="item-name">{item.name}</span>
-                              {item.category === 'material' && (
-                                <span className="item-tag">Material</span>
-                              )}
-                              <span className="item-count">×{item.quantity}</span>
-                            </div>
-                          ))}
+                          {items.map((item) => {
+                            const usable = group !== 'material'
+                              && USABLE_ITEM_IDS.has(item.item_id)
+                              && item.quantity > 0;
+                            return (
+                              <div
+                                key={item.item_id}
+                                className={`inventory-item ${item.category === 'material' ? 'is-material' : ''}`}
+                              >
+                                <span className="item-icon">{ITEM_ICONS[item.item_id] || '📦'}</span>
+                                <span className="item-name">{item.name}</span>
+                                {item.category === 'material' && (
+                                  <span className="item-tag">Material</span>
+                                )}
+                                <span className="item-count">×{item.quantity}</span>
+                                {usable && (
+                                  <button
+                                    className="inventory-use-btn"
+                                    onClick={() => openUsePicker(item)}
+                                    disabled={usingItem}
+                                  >
+                                    Use
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       </section>
                     );
                   })}
                 </>
+              )}
+
+              {selectedItem && (
+                <div className="wallet-companion-picker">
+                  <div className="wallet-picker-header">
+                    <h3>Use {selectedItem.name}</h3>
+                    <button className="wallet-close" onClick={closeUsePicker} aria-label="Close companion picker">✕</button>
+                  </div>
+                  {companions.length === 0 ? (
+                    <p className="empty-history">No companions available.</p>
+                  ) : (
+                    <div className="wallet-companion-list">
+                      {companions.map((companion) => {
+                        const reason = ineligibleReason(companion, selectedItem.item_id);
+                        return (
+                          <button
+                            key={companion.uuid}
+                            className="wallet-companion-option"
+                            onClick={() => handlePickCompanion(companion)}
+                            disabled={Boolean(reason) || usingItem}
+                          >
+                            <span>{companionLabel(companion)}</span>
+                            {reason && <span className="wallet-companion-reason">{reason}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {pendingCompanion && selectedItem.item_id === 'imprint_elixir' && (
+                    <div className="care-confirm">
+                      <p>
+                        Use Imprint Elixir on {companionLabel(pendingCompanion)}? It grants +50 Imprint
+                        and can only be used once per companion.
+                      </p>
+                      <div className="care-confirm-actions">
+                        <button className="btn-secondary" onClick={() => setPendingCompanion(null)} disabled={usingItem}>
+                          Cancel
+                        </button>
+                        <button className="btn-primary" onClick={() => submitUse(pendingCompanion)} disabled={usingItem}>
+                          Confirm Elixir
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           )}

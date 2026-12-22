@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
+import { useEconomyStore } from '../stores/economyStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
 import { useNavigate } from 'react-router-dom';
 
@@ -54,6 +55,7 @@ interface Companion {
   imprint_level: number;
   is_locked: boolean;
   current_state: string;
+  origin_metadata?: Record<string, unknown>;
   biological_sex: string;
   maturation_progress: number;
   base_stats: Record<string, number>;
@@ -88,6 +90,33 @@ function getShardAmount(rarity: string): number {
   return SHARD_AMOUNTS[rarity] || 10;
 }
 
+function elixirAlreadyUsed(companion: Companion | null): boolean {
+  return Boolean(companion?.origin_metadata?._imprint_elixir_used);
+}
+
+function formatUseItemMessage(itemId: string, dustGained: number): string {
+  const dustSuffix = dustGained > 0 ? ` (+${dustGained} Dust)` : '';
+  switch (itemId) {
+    case 'imprint_elixir':
+    case 'imprint_boost':
+      return 'Used Imprint Elixir: +50 Imprint!';
+    case 'care_kit':
+      return `Used Care Kit: +70% all meters${dustSuffix}`;
+    case 'sponge':
+      return `Used Sponge: Cleanliness restored${dustSuffix}`;
+    case 'meat':
+      return `Used Meat: Hunger restored${dustSuffix}`;
+    case 'jerky':
+      return `Used Jerky: Hunger restored${dustSuffix}`;
+    case 'berries':
+      return `Used Berries: Hunger restored${dustSuffix}`;
+    case 'crops':
+      return `Used Crops: Hunger restored${dustSuffix}`;
+    default:
+      return dustGained > 0 ? `Item used${dustSuffix}` : 'Item used';
+  }
+}
+
 export function CampView() {
   const [companion, setCompanion] = useState<Companion | null>(null);
   const [selectedCompanion, setSelectedCompanion] = useState<string | null>(null);
@@ -96,8 +125,10 @@ export function CampView() {
   const [message, setMessage] = useState<string | null>(null);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [showFeedMenu, setShowFeedMenu] = useState(false);
+  const [confirmElixir, setConfirmElixir] = useState(false);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-camp');
   const sessionToken = useAuthStore((s) => s.sessionToken);
+  const setBalance = useEconomyStore((s) => s.setBalance);
   const mountedRef = useRef(true);
   const navigate = useNavigate();
 
@@ -149,7 +180,21 @@ export function CampView() {
     }
   };
 
-  useEffect(() => { fetchCompanions(); fetchInventory(); }, [sessionToken]);
+  const fetchDustBalance = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (mountedRef.current) setBalance(data);
+    } catch (err) {
+      console.error('Failed to fetch dust balance:', err);
+    }
+  };
+
+  useEffect(() => { fetchCompanions(); fetchInventory(); fetchDustBalance(); }, [sessionToken]);
 
   useEffect(() => {
     if (selectedCompanion) {
@@ -175,11 +220,16 @@ export function CampView() {
     return inventory.filter(item => item.item_id === 'sponge' && item.quantity > 0);
   };
 
+  const getItemQuantity = (itemId: string): number => {
+    return inventory.find(item => item.item_id === itemId)?.quantity || 0;
+  };
+
   const handleUseItem = async (itemId: string) => {
     if (!sessionToken || !selectedCompanion || loading) return;
     setLoading(true);
     setMessage(null);
     setShowFeedMenu(false);
+    setConfirmElixir(false);
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/inventory/use`, {
         method: 'POST',
@@ -192,16 +242,8 @@ export function CampView() {
       if (!mountedRef.current) return;
       if (response.ok) {
         const data = await response.json();
-        setMessage(`+${data.dust_gained || 0} dust`);
-        if (companion && data.care_state) {
-          setCompanion({
-            ...companion,
-            care_state: data.care_state,
-            imprint_level: data.imprint_level ?? companion.imprint_level,
-            maturation_progress: data.maturation_progress ?? companion.maturation_progress,
-          });
-        }
-        await fetchInventory();
+        setMessage(formatUseItemMessage(itemId, data.dust_gained || 0));
+        await Promise.all([fetchCompanions(), fetchInventory(), fetchDustBalance()]);
       } else {
         const err = await response.json();
         setMessage(err.detail || 'Action failed');
@@ -326,6 +368,10 @@ export function CampView() {
 
   const compatibleFeeds = getCompatibleFeeds();
   const sponges = getSponges();
+  const elixirQty = getItemQuantity('imprint_elixir');
+  const careKitQty = getItemQuantity('care_kit');
+  const elixirUsed = elixirAlreadyUsed(companion);
+  const onExpedition = companion.current_state === 'on_expedition' || companion.current_state === 'expedition';
 
   return (
     <div className="camp-view">
@@ -451,7 +497,7 @@ export function CampView() {
         </div>
         <div className="care-actions">
           <div className="care-action-group">
-            <button className="care-action-btn" onClick={() => setShowFeedMenu(!showFeedMenu)} disabled={loading || companion.current_state === 'on_expedition'}>
+            <button className="care-action-btn" onClick={() => setShowFeedMenu(!showFeedMenu)} disabled={loading || onExpedition}>
               <span className="care-icon">🥩</span>
               <span className="care-label">Feed</span>
             </button>
@@ -472,19 +518,42 @@ export function CampView() {
               </div>
             )}
           </div>
-          <button className="care-action-btn" onClick={() => handleUseItem('sponge')} disabled={loading || sponges.length === 0 || companion.current_state === 'on_expedition'}>
+          <button className="care-action-btn" onClick={() => handleUseItem('sponge')} disabled={loading || sponges.length === 0 || onExpedition}>
             <span className="care-icon">🧽</span>
             <span className="care-label">Clean {sponges.length > 0 && `(${sponges[0].quantity})`}</span>
           </button>
-          <button className="care-action-btn" onClick={() => handleFreeAction('imprint')} disabled={loading || companion.current_state === 'on_expedition'}>
+          <button className="care-action-btn" onClick={() => handleFreeAction('imprint')} disabled={loading || onExpedition}>
             <span className="care-icon">💚</span>
             <span className="care-label">Imprint</span>
           </button>
-          <button className="care-action-btn" onClick={() => handleFreeAction('rest')} disabled={loading || companion.current_state === 'on_expedition'}>
+          <button
+            className="care-action-btn"
+            onClick={() => setConfirmElixir(true)}
+            disabled={loading || elixirQty === 0 || onExpedition || elixirUsed}
+            title={elixirUsed ? 'Imprint Elixir already used on this companion' : 'Use Imprint Elixir (+50 Imprint, one-time)'}
+          >
+            <span className="care-icon">🧪</span>
+            <span className="care-label">Elixir {elixirUsed ? '' : elixirQty > 0 ? `(${elixirQty})` : ''}</span>
+            {elixirUsed && <span className="care-used-badge">Used</span>}
+          </button>
+          <button className="care-action-btn" onClick={() => handleUseItem('care_kit')} disabled={loading || careKitQty === 0 || onExpedition}>
+            <span className="care-icon">🧰</span>
+            <span className="care-label">Care Kit {careKitQty > 0 ? `(${careKitQty})` : ''}</span>
+          </button>
+          <button className="care-action-btn" onClick={() => handleFreeAction('rest')} disabled={loading || onExpedition}>
             <span className="care-icon">💤</span>
             <span className="care-label">Rest</span>
           </button>
         </div>
+        {confirmElixir && (
+          <div className="care-confirm">
+            <p>Use Imprint Elixir on this companion? It costs one elixir, grants +50 Imprint, and can only be used once per companion.</p>
+            <div className="care-confirm-actions">
+              <button className="btn-secondary" onClick={() => setConfirmElixir(false)} disabled={loading}>Cancel</button>
+              <button className="btn-primary" onClick={() => handleUseItem('imprint_elixir')} disabled={loading}>Confirm Elixir</button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

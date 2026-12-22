@@ -58,7 +58,7 @@ REWARD_TABLES = {
         "dust": [(1.0, 50, 75), (1.0, 125, 190), (1.0, 200, 300), (1.0, 300, 450)],
         "shard": [(0.7, 20, 35), (0.85, 40, 60), (0.95, 60, 90), (0.98, 90, 130)],
         "cuboid": [(0.35, 3, 5), (0.55, 5, 8), (0.7, 8, 12), (0.85, 12, 18)],
-        "imprint_boost": [(0.05, 1, 1), (0.1, 1, 2), (0.15, 2, 3), (0.2, 3, 4)],
+        "imprint_elixir": [(0.05, 1, 1), (0.1, 1, 2), (0.15, 2, 3), (0.2, 3, 4)],
         "epic_egg": [(0.05,), (0.08,), (0.12,), (0.18,)],
         "ascendant_egg": [(0.01,), (0.02,), (0.03,), (0.05,)],
     },
@@ -198,7 +198,7 @@ async def resolve_expedition(db: AsyncSession, expedition_uuid: str) -> dict:
     all_rewards = {
         "dust": 0, "shard": 0, "cuboid": 0, "ele": 0,
         "meat": 0, "jerky": 0, "berries": 0, "crops": 0,
-        "sponge": 0, "imprint_boost": 0, "care_kit": 0,
+        "sponge": 0, "imprint_elixir": 0, "care_kit": 0,
         "common_egg": 0, "uncommon_egg": 0, "rare_egg": 0, "epic_egg": 0, "ascendant_egg": 0,
     }
     
@@ -258,7 +258,7 @@ async def resolve_expedition(db: AsyncSession, expedition_uuid: str) -> dict:
         await award_cuboids(expedition.user_id, total_cuboids, f"expedition_{expedition.biome_zone}")
     
     # Award items to inventory
-    item_rewards = ["meat", "jerky", "berries", "crops", "sponge", "imprint_boost", "care_kit"]
+    item_rewards = ["meat", "jerky", "berries", "crops", "sponge", "imprint_elixir", "care_kit"]
     for item_id in item_rewards:
         qty = all_rewards.get(item_id, 0)
         if qty > 0:
