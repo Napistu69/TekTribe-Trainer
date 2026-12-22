@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useEconomyStore } from '../../stores/economyStore';
 import { useAuthStore } from '../../stores/authStore';
+import { CurrencyConvertPanel } from './CurrencyConvertPanel';
+
+export type WalletTab = 'currencies' | 'inventory' | 'history';
 
 interface WalletModalProps {
   onClose: () => void;
+  initialTab?: WalletTab;
 }
-
-type WalletTab = 'currencies' | 'inventory' | 'history';
 
 interface InventoryItem {
   item_id: string;
@@ -100,8 +102,8 @@ function formatUseItemMessage(itemId: string, dustGained: number): string {
   }
 }
 
-export function WalletModal({ onClose }: WalletModalProps) {
-  const [activeTab, setActiveTab] = useState<WalletTab>('currencies');
+export function WalletModal({ onClose, initialTab = 'currencies' }: WalletModalProps) {
+  const [activeTab, setActiveTab] = useState<WalletTab>(initialTab);
   const dust = useEconomyStore((s) => s.dust);
   const shard = useEconomyStore((s) => s.shard);
   const cuboid = useEconomyStore((s) => s.cuboid);
@@ -167,26 +169,32 @@ export function WalletModal({ onClose }: WalletModalProps) {
     }
   };
 
+  const fetchHistory = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/history`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setTransactions(data.transactions || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch history:', err);
+    }
+  };
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
   useEffect(() => {
     fetchBalance();
   }, [sessionToken, setBalance]);
 
   useEffect(() => {
     if (!sessionToken || activeTab !== 'history') return;
-    const fetchHistory = async () => {
-      try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/history`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (response.ok) {
-          const data = await response.json();
-          setTransactions(data.transactions || []);
-        }
-      } catch (err) {
-        console.error('Failed to fetch history:', err);
-      }
-    };
-    fetchHistory();
+    void fetchHistory();
   }, [sessionToken, activeTab]);
 
   useEffect(() => {
@@ -281,27 +289,34 @@ export function WalletModal({ onClose }: WalletModalProps) {
 
         <div className="wallet-content">
           {activeTab === 'currencies' && (
-            <div className="currency-grid">
-              <div className="currency-card dust">
-                <img className="currency-icon" src="/assets/Currency & Resource/ELE_Dust_48.png" alt="Dust" />
-                <span className="currency-name">Dust</span>
-                <span className="currency-value">{dust.toLocaleString()}</span>
+            <div className="wallet-currencies-panel">
+              <div className="currency-grid">
+                <div className="currency-card dust">
+                  <img className="currency-icon" src="/assets/Currency & Resource/ELE_Dust_48.png" alt="Dust" />
+                  <span className="currency-name">Dust</span>
+                  <span className="currency-value">{dust.toLocaleString()}</span>
+                </div>
+                <div className="currency-card shard">
+                  <img className="currency-icon" src="/assets/Currency & Resource/ELE_Shard_48.png" alt="Shards" />
+                  <span className="currency-name">Shards</span>
+                  <span className="currency-value">{shard.toLocaleString()}</span>
+                </div>
+                <div className="currency-card cuboid">
+                  <img className="currency-icon" src="/assets/Currency & Resource/ELE_Cuboid_48.png" alt="Cuboids" />
+                  <span className="currency-name">Cuboids</span>
+                  <span className="currency-value">{cuboid.toLocaleString()}</span>
+                </div>
+                <div className="currency-card ele">
+                  <img className="currency-icon" src="/assets/Currency & Resource/ELE_48.png" alt="$ELE" />
+                  <span className="currency-name">$ELE</span>
+                  <span className="currency-value">{ele.toLocaleString()}</span>
+                </div>
               </div>
-              <div className="currency-card shard">
-                <img className="currency-icon" src="/assets/Currency & Resource/ELE_Shard_48.png" alt="Shards" />
-                <span className="currency-name">Shards</span>
-                <span className="currency-value">{shard.toLocaleString()}</span>
-              </div>
-              <div className="currency-card cuboid">
-                <img className="currency-icon" src="/assets/Currency & Resource/ELE_Cuboid_48.png" alt="Cuboids" />
-                <span className="currency-name">Cuboids</span>
-                <span className="currency-value">{cuboid.toLocaleString()}</span>
-              </div>
-              <div className="currency-card ele">
-                <span className="currency-icon">⚡</span>
-                <span className="currency-name">ELE</span>
-                <span className="currency-value">{ele.toLocaleString()}</span>
-              </div>
+              <CurrencyConvertPanel
+                onConverted={async () => {
+                  await fetchHistory();
+                }}
+              />
             </div>
           )}
 
