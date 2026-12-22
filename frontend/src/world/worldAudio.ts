@@ -82,6 +82,15 @@ class WorldAudio {
     });
   }
 
+  playDamped(id: string): void {
+    if (!this.unlocked) this.unlock();
+    void this.ensureManifest().then(() => {
+      const cueId = this.resolveCueId(id);
+      if (!cueId) return;
+      this.playCue(cueId, { gain: 0.35, rate: 0.72 });
+    });
+  }
+
   private resolveCueId(id: string): string | null {
     if (!this.manifest) return null;
     const group = this.manifest.groups[id];
@@ -95,7 +104,7 @@ class WorldAudio {
     return this.manifest.cues.some((cue) => cue.id === id) ? id : null;
   }
 
-  private playCue(cueId: string): void {
+  private playCue(cueId: string, opts?: { gain?: number; rate?: number }): void {
     const cue = this.manifest?.cues.find((item) => item.id === cueId);
     const buffer = this.buffers.get(cueId);
     if (!cue || !buffer || !this.ctx) return;
@@ -104,10 +113,10 @@ class WorldAudio {
       const source = this.ctx.createBufferSource();
       source.buffer = buffer;
       source.loop = cue.loop;
-      source.playbackRate.value = cue.loop ? 1 : jitterRate();
+      source.playbackRate.value = cue.loop ? 1 : (opts?.rate ?? jitterRate());
       const gain = this.ctx.createGain();
       const busGain = this.manifest?.buses[cue.bus]?.defaultGain ?? 1;
-      gain.gain.value = (cue.defaultGain ?? 1) * busGain;
+      gain.gain.value = (cue.defaultGain ?? 1) * busGain * (opts?.gain ?? 1);
       source.connect(gain);
       const bus = this.buses.get(cue.bus);
       gain.connect(bus ?? this.ctx.destination);

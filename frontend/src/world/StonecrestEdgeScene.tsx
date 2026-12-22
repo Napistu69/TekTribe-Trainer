@@ -22,6 +22,10 @@ interface SceneProps {
   companionIsDodo: boolean;
   pickaxeTier: ToolTier;
   swing: number;
+  hitstop: boolean;
+  shatterNode: string | null;
+  magnetFrom: Vec2 | null;
+  pickupRadiusBonus: number;
   scanning: boolean;
   scanOrigin: Vec2;
   scanAge: number;
@@ -253,16 +257,19 @@ function Pickaxe({
   position,
   yaw,
   swing,
+  hitstop,
   tier,
 }: {
   position: Vec2;
   yaw: number;
   swing: number;
+  hitstop: boolean;
   tier: ToolTier;
 }) {
   const gltf = useGLB(`/assets/3d/tools/pickaxe_${tier}_v02.glb`);
   const scene = useMemo(() => (gltf ? cloneGltfScene(gltf) : null), [gltf]);
-  const angle = swing > 0 ? Math.sin(swing * Math.PI) * 1.1 : 0;
+  const angle = swing > 0 ? (hitstop ? 1.05 : Math.sin(swing * Math.PI) * 1.1) : 0;
+  const glow = tier === 'tek' && swing > 0;
 
   return (
     <group position={[position.x, 0, position.z]} rotation={[0, yaw, 0]}>
@@ -277,11 +284,61 @@ function Pickaxe({
             </mesh>
             <mesh position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
               <boxGeometry args={[0.08, 0.38, 0.12]} />
-              <meshStandardMaterial color="#8A8178" roughness={0.55} metalness={0.2} />
+              <meshStandardMaterial
+                color={tier === 'tek' ? '#7FE7F2' : tier === 'metal' ? '#C47A3A' : '#8A8178'}
+                roughness={0.55}
+                metalness={0.2}
+                emissive={glow ? '#5FD3DC' : '#000000'}
+                emissiveIntensity={glow ? 0.8 : 0}
+              />
             </mesh>
           </group>
         )}
+        {glow && (
+          <mesh position={[0, 0.62, 0]}>
+            <sphereGeometry args={[0.08, 8, 6]} />
+            <meshBasicMaterial color="#7FE7F2" transparent opacity={0.55} />
+          </mesh>
+        )}
       </group>
+    </group>
+  );
+}
+
+function PickupRing({ position, bonus }: { position: Vec2; bonus: number }) {
+  const radius = 1.6 + bonus;
+  return (
+    <mesh position={[position.x, 0.04, position.z]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[radius - 0.08, radius, 28]} />
+      <meshBasicMaterial color={bonus > 0 ? '#E8C46A' : '#C9B48A'} transparent opacity={bonus > 0 ? 0.55 : 0.22} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+function MagnetPull({ from, to }: { from: Vec2; to: Vec2 }) {
+  const group = useRef<THREE.Group>(null);
+  const age = useRef(0);
+  useFrame((_, dt) => {
+    age.current += dt;
+    if (!group.current) return;
+    const t = Math.min(1, age.current / 0.55);
+    group.current.children.forEach((child, index) => {
+      const wobble = (index - 1) * 0.18;
+      child.position.set(
+        from.x + (to.x - from.x) * t + wobble * (1 - t),
+        0.25 + Math.sin(t * Math.PI) * 0.35,
+        from.z + (to.z - from.z) * t,
+      );
+    });
+  });
+  return (
+    <group ref={group}>
+      {[0, 1, 2].map((index) => (
+        <mesh key={index} position={[from.x, 0.25, from.z]}>
+          <dodecahedronGeometry args={[0.12, 0]} />
+          <meshStandardMaterial color="#7FE7F2" emissive="#5FD3DC" emissiveIntensity={0.7} />
+        </mesh>
+      ))}
     </group>
   );
 }
@@ -393,6 +450,10 @@ export function StonecrestEdgeScene({
   companionIsDodo,
   pickaxeTier,
   swing,
+  hitstop,
+  shatterNode,
+  magnetFrom,
+  pickupRadiusBonus,
   scanning,
   scanOrigin,
   scanAge,
@@ -443,12 +504,16 @@ export function StonecrestEdgeScene({
           scanning={scanning}
           scanAge={scanAge}
           revealed={revealedGeodes.has(node.node_id)}
+          shatter={shatterNode === node.node_id}
+          tekFlash={toolTier === 'tek' && shatterNode === node.node_id}
           onSelect={onNode}
         />
       ))}
 
       <ExplorerAvatar position={avatar} yaw={avatarYaw} />
-      <Pickaxe position={avatar} yaw={avatarYaw} swing={swing} tier={pickaxeTier} />
+      <Pickaxe position={avatar} yaw={avatarYaw} swing={swing} hitstop={hitstop} tier={pickaxeTier} />
+      <PickupRing position={avatar} bonus={pickupRadiusBonus} />
+      {magnetFrom && <MagnetPull from={magnetFrom} to={avatar} />}
       <BlobShadow x={avatar.x} z={avatar.z} />
       <DodoActor
         position={companion}

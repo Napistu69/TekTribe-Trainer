@@ -150,13 +150,13 @@ async def schema_ready():
 @pytest.fixture
 def no_bonus_drops(monkeypatch):
     monkeypatch.setattr(world_service.random, "random", lambda: 0.99)
-    monkeypatch.setattr(world_service.random, "randint", lambda _a, _b: 1)
+    monkeypatch.setattr(world_service.random, "randint", lambda a, _b: a)
 
 
 @pytest.fixture
 def all_bonus_drops(monkeypatch):
     monkeypatch.setattr(world_service.random, "random", lambda: 0.0)
-    monkeypatch.setattr(world_service.random, "randint", lambda _a, _b: 2)
+    monkeypatch.setattr(world_service.random, "randint", lambda _a, b: b)
 
 
 async def _client():
@@ -294,8 +294,8 @@ async def test_crystal_requires_metal_tool(schema_ready):
                 client_elapsed_ms=4000,
             ),
         )
-    assert response.status_code == 403, response.text
-    assert response.json()["detail"] == "tool_tier_too_low"
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == "Tier too low — craft a Metal Pickaxe at the Forge"
 
 
 @pytest.mark.asyncio
@@ -392,21 +392,20 @@ async def test_successful_harvest_commits_dust_materials_and_ledger(schema_ready
     body = response.json()
     assert body["success"] is True
     assert body["node_id"] == STONE_NODE
-    assert body["dust_gained"] == 1
-    assert body["dust_balance"] == 5
+    assert body["dust_gained"] == 0
+    assert body["dust_balance"] == 4
     stone = next(item for item in body["materials"] if item["item_id"] == "stone_chip")
-    assert stone["quantity"] == 3
+    assert stone["quantity"] == 6
     assert body["respawn_in"] == 600
     assert body["daily"]["harvests_used"] == 1
     assert body["daily"]["harvests_cap"] == 40
 
     ledger = await _ledger(user.id)
     assert ledger is not None
-    assert ledger.dust_balance == 5
+    assert ledger.dust_balance == 4
     awards = [entry for entry in ledger.transaction_log if entry.get("source") == "world_harvest"]
-    assert len(awards) == 1
-    assert awards[0]["amount"] == 1
-    assert await _quantities(user.id) == {"stone_chip": 3}
+    assert awards == []
+    assert await _quantities(user.id) == {"stone_chip": 6}
     assert await _redis_ttl(world_service.node_respawn_key(user.id, STONE_NODE)) > 0
     assert await _redis_get(world_service.daily_harvest_key(user.id)) == "1"
 
@@ -494,3 +493,240 @@ async def test_commit_failure_does_not_write_respawn(schema_ready, no_bonus_drop
     ledger = await _ledger(user.id)
     assert ledger is not None
     assert ledger.dust_balance == 2
+
+
+async def _grant_items(user_id: str, items: dict[str, int]) -> None:
+    async with AsyncSessionLocal() as session:
+        for item_id, quantity in items.items():
+            session.add(
+                InventoryItem(
+                    user_id=user_id,
+                    item_id=item_id,
+                    quantity=quantity,
+                )
+            )
+        await session.commit()
+
+
+GEODE_NODE = "se_geode_01"
+COPPER_NODE = "se_copper_01"
+
+
+@pytest.mark.asyncio
+async def test_state_includes_equipped_gear_and_unlocked_tools(schema_ready):
+    user = await _create_user()
+    await _create_companion(user.id)
+    await _grant_items(user.id, {"tool_metal_pickaxe": 1, "gear_dodo_satchel": 1})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        response = await client.get("/api/world/state", headers=headers)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["tool_tier"] == "metal"
+    unlocked = {tool["tier"]: tool["unlocked"] for tool in body["tools"]}
+    assert unlocked == {"stone": True, "metal": True, "tek": False}
+    assert body["equipped_gear"] == ["gear_dodo_satchel"]
+    geode = next(node for node in body["nodes"] if node["node_id"] == GEODE_NODE)
+    assert geode["min_tool"] == "metal"
+
+
+@pytest.mark.asyncio
+async def test_equip_requires_unlocked_tier_and_persists(schema_ready):
+    user = await _create_user()
+    await _create_companion(user.id)
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        locked = await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"tool_tier": "metal"},
+        )
+        await _grant_items(user.id, {"tool_tek_pickaxe": 1})
+        metal = await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"tool_tier": "metal"},
+        )
+        tek = await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"tool_tier": "tek"},
+        )
+        stone = await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"tool_tier": "stone"},
+        )
+        state = await client.get("/api/world/state", headers=headers)
+
+    assert locked.status_code == 403, locked.text
+    assert metal.status_code == 200, metal.text
+    assert metal.json() == {"success": True, "tool_tier": "metal"}
+    assert tek.json()["tool_tier"] == "tek"
+    assert stone.json()["tool_tier"] == "stone"
+    assert await _redis_get(world_service.tool_tier_key(user.id)) == "stone"
+    assert state.json()["tool_tier"] == "stone"
+    unlocked = {tool["tier"]: tool["unlocked"] for tool in state.json()["tools"]}
+    assert unlocked["metal"] is True
+    assert unlocked["tek"] is True
+
+
+@pytest.mark.asyncio
+async def test_metal_pickaxe_unlocks_mycelial_geode(schema_ready, no_bonus_drops):
+    user = await _create_user()
+    companion = await _create_companion(user.id)
+    await _grant_items(user.id, {"tool_metal_pickaxe": 1})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        blocked = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                str(companion.uuid),
+                node_id=GEODE_NODE,
+                strikes=4,
+                client_elapsed_ms=2000,
+            ),
+        )
+        # Stone is still equipped until we switch, and geode needs metal.
+        # Owning metal auto-falls back to highest unlocked when Redis is empty.
+        ok = blocked
+
+    # Redis empty → highest unlocked is metal, so the first harvest should succeed.
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    geode = next(item for item in body["materials"] if item["item_id"] == "mycelial_geode")
+    assert 2 <= geode["quantity"] <= 3
+    assert body["tool_tier"] == "metal"
+
+
+@pytest.mark.asyncio
+async def test_stone_pickaxe_rejects_geode_with_409(schema_ready):
+    user = await _create_user()
+    companion = await _create_companion(user.id)
+    headers = await _auth_headers(user.id)
+    async with await _client() as client:
+        response = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                str(companion.uuid),
+                node_id=GEODE_NODE,
+                strikes=6,
+                client_elapsed_ms=3000,
+            ),
+        )
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == "Tier too low — craft a Metal Pickaxe at the Forge"
+
+
+@pytest.mark.asyncio
+async def test_tek_harvest_awards_bonus_dust_or_shard(schema_ready, monkeypatch):
+    user = await _create_user(dust=0)
+    companion = await _create_companion(user.id)
+    await _grant_items(user.id, {"tool_tek_pickaxe": 1})
+    headers = await _auth_headers(user.id)
+
+    monkeypatch.setattr(world_service.random, "randint", lambda a, _b: a)
+    monkeypatch.setattr(world_service.random, "random", lambda: 0.99)
+
+    async with await _client() as client:
+        dust_roll = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(str(companion.uuid), strikes=2, client_elapsed_ms=900),
+        )
+
+    assert dust_roll.status_code == 200, dust_roll.text
+    dust_body = dust_roll.json()
+    assert dust_body["dust_gained"] == 3
+    assert dust_body["shards_gained"] == 0
+    assert dust_body["bonus_roll"] == {"kind": "dust", "amount": 3}
+    stone = next(item for item in dust_body["materials"] if item["item_id"] == "stone_chip")
+    assert stone["quantity"] == 12
+
+    user2 = await _create_user(dust=0)
+    companion2 = await _create_companion(user2.id)
+    await _grant_items(user2.id, {"tool_tek_pickaxe": 1})
+    headers2 = await _auth_headers(user2.id)
+    monkeypatch.setattr(world_service.random, "random", lambda: 0.0)
+
+    async with await _client() as client:
+        shard_roll = await client.post(
+            "/api/world/harvest",
+            headers=headers2,
+            json=_harvest_payload(str(companion2.uuid), strikes=2, client_elapsed_ms=900),
+        )
+
+    assert shard_roll.status_code == 200, shard_roll.text
+    shard_body = shard_roll.json()
+    assert shard_body["shards_gained"] == 1
+    assert shard_body["bonus_roll"]["kind"] == "shard"
+    ledger = await _ledger(user2.id)
+    assert ledger is not None
+    assert ledger.shard_balance == 1
+
+
+@pytest.mark.asyncio
+async def test_dodo_satchel_and_ankylo_harness_passives(schema_ready, monkeypatch):
+    rolls = iter([0.05, 0.99])
+    monkeypatch.setattr(world_service.random, "random", lambda: next(rolls, 0.99))
+    monkeypatch.setattr(world_service.random, "randint", lambda a, _b: a)
+
+    dodo_user = await _create_user()
+    dodo = await _create_companion(dodo_user.id, species="dodo", name="Pip")
+    await _grant_items(dodo_user.id, {"gear_dodo_satchel": 1})
+    dodo_headers = await _auth_headers(dodo_user.id)
+
+    async with await _client() as client:
+        dodo_harvest = await client.post(
+            "/api/world/harvest",
+            headers=dodo_headers,
+            json=_harvest_payload(str(dodo.uuid)),
+        )
+
+    assert dodo_harvest.status_code == 200, dodo_harvest.text
+    dodo_body = dodo_harvest.json()
+    assert dodo_body["dust_gained"] == 2
+    assert dodo_body["bonus_roll"]["kind"] == "dodo_dust"
+
+    ankylo_user = await _create_user()
+    ankylo = await _create_companion(ankylo_user.id, species="ankylo", name="Club")
+    await _grant_items(ankylo_user.id, {"gear_ankylo_harness": 1})
+    ankylo_headers = await _auth_headers(ankylo_user.id)
+
+    async with await _client() as client:
+        copper = await client.post(
+            "/api/world/harvest",
+            headers=ankylo_headers,
+            json=_harvest_payload(
+                str(ankylo.uuid),
+                node_id=COPPER_NODE,
+                strikes=4,
+                client_elapsed_ms=2000,
+            ),
+        )
+
+    assert copper.status_code == 200, copper.text
+    ore = next(item for item in copper.json()["materials"] if item["item_id"] == "copper_ore")
+    # Stone copper yield min is 1; +25% rounds up to +1.
+    assert ore["quantity"] == 2
+
+
+@pytest.mark.asyncio
+async def test_tek_swing_cadence_is_not_rejected_as_too_fast(schema_ready, no_bonus_drops):
+    user = await _create_user()
+    companion = await _create_companion(user.id)
+    await _grant_items(user.id, {"tool_tek_pickaxe": 1})
+    headers = await _auth_headers(user.id)
+    async with await _client() as client:
+        response = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(str(companion.uuid), strikes=2, client_elapsed_ms=900),
+        )
+    assert response.status_code == 200, response.text

@@ -45,6 +45,15 @@ export interface WorldState {
   };
   tool_tier: ToolTier;
   tools: WorldTool[];
+  equipped_gear: string[];
+  parasaur_sonar?: {
+    collar_equipped: boolean;
+    radius_m: number | null;
+    cooldown_delta_s: number;
+    pin_duration_s: number | null;
+  };
+  pickup_radius_bonus_m?: number;
+  tek_magnet_m?: number;
   active_companion: WorldCompanion | null;
   active_guide: { guide_id: string; glb: string | null };
   nodes: WorldNode[];
@@ -62,11 +71,23 @@ export interface HarvestResult {
   success: boolean;
   node_id: string;
   dust_gained: number;
+  shards_gained?: number;
+  bonus_roll?: { kind: string; amount: number; dodo_dust?: number } | null;
   materials: HarvestMaterial[];
   dust_balance: number;
+  shard_balance?: number;
+  tool_tier?: ToolTier;
   respawn_in: number;
   daily: WorldDaily;
 }
+
+export const TIER_FEEL: Record<ToolTier, { swingMs: number; hitstopMs: number }> = {
+  stone: { swingMs: 750, hitstopMs: 50 },
+  metal: { swingMs: 580, hitstopMs: 35 },
+  tek: { swingMs: 450, hitstopMs: 20 },
+};
+
+export const TIER_TOO_LOW = 'Tier too low — craft Metal Pickaxe at the Forge';
 
 export interface Vec2 {
   x: number;
