@@ -195,6 +195,8 @@ class ExpeditionResponse(BaseModel):
 class ForgeOptionResponse(BaseModel):
     """Forge refinement option."""
     id: str
+    direction: str  # "up" or "down"
+    label: str
     input_currency: str
     input_amount: int
     output_currency: str
@@ -203,7 +205,7 @@ class ForgeOptionResponse(BaseModel):
 
 class ForgeRefineRequest(BaseModel):
     """Request body for POST /forge/refine."""
-    refinement_type: str  # "dust_to_shard", "shard_to_cuboid", "cuboid_to_ele"
+    refinement_type: str  # dust_to_shard, shard_to_dust, shard_to_cuboid, cuboid_to_shard, cuboid_to_ele
     times: int = Field(default=1, ge=1, le=100)
 
 

@@ -74,7 +74,7 @@ const STATIONS: Station[] = [
     id: 'mining_pit',
     name: 'Mining Pit',
     description: 'Mine Dust with your pickaxe',
-    image: '/assets/Habitat & Camp/mining_pit.png',
+    image: '/assets/Habitat & Camp/stn_mining_pit.png',
     route: '/mining',
     locked: true,
     unlockHint: 'Reach 25 imprint with any companion',
