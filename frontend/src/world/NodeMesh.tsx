@@ -144,6 +144,7 @@ export function NodeMesh({
       ref={group}
       position={[node.x, 0, node.z]}
       visible={!hiddenGeode}
+      userData={{ harvestNodeId: concealedBuried ? undefined : node.node_id }}
       onPointerDown={(event) => {
         event.stopPropagation();
         if (!depleted && !concealedBuried) onSelect(node);

@@ -247,7 +247,9 @@ async def test_state_picks_highest_imprint_idle_companion_and_reads_respawn(sche
     assert body["active_guide"] == {"guide_id": "overseer", "glb": None}
     stone = next(node for node in body["nodes"] if node["node_id"] == STONE_NODE)
     assert 0 < stone["respawn_in"] <= 123
-    assert body["daily"]["harvests_cap"] == 40
+    assert body["daily"]["harvests_cap"] is None
+    assert body["daily"]["cap_enabled"] is False
+    assert body["daily"]["harvests_today"] == 0
     assert {tool["tier"] for tool in body["tools"]} == {"stone", "metal", "tek"}
 
     assert requested.status_code == 200, requested.text
@@ -370,7 +372,7 @@ async def test_too_fast_returns_400(schema_ready):
 
 
 @pytest.mark.asyncio
-async def test_daily_cap_returns_429(schema_ready, no_bonus_drops):
+async def test_daily_cap_is_disabled_and_harvest_continues_past_40(schema_ready, no_bonus_drops):
     user = await _create_user()
     companion = await _create_companion(user.id)
     headers = await _auth_headers(user.id)
@@ -381,9 +383,20 @@ async def test_daily_cap_returns_429(schema_ready, no_bonus_drops):
             headers=headers,
             json=_harvest_payload(str(companion.uuid)),
         )
-    assert response.status_code == 429, response.text
-    assert await _quantities(user.id) == {}
-    assert await _redis_ttl(world_service.node_respawn_key(user.id, STONE_NODE)) < 0
+        state = await client.get("/api/world/state", headers=headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["success"] is True
+    assert body["daily"]["harvests_used"] == 41
+    assert body["daily"]["harvests_today"] == 41
+    assert body["daily"]["harvests_cap"] is None
+    assert body["daily"]["cap_enabled"] is False
+    assert state.status_code == 200, state.text
+    assert state.json()["daily"]["harvests_today"] == 41
+    assert state.json()["daily"]["cap_enabled"] is False
+    quantities = await _quantities(user.id)
+    assert quantities.get("stone_chip", 0) >= 4
+    assert await _redis_ttl(world_service.node_respawn_key(user.id, STONE_NODE)) > 0
 
 
 @pytest.mark.asyncio
@@ -409,7 +422,9 @@ async def test_successful_harvest_commits_dust_materials_and_ledger(schema_ready
     assert stone["quantity"] == 6
     assert body["respawn_in"] == 600
     assert body["daily"]["harvests_used"] == 1
-    assert body["daily"]["harvests_cap"] == 40
+    assert body["daily"]["harvests_today"] == 1
+    assert body["daily"]["harvests_cap"] is None
+    assert body["daily"]["cap_enabled"] is False
 
     ledger = await _ledger(user.id)
     assert ledger is not None
@@ -942,7 +957,7 @@ async def test_sonar_out_of_range_does_not_reveal_far_buried_vein(schema_ready):
 
 
 @pytest.mark.asyncio
-async def test_buried_vein_respects_metal_tool_and_daily_cap(schema_ready, no_bonus_drops):
+async def test_buried_vein_respects_metal_tool_and_uncapped_daily_harvests(schema_ready, no_bonus_drops):
     user = await _create_user()
     companion = await _create_companion(user.id)
     headers = await _auth_headers(user.id)
@@ -993,5 +1008,13 @@ async def test_buried_vein_respects_metal_tool_and_daily_cap(schema_ready, no_bo
             ),
         )
 
-    assert response.status_code == 429, response.text
-    assert await _quantities(capped.id) == {"tool_metal_pickaxe": 1}
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["success"] is True
+    assert body["daily"]["harvests_used"] == 41
+    assert body["daily"]["harvests_today"] == 41
+    assert body["daily"]["harvests_cap"] is None
+    assert body["daily"]["cap_enabled"] is False
+    quantities = await _quantities(capped.id)
+    assert quantities.get("tool_metal_pickaxe") == 1
+    assert quantities.get("mycelial_geode", 0) >= 2

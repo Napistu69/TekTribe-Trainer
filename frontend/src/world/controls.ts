@@ -114,14 +114,25 @@ export function applyAxes(
   axisZ: number,
   dt: number,
   obstacles: Obstacle[],
+  speed: number = WALK_SPEED,
 ): Vec2 {
   const mag = Math.hypot(axisX, axisZ);
   if (mag < 0.08) return from;
   const proposed = {
-    x: from.x + (axisX / mag) * WALK_SPEED * dt,
-    z: from.z + (axisZ / mag) * WALK_SPEED * dt,
+    x: from.x + (axisX / mag) * speed * dt,
+    z: from.z + (axisZ / mag) * speed * dt,
   };
   return slideMove(from, proposed, obstacles);
+}
+
+export function nodeObstacles(
+  nodes: Array<{ node_id: string; x: number; z: number; respawn_in?: number }>,
+  depleted: Set<string>,
+): Obstacle[] {
+  return nodes.flatMap((node) => {
+    if ((node.respawn_in ?? 0) > 0 || depleted.has(node.node_id)) return [];
+    return [{ x: node.x, z: node.z, radius: 0.52 }];
+  });
 }
 
 export function facingYaw(from: Vec2, to: Vec2): number {

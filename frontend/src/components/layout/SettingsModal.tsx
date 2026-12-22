@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
-import { worldAudio } from '../../world/worldAudio';
+import { SOUND_MUTE_EVENT, worldAudio } from '../../world/worldAudio';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -9,6 +10,17 @@ interface SettingsModalProps {
 export function SettingsModal({ onClose }: SettingsModalProps) {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
+  const [soundOn, setSoundOn] = useState(() => !worldAudio.isMuted());
+
+  useEffect(() => {
+    const sync = () => setSoundOn(!worldAudio.isMuted());
+    window.addEventListener(SOUND_MUTE_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(SOUND_MUTE_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   const handleLogout = async () => {
     // Clear local auth state first
@@ -54,9 +66,11 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
             <label className="toggle">
               <input
                 type="checkbox"
-                defaultChecked={!worldAudio.isMuted()}
+                checked={soundOn}
                 onChange={(event) => {
-                  worldAudio.setMuted(!event.target.checked);
+                  const nextOn = event.target.checked;
+                  setSoundOn(nextOn);
+                  worldAudio.setMuted(!nextOn);
                 }}
               />
               <span className="toggle-slider" />
