@@ -1,0 +1,76 @@
+{
+  "blueprints": [
+    {
+      "id": "tool_metal_pickaxe",
+      "item_id": "tool_metal_pickaxe",
+      "name": "Metal Pickaxe",
+      "category": "pickaxe",
+      "tier": "metal",
+      "description": "A copper-headed pick that bites crystal and geode cleanly.",
+      "effect_summary": "Unlocks Stonecrest Crystal (4–6) and Mycelial Geode (2–3) harvests with a crisp 0.58 s swing.",
+      "ingredients": [
+        { "type": "material", "id": "stone_chip", "name": "Stone Chip", "required": 12 },
+        { "type": "material", "id": "copper_ore", "name": "Copper Ore", "required": 8 },
+        { "type": "currency", "id": "dust", "name": "Dust", "required": 15 }
+      ]
+    },
+    {
+      "id": "tool_tek_pickaxe",
+      "item_id": "tool_tek_pickaxe",
+      "name": "Tek Pickaxe",
+      "category": "pickaxe",
+      "tier": "tek",
+      "description": "A plasma-edged pick that shatters every Stonecrest node.",
+      "effect_summary": "Max yield on all four nodes, bonus Dust or Shard on every shatter, fluid 0.45 s plasma cadence, and a 2.5–3 m micro-magnet pull.",
+      "ingredients": [
+        { "type": "item", "id": "tool_metal_pickaxe", "name": "Metal Pickaxe", "required": 1 },
+        { "type": "material", "id": "stonecrest_crystal", "name": "Stonecrest Crystal", "required": 10 },
+        { "type": "material", "id": "mycelial_geode", "name": "Mycelial Geode", "required": 6 },
+        { "type": "currency", "id": "shards", "name": "Shards", "required": 25 }
+      ]
+    },
+    {
+      "id": "gear_dodo_satchel",
+      "item_id": "gear_dodo_satchel",
+      "name": "Dodo Forage Satchel",
+      "category": "companion_gear",
+      "species": "dodo",
+      "description": "A roomy forage pouch sized for a Dodo's busy beak.",
+      "effect_summary": "+3 m auto-pickup radius and +10% bonus Dust drop chance on Dodo-assisted harvests.",
+      "ingredients": [
+        { "type": "material", "id": "stone_chip", "name": "Stone Chip", "required": 8 },
+        { "type": "material", "id": "copper_ore", "name": "Copper Ore", "required": 4 },
+        { "type": "currency", "id": "dust", "name": "Dust", "required": 10 }
+      ]
+    },
+    {
+      "id": "gear_parasaur_collar",
+      "item_id": "gear_parasaur_collar",
+      "name": "Parasaur Resonance Collar",
+      "category": "companion_gear",
+      "species": "parasaur",
+      "description": "A crystal-tuned collar that carries a Parasaur's sonar farther.",
+      "effect_summary": "Widens Stage C Parasaur Sonar to 24 m, −2 s cooldown, and an 8 s pin duration.",
+      "ingredients": [
+        { "type": "material", "id": "copper_ore", "name": "Copper Ore", "required": 6 },
+        { "type": "material", "id": "stonecrest_crystal", "name": "Stonecrest Crystal", "required": 6 },
+        { "type": "currency", "id": "shards", "name": "Shards", "required": 10 }
+      ]
+    },
+    {
+      "id": "gear_ankylo_harness",
+      "item_id": "gear_ankylo_harness",
+      "name": "Ankylo Reinforced Harness",
+      "category": "companion_gear",
+      "species": "ankylo",
+      "description": "A braced harness that lets an Ankylo haul richer ore loads.",
+      "effect_summary": "+25% ore/crystal harvest yield with Ankylo active and reduced ore encumbrance.",
+      "ingredients": [
+        { "type": "material", "id": "stone_chip", "name": "Stone Chip", "required": 10 },
+        { "type": "material", "id": "copper_ore", "name": "Copper Ore", "required": 10 },
+        { "type": "material", "id": "mycelial_geode", "name": "Mycelial Geode", "required": 4 },
+        { "type": "currency", "id": "dust", "name": "Dust", "required": 15 }
+      ]
+    }
+  ]
+}

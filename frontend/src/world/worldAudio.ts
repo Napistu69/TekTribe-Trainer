@@ -1,5 +1,16 @@
-const MANIFEST_URL = '/assets/audio/stonecrest-edge/audio-manifest.json';
-const ASSET_DIR = '/assets/audio/stonecrest-edge/';
+const PACKS = [
+  {
+    manifestUrl: '/assets/audio/stonecrest-edge/audio-manifest.json',
+    assetDir: '/assets/audio/stonecrest-edge/',
+  },
+  {
+    manifestUrl: '/assets/audio/stonecrest-phase2/audio-manifest.json',
+    assetDir: '/assets/audio/stonecrest-phase2/',
+  },
+] as const;
+
+const MUTE_KEY = 'tektribe-sound-muted';
+const OVERLAP_CUES = new Set(['parasaur_sonar_ping']);
 
 type BusName = 'ambient' | 'sfx' | 'ui';
 
@@ -48,11 +59,21 @@ function jitterRate(): number {
   return 0.94 + Math.random() * 0.12;
 }
 
+function readMuted(): boolean {
+  try {
+    return window.localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 class WorldAudio {
   private ctx: AudioContext | null = null;
   private unlocked = false;
+  private muted = typeof window !== 'undefined' ? readMuted() : false;
   private manifest: AudioManifest | null = null;
   private buffers = new Map<string, AudioBuffer>();
+  private cueDirs = new Map<string, string>();
   private buses = new Map<BusName, GainNode>();
   private lastGroupPick = new Map<string, string>();
   private loops = new Map<string, AudioBufferSourceNode>();
@@ -73,13 +94,56 @@ class WorldAudio {
     });
   }
 
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    try {
+      window.localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    } catch {
+      // Ignore storage failures; mute still applies for this session.
+    }
+    this.buses.forEach((gain) => {
+      gain.gain.value = muted ? 0 : 1;
+    });
+    if (muted) {
+      this.loops.forEach((source) => {
+        try {
+          source.stop();
+        } catch {
+          // Already stopped.
+        }
+      });
+      this.loops.clear();
+    } else if (this.unlocked) {
+      this.play('amb_stonecrest_edge_loop');
+    }
+  }
+
   play(id: string): void {
+    if (this.muted) return;
     if (!this.unlocked) this.unlock();
     void this.ensureManifest().then(() => {
       const cueId = this.resolveCueId(id);
       if (!cueId) return;
       this.playCue(cueId);
     });
+  }
+
+  playDamped(id: string): void {
+    if (this.muted) return;
+    if (!this.unlocked) this.unlock();
+    void this.ensureManifest().then(() => {
+      const cueId = this.resolveCueId(id);
+      if (!cueId) return;
+      this.playCue(cueId, { gain: 0.35, rate: 0.72 });
+    });
+  }
+
+  playParasaurSonar(): void {
+    this.play('parasaur_sonar_ping');
   }
 
   private resolveCueId(id: string): string | null {
@@ -95,7 +159,8 @@ class WorldAudio {
     return this.manifest.cues.some((cue) => cue.id === id) ? id : null;
   }
 
-  private playCue(cueId: string): void {
+  private playCue(cueId: string, opts?: { gain?: number; rate?: number }): void {
+    if (this.muted) return;
     const cue = this.manifest?.cues.find((item) => item.id === cueId);
     const buffer = this.buffers.get(cueId);
     if (!cue || !buffer || !this.ctx) return;
@@ -104,10 +169,17 @@ class WorldAudio {
       const source = this.ctx.createBufferSource();
       source.buffer = buffer;
       source.loop = cue.loop;
-      source.playbackRate.value = cue.loop ? 1 : jitterRate();
+      source.playbackRate.value = cue.loop ? 1 : (opts?.rate ?? jitterRate());
       const gain = this.ctx.createGain();
       const busGain = this.manifest?.buses[cue.bus]?.defaultGain ?? 1;
-      gain.gain.value = (cue.defaultGain ?? 1) * busGain;
+      const target = (cue.defaultGain ?? 1) * busGain * (opts?.gain ?? 1);
+      if (OVERLAP_CUES.has(cueId)) {
+        const now = this.ctx.currentTime;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, target), now + 0.08);
+      } else {
+        gain.gain.value = target;
+      }
       source.connect(gain);
       const bus = this.buses.get(cue.bus);
       gain.connect(bus ?? this.ctx.destination);
@@ -135,32 +207,66 @@ class WorldAudio {
     (Object.keys(this.manifest.buses) as BusName[]).forEach((name) => {
       if (this.buses.has(name) || !this.ctx) return;
       const gain = this.ctx.createGain();
-      gain.gain.value = 1;
+      gain.gain.value = this.muted ? 0 : 1;
       gain.connect(this.ctx.destination);
       this.buses.set(name, gain);
     });
   }
 
+  private mergeManifest(base: AudioManifest | null, next: AudioManifest): AudioManifest {
+    if (!base) {
+      return {
+        ...next,
+        cues: [...next.cues],
+        groups: { ...next.groups },
+        buses: { ...next.buses },
+      };
+    }
+    const cueIds = new Set(base.cues.map((cue) => cue.id));
+    return {
+      pack: `${base.pack}+${next.pack}`,
+      version: next.version || base.version,
+      sampleRate: next.sampleRate || base.sampleRate,
+      buses: { ...base.buses, ...next.buses },
+      cues: [...base.cues, ...next.cues.filter((cue) => !cueIds.has(cue.id))],
+      groups: { ...base.groups, ...next.groups },
+    };
+  }
+
+  private async loadPack(pack: (typeof PACKS)[number]): Promise<AudioManifest | null> {
+    try {
+      const response = await fetch(pack.manifestUrl);
+      if (!response.ok) return null;
+      const parsed = (await response.json()) as AudioManifest;
+      if (!parsed?.cues || !parsed.buses) return null;
+      parsed.groups = parsed.groups ?? {};
+      parsed.cues.forEach((cue) => this.cueDirs.set(cue.id, pack.assetDir));
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
   private async loadManifest(): Promise<void> {
     try {
-      const response = await fetch(MANIFEST_URL);
-      if (!response.ok) {
+      let merged: AudioManifest | null = null;
+      for (const pack of PACKS) {
+        const parsed = await this.loadPack(pack);
+        if (parsed) merged = this.mergeManifest(merged, parsed);
+      }
+      if (!merged) {
         this.manifest = null;
         return;
       }
-      const parsed = (await response.json()) as AudioManifest;
-      if (!parsed?.cues || !parsed.buses || !parsed.groups) {
-        this.manifest = null;
-        return;
-      }
-      this.manifest = parsed;
+      this.manifest = merged;
       this.ensureBuses();
       await Promise.all(
-        parsed.cues.map(async (cue) => {
+        merged.cues.map(async (cue) => {
           const file = pickFile(cue.files);
-          if (!file || !this.ctx) return;
+          const dir = this.cueDirs.get(cue.id);
+          if (!file || !dir || !this.ctx) return;
           try {
-            const audio = await fetch(`${ASSET_DIR}${file}`);
+            const audio = await fetch(`${dir}${file}`);
             if (!audio.ok) return;
             const data = await audio.arrayBuffer();
             const buffer = await this.ctx.decodeAudioData(data.slice(0));

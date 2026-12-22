@@ -9,8 +9,8 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, engine
 from app.main import app
-from app.models import Base, CurrencyLedger, User
-from app.services import session_service
+from app.models import Base, CurrencyLedger, InventoryItem, User
+from app.services import forge_service, session_service
 
 
 EXPECTED_OPTIONS = [
@@ -357,3 +357,206 @@ async def test_refine_rejects_missing_or_invalid_authorization(schema_ready):
     assert ledger is not None
     assert _balances(ledger) == {"dust": 500, "shard": 50, "cuboid": 20, "ele": 1}
     assert ledger.transaction_log == []
+
+
+async def _grant_items(user_id: str, items: dict[str, int]) -> None:
+    async with AsyncSessionLocal() as session:
+        for item_id, quantity in items.items():
+            session.add(InventoryItem(user_id=user_id, item_id=item_id, quantity=quantity))
+        await session.commit()
+
+
+async def _quantities(user_id: str) -> dict[str, int]:
+    async with AsyncSessionLocal() as session:
+        result = await session.execute(
+            select(InventoryItem).where(InventoryItem.user_id == user_id)
+        )
+        return {item.item_id: item.quantity for item in result.scalars().all()}
+
+
+async def _redis_get(key: str) -> str | None:
+    client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+    try:
+        return await client.get(key)
+    finally:
+        await client.aclose()
+
+
+BLUEPRINT_IDS = [
+    "tool_metal_pickaxe",
+    "tool_tek_pickaxe",
+    "gear_dodo_satchel",
+    "gear_parasaur_collar",
+    "gear_ankylo_harness",
+]
+
+
+@pytest.mark.asyncio
+async def test_blueprints_require_auth_and_return_five_recipes(schema_ready):
+    user = await _create_user(dust=20, shard=5)
+    await _grant_items(user.id, {"stone_chip": 12, "copper_ore": 8})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        missing = await client.get("/api/forge/blueprints")
+        response = await client.get("/api/forge/blueprints", headers=headers)
+
+    assert missing.status_code == 401, missing.text
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert [item["id"] for item in body["blueprints"]] == BLUEPRINT_IDS
+    metal = body["blueprints"][0]
+    assert metal["name"] == "Metal Pickaxe"
+    assert metal["category"] == "pickaxe"
+    assert metal["owned"] is False
+    assert metal["can_craft"] is True
+    owned_by_id = {ing["id"]: ing["owned"] for ing in metal["ingredients"]}
+    assert owned_by_id["stone_chip"] == 12
+    assert owned_by_id["copper_ore"] == 8
+    assert owned_by_id["dust"] == 20
+    assert body["balances"]["dust"] == 20
+    tek = body["blueprints"][1]
+    assert tek["can_craft"] is False
+
+
+@pytest.mark.asyncio
+async def test_craft_metal_pickaxe_deducts_and_equips(schema_ready):
+    user = await _create_user(dust=20)
+    await _grant_items(user.id, {"stone_chip": 12, "copper_ore": 8})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        response = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "tool_metal_pickaxe"},
+        )
+        again = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "tool_metal_pickaxe"},
+        )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["success"] is True
+    assert body["blueprint_id"] == "tool_metal_pickaxe"
+    assert body["item_id"] == "tool_metal_pickaxe"
+    assert body["equipped_tool_tier"] == "metal"
+    assert body["balances"]["dust"] == 5
+    quantities = await _quantities(user.id)
+    assert quantities["tool_metal_pickaxe"] == 1
+    assert quantities.get("stone_chip", 0) == 0
+    assert quantities.get("copper_ore", 0) == 0
+    assert await _redis_get(forge_service.tool_tier_key(user.id)) == "metal"
+    assert again.status_code == 409, again.text
+
+
+@pytest.mark.asyncio
+async def test_craft_tek_consumes_metal_but_keeps_metal_unlocked(schema_ready):
+    user = await _create_user(dust=0, shard=25)
+    await _grant_items(
+        user.id,
+        {
+            "tool_metal_pickaxe": 1,
+            "stonecrest_crystal": 10,
+            "mycelial_geode": 6,
+        },
+    )
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        crafted = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "tool_tek_pickaxe"},
+        )
+        metal_again = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "tool_metal_pickaxe"},
+        )
+        blueprints = await client.get("/api/forge/blueprints", headers=headers)
+
+    assert crafted.status_code == 200, crafted.text
+    body = crafted.json()
+    assert body["item_id"] == "tool_tek_pickaxe"
+    assert body["equipped_tool_tier"] == "tek"
+    assert body["balances"]["shard"] == 0
+    quantities = await _quantities(user.id)
+    assert quantities["tool_tek_pickaxe"] == 1
+    assert quantities.get("tool_metal_pickaxe", 0) == 0
+    assert metal_again.status_code == 409, metal_again.text
+    metal = next(item for item in blueprints.json()["blueprints"] if item["id"] == "tool_metal_pickaxe")
+    assert metal["owned"] is True
+    assert metal["can_craft"] is False
+
+
+@pytest.mark.asyncio
+async def test_craft_rolls_back_when_materials_or_currency_are_short(schema_ready):
+    user = await _create_user(dust=14)
+    await _grant_items(user.id, {"stone_chip": 12, "copper_ore": 8})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        short_dust = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "tool_metal_pickaxe"},
+        )
+
+    assert short_dust.status_code == 400, short_dust.text
+    ledger = await _ledger(user.id)
+    assert ledger is not None
+    assert ledger.dust_balance == 14
+    quantities = await _quantities(user.id)
+    assert quantities["stone_chip"] == 12
+    assert quantities["copper_ore"] == 8
+    assert "tool_metal_pickaxe" not in quantities
+
+    user2 = await _create_user(dust=40)
+    await _grant_items(user2.id, {"stone_chip": 4, "copper_ore": 8})
+    headers2 = await _auth_headers(user2.id)
+    async with await _client() as client:
+        short_mats = await client.post(
+            "/api/forge/craft",
+            headers=headers2,
+            json={"blueprint_id": "tool_metal_pickaxe"},
+        )
+    assert short_mats.status_code == 400, short_mats.text
+    ledger2 = await _ledger(user2.id)
+    assert ledger2 is not None
+    assert ledger2.dust_balance == 40
+    quantities2 = await _quantities(user2.id)
+    assert quantities2["stone_chip"] == 4
+    assert "tool_metal_pickaxe" not in quantities2
+
+
+@pytest.mark.asyncio
+async def test_craft_companion_gear_and_reject_unknown_or_unauth(schema_ready):
+    user = await _create_user(dust=10)
+    await _grant_items(user.id, {"stone_chip": 8, "copper_ore": 4})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        unauth = await client.post("/api/forge/craft", json={"blueprint_id": "gear_dodo_satchel"})
+        unknown = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "tool_obsidian_pickaxe"},
+        )
+        crafted = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "gear_dodo_satchel"},
+        )
+
+    assert unauth.status_code == 401, unauth.text
+    assert unknown.status_code == 404, unknown.text
+    assert crafted.status_code == 200, crafted.text
+    assert crafted.json()["item_id"] == "gear_dodo_satchel"
+    quantities = await _quantities(user.id)
+    assert quantities["gear_dodo_satchel"] == 1
+    ledger = await _ledger(user.id)
+    assert ledger is not None
+    assert ledger.dust_balance == 0

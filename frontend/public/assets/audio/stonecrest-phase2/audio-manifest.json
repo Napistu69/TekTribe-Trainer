@@ -1,0 +1,123 @@
+{
+  "pack": "stonecrest-phase2",
+  "version": "1.0.0",
+  "sampleRate": 48000,
+  "buses": {
+    "ambient": {
+      "defaultGain": 0.6
+    },
+    "sfx": {
+      "defaultGain": 0.85
+    },
+    "ui": {
+      "defaultGain": 0.8
+    }
+  },
+  "cues": [
+    {
+      "id": "forge_craft_pickaxe",
+      "bus": "ui",
+      "loop": false,
+      "spatial": false,
+      "channels": 2,
+      "durationSec": 1.28,
+      "defaultGain": 0.9,
+      "files": [
+        "forge_craft_pickaxe.ogg",
+        "forge_craft_pickaxe.m4a"
+      ]
+    },
+    {
+      "id": "forge_craft_gear",
+      "bus": "ui",
+      "loop": false,
+      "spatial": false,
+      "channels": 2,
+      "durationSec": 1.05,
+      "defaultGain": 0.9,
+      "files": [
+        "forge_craft_gear.ogg",
+        "forge_craft_gear.m4a"
+      ]
+    },
+    {
+      "id": "tool_equip",
+      "bus": "ui",
+      "loop": false,
+      "spatial": false,
+      "channels": 1,
+      "durationSec": 0.27,
+      "defaultGain": 0.9,
+      "files": [
+        "tool_equip.ogg",
+        "tool_equip.m4a"
+      ]
+    },
+    {
+      "id": "pick_clink_blocked",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.31,
+      "defaultGain": 0.9,
+      "files": [
+        "pick_clink_blocked.ogg",
+        "pick_clink_blocked.m4a"
+      ]
+    },
+    {
+      "id": "pick_metal_strike",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.49,
+      "defaultGain": 0.95,
+      "files": [
+        "pick_metal_strike.ogg",
+        "pick_metal_strike.m4a"
+      ]
+    },
+    {
+      "id": "pick_tek_pulse",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.385,
+      "defaultGain": 0.9,
+      "files": [
+        "pick_tek_pulse.ogg",
+        "pick_tek_pulse.m4a"
+      ]
+    },
+    {
+      "id": "pick_tek_shatter_bonus",
+      "bus": "ui",
+      "loop": false,
+      "spatial": false,
+      "channels": 2,
+      "durationSec": 1.15,
+      "defaultGain": 0.9,
+      "files": [
+        "pick_tek_shatter_bonus.ogg",
+        "pick_tek_shatter_bonus.m4a"
+      ]
+    },
+    {
+      "id": "parasaur_sonar_ping",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 2.049,
+      "defaultGain": 0.9,
+      "files": [
+        "parasaur_sonar_ping.ogg",
+        "parasaur_sonar_ping.m4a"
+      ]
+    }
+  ],
+  "groups": {}
+}

@@ -3915,3 +3915,147 @@ select {
   margin-top: 0.75rem;
   min-height: 44px;
 }
+
+.forge-phase2 {
+  max-width: 720px;
+}
+
+.forge-phase2 h1,
+.forge-phase2 h2,
+.forge-phase2 h3 {
+  color: #e9d3ae;
+}
+
+.forge-section {
+  margin-bottom: 1.1rem;
+}
+
+.forge-section h2 {
+  font-size: 1rem;
+  margin-bottom: 0.65rem;
+}
+
+.forge-blueprint-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.forge-blueprint-card {
+  background: #2a2118;
+  border: 1px solid #6b5340;
+  border-radius: 14px;
+  padding: 0.9rem;
+  color: #e9d3ae;
+}
+
+.forge-blueprint-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.forge-blueprint-card h3 {
+  font-size: 1rem;
+}
+
+.forge-owned-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #1d3332;
+  background: #7fc8c4;
+  border-radius: 999px;
+  padding: 0.15rem 0.5rem;
+}
+
+.forge-effect {
+  color: #c9b48a;
+  font-size: 0.84rem;
+  margin: 0.45rem 0 0.65rem;
+}
+
+.forge-ingredient-pills {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.forge-ingredient-pills li {
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.forge-ingredient-pills .is-ready {
+  background: rgba(90, 168, 98, 0.22);
+  color: #9ee0a4;
+}
+
+.forge-ingredient-pills .is-short {
+  background: rgba(138, 129, 120, 0.22);
+  color: #8a8178;
+}
+
+.forge-craft-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.forge-banner {
+  background: #2a2118;
+  border: 1px solid #7fc8c4;
+  color: #e9d3ae;
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.world-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.world-tier-pills {
+  display: flex;
+  gap: 0.25rem;
+  background: rgba(42, 33, 24, 0.55);
+  border-radius: 999px;
+  padding: 0.15rem;
+}
+
+.world-tier-pills button {
+  min-height: 36px;
+  min-width: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e9d3ae;
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.world-tier-pills button.is-active {
+  background: #7fc8c4;
+  color: #1d3332;
+}
+
+.world-tier-callout {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  background: rgba(42, 33, 24, 0.9);
+  color: #e9d3ae;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  font-weight: 700;
+  max-width: 86%;
+  text-align: center;
+}

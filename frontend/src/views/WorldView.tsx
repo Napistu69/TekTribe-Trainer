@@ -14,12 +14,21 @@ import {
 } from '../world/controls';
 import { CAMERA } from '../world/stonecrestPalette';
 import { pickOverseerScanLine, type OverseerScanBucket } from '../world/overseerScanLines';
-import { TOOL_RANK, type HarvestResult, type Vec2, type WorldNode, type WorldState } from '../world/types';
+import {
+  TIER_FEEL,
+  TIER_TOO_LOW,
+  TOOL_RANK,
+  type HarvestResult,
+  type ToolTier,
+  type Vec2,
+  type WorldNode,
+  type WorldState,
+} from '../world/types';
 import { worldAudio } from '../world/worldAudio';
 
-const STRIKE_MS = 700;
 const SCAN_MS = 8000;
 const SCAN_RADIUS = 6;
+const MIN_STRIKE_MS = 350;
 
 type RadialAction = 'pet' | 'feed' | 'send';
 
@@ -40,6 +49,9 @@ declare global {
       moveTo?: (x: number, z: number) => void;
       scan?: () => void;
       harvestNode?: (nodeId: string) => void;
+      equipTool?: (tier: ToolTier) => void;
+      lastTierCallout?: string | null;
+      playSonar?: () => void;
     };
   }
 }
@@ -64,6 +76,10 @@ export default function WorldView() {
   const [strikes, setStrikes] = useState<Record<string, number>>({});
   const [depleted, setDepleted] = useState<Set<string>>(new Set());
   const [swing, setSwing] = useState(0);
+  const [hitstop, setHitstop] = useState(false);
+  const [shatterNode, setShatterNode] = useState<string | null>(null);
+  const [magnetFrom, setMagnetFrom] = useState<Vec2 | null>(null);
+  const [tierCallout, setTierCallout] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanOrigin, setScanOrigin] = useState<Vec2>({ x: 0, z: 0 });
   const [scanAge, setScanAge] = useState(0);
@@ -223,11 +239,21 @@ export default function WorldView() {
       });
       const bits = [
         result.dust_gained > 0 ? `+${result.dust_gained} Dust` : null,
+        (result.shards_gained ?? 0) > 0 ? `+${result.shards_gained} Shard` : null,
         ...result.materials.map((item) => `+${item.quantity} ${item.name}`),
       ].filter(Boolean);
       pushToast(bits.join(' · ') || 'Harvested');
       worldAudio.play('ui_reward_pickup');
+      if ((result.tool_tier ?? state.tool_tier) === 'tek' && result.bonus_roll) {
+        worldAudio.play('pick_tek_shatter_bonus');
+      }
       setDepleted((current) => new Set(current).add(node.node_id));
+      setShatterNode(node.node_id);
+      if ((result.tool_tier ?? state.tool_tier) === 'tek') {
+        setMagnetFrom({ x: node.x, z: node.z });
+        window.setTimeout(() => setMagnetFrom(null), 700);
+      }
+      window.setTimeout(() => setShatterNode(null), 420);
       respawnUntil.current[node.node_id] = Date.now() + result.respawn_in * 1000;
       if (window.__tektribeWorld) window.__tektribeWorld.lastHarvest = result;
       if (dodoAssist) {
@@ -252,7 +278,10 @@ export default function WorldView() {
       return;
     }
     if (TOOL_RANK[state.tool_tier] < TOOL_RANK[node.min_tool]) {
-      pushToast('Need a better pickaxe');
+      worldAudio.play('pick_clink_blocked');
+      setTierCallout(TIER_TOO_LOW);
+      if (window.__tektribeWorld) window.__tektribeWorld.lastTierCallout = TIER_TOO_LOW;
+      window.setTimeout(() => setTierCallout(null), 2600);
       return;
     }
     setPendingNode(node);
@@ -368,9 +397,11 @@ export default function WorldView() {
       const dodoAssist = assistingRef.current && Boolean(state?.active_companion?.has_3d);
       const needed = node.strikes_required;
 
+      const feel = TIER_FEEL[state?.tool_tier ?? 'stone'];
+
       const finish = () => {
         const elapsed = performance.now() - harvestStarted.current;
-        const minElapsed = 600 * done;
+        const minElapsed = MIN_STRIKE_MS * done;
         const wait = Math.max(0, minElapsed - elapsed);
         strikeTimer.current = window.setTimeout(() => {
           void submitHarvest(node, done, performance.now() - harvestStarted.current, dodoAssist);
@@ -380,15 +411,22 @@ export default function WorldView() {
 
       const swingOnce = () => {
         done += 1;
+        const finalHit = done >= needed;
         setStrikes((current) => ({ ...current, [node.node_id]: done }));
         setSwing(1);
-        worldAudio.play(`sfx_pickaxe_${state?.tool_tier ?? 'stone'}`);
-        window.setTimeout(() => setSwing(0), 280);
-        if (done >= needed) {
+        setHitstop(true);
+        const tier = state?.tool_tier ?? 'stone';
+        if (tier === 'metal') worldAudio.play('pick_metal_strike');
+        else if (tier === 'tek') worldAudio.play('pick_tek_pulse');
+        else worldAudio.play('sfx_pickaxe_stone');
+        window.setTimeout(() => setHitstop(false), feel.hitstopMs);
+        window.setTimeout(() => setSwing(0), Math.max(180, feel.swingMs * 0.45));
+        if (finalHit) {
+          setShatterNode(node.node_id);
           finish();
           return;
         }
-        strikeTimer.current = window.setTimeout(swingOnce, STRIKE_MS);
+        strikeTimer.current = window.setTimeout(swingOnce, feel.swingMs);
       };
       strikeTimer.current = window.setTimeout(swingOnce, 80);
     }, 80);
@@ -401,6 +439,28 @@ export default function WorldView() {
       }
     };
   }, [pendingNode, state, submitHarvest]);
+
+  const equipTier = useCallback(async (tier: ToolTier) => {
+    if (!sessionToken || !state) return;
+    try {
+      const response = await fetch(apiUrl('/api/world/equip'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ tool_tier: tier }),
+      });
+      if (!response.ok) {
+        pushToast('Could not equip that pickaxe');
+        return;
+      }
+      worldAudio.play('tool_equip');
+      await refreshState();
+    } catch {
+      pushToast('Could not equip that pickaxe');
+    }
+  }, [pushToast, refreshState, sessionToken, state]);
 
   useEffect(() => {
     window.__tektribeWorld = {
@@ -416,8 +476,13 @@ export default function WorldView() {
         const node = state?.nodes.find((item) => item.node_id === nodeId);
         if (node) beginHarvest(node);
       },
+      equipTool: (tier) => {
+        void equipTier(tier);
+      },
+      lastTierCallout: window.__tektribeWorld?.lastTierCallout ?? null,
+      playSonar: () => worldAudio.playParasaurSonar(),
     };
-  }, [avatar, beginHarvest, scanning, startScan, state]);
+  }, [avatar, beginHarvest, equipTier, scanning, startScan, state]);
 
   const handleFeed = async () => {
     setRadial(false);
@@ -514,9 +579,25 @@ export default function WorldView() {
             {state.active_companion ? ` · ${state.active_companion.name || state.active_companion.species}` : ''}
           </p>
         </div>
-        <button className="world-scan" type="button" onClick={startScan}>
-          Scan
-        </button>
+        <div className="world-hud-actions">
+          {state.tools.filter((tool) => tool.unlocked).length > 1 && (
+            <div className="world-tier-pills" role="group" aria-label="Pickaxe tier">
+              {state.tools.filter((tool) => tool.unlocked).map((tool) => (
+                <button
+                  key={tool.tier}
+                  type="button"
+                  className={tool.tier === state.tool_tier ? 'is-active' : ''}
+                  onClick={() => void equipTier(tool.tier)}
+                >
+                  {tool.tier}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className="world-scan" type="button" onClick={startScan}>
+            Scan
+          </button>
+        </div>
       </div>
 
       <WorldCanvas
@@ -528,6 +609,10 @@ export default function WorldView() {
         companionIsDodo={Boolean(state.active_companion?.has_3d)}
         pickaxeTier={state.tool_tier}
         swing={swing}
+        hitstop={hitstop}
+        shatterNode={shatterNode}
+        magnetFrom={magnetFrom}
+        pickupRadiusBonus={state.pickup_radius_bonus_m ?? 0}
         scanning={scanning}
         scanOrigin={scanOrigin}
         scanAge={scanAge}
@@ -589,6 +674,10 @@ export default function WorldView() {
           <span className="world-guide-kicker">Æ – the Overseer</span>
           <p>{guideLine}</p>
         </div>
+      )}
+
+      {tierCallout && (
+        <div className="world-tier-callout" role="status">{tierCallout}</div>
       )}
 
       <div className="world-toasts">

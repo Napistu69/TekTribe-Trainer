@@ -1,7 +1,8 @@
-"""Stonecrest Edge world harvest — layout, unlock, and atomic rewards."""
+"""Stonecrest Edge world harvest — layout, unlock, tools, and atomic rewards."""
 from __future__ import annotations
 
 import json
+import math
 import os
 import random
 from datetime import datetime, timedelta, timezone
@@ -13,8 +14,14 @@ from sqlalchemy.exc import DataError, StatementError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.models import Companion, InventoryItem
-from app.services.currency_service import award_dust_in_session
+from app.models import Companion, CurrencyLedger, InventoryItem
+from app.services.currency_service import award_dust_in_session, award_shards_in_session
+from app.services.forge_service import (
+    GEAR_ITEM_IDS,
+    highest_unlocked_tier,
+    tool_tier_key,
+    unlocked_tool_tiers,
+)
 
 MATERIALS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "mining_materials.json")
 with open(MATERIALS_PATH) as f:
@@ -26,19 +33,61 @@ ZONE_ID = "stonecrest_edge"
 IMPRINT_THRESHOLD = 25
 DAILY_HARVEST_CAP = 40
 DUST_SOURCE = "world_harvest"
-MIN_STRIKE_MS = 600
+SHARD_SOURCE = "world_harvest"
+MIN_STRIKE_MS = 350
 ASSIST_STRIKE_MS = 2000
 MAX_ASSIST_CREDIT = 2
 TOOL_RANK = {"stone": 1, "metal": 2, "tek": 3}
-PLAYER_TOOL_TIER = "stone"
+TIER_TOO_LOW = "Tier too low — craft a Metal Pickaxe at the Forge"
 ET = ZoneInfo("America/New_York")
 EXPEDITION_STATES = {"on_expedition", "expedition"}
 
-TOOLS = (
-    {"tier": "stone", "glb": "/assets/3d/tools/pickaxe_stone_v02.glb", "unlocked": True},
-    {"tier": "metal", "glb": "/assets/3d/tools/pickaxe_metal_v02.glb", "unlocked": False},
-    {"tier": "tek", "glb": "/assets/3d/tools/pickaxe_tek_v02.glb", "unlocked": False},
-)
+TOOL_GLB = {
+    "stone": "/assets/3d/tools/pickaxe_stone_v02.glb",
+    "metal": "/assets/3d/tools/pickaxe_metal_v02.glb",
+    "tek": "/assets/3d/tools/pickaxe_tek_v02.glb",
+}
+
+# Adept Adventurer baseline yields by equipped pickaxe tier.
+TIER_YIELDS: dict[str, dict[str, tuple[str, int, int]]] = {
+    "stone": {
+        "stone_outcrop": ("stone_chip", 4, 6),
+        "copper_vein": ("copper_ore", 1, 2),
+    },
+    "metal": {
+        "stone_outcrop": ("stone_chip", 8, 10),
+        "copper_vein": ("copper_ore", 5, 7),
+        "stonecrest_crystal": ("stonecrest_crystal", 4, 6),
+        "mycelial_geode": ("mycelial_geode", 2, 3),
+    },
+    "tek": {
+        "stone_outcrop": ("stone_chip", 12, 14),
+        "copper_vein": ("copper_ore", 9, 11),
+        "stonecrest_crystal": ("stonecrest_crystal", 8, 10),
+        "mycelial_geode": ("mycelial_geode", 5, 7),
+    },
+}
+
+STRIKES_BY_TIER: dict[str, dict[str, int]] = {
+    "stone": {
+        "stone_outcrop": 3,
+        "copper_vein": 4,
+        "stonecrest_crystal": 5,
+        "mycelial_geode": 6,
+    },
+    "metal": {
+        "stone_outcrop": 3,
+        "copper_vein": 3,
+        "stonecrest_crystal": 4,
+        "mycelial_geode": 4,
+    },
+    "tek": {
+        "stone_outcrop": 2,
+        "copper_vein": 2,
+        "stonecrest_crystal": 3,
+        "mycelial_geode": 3,
+    },
+}
 
 # Fixed 4×4 m grid layout inside x, z ∈ [-20, 20].
 NODE_LAYOUT: tuple[dict, ...] = (
@@ -60,8 +109,8 @@ NODE_LAYOUT: tuple[dict, ...] = (
     {"node_id": "se_crystal_01", "type": "stonecrest_crystal", "x": -16, "z": 12, "strikes_required": 5, "min_tool": "metal", "respawn_seconds": 2700},
     {"node_id": "se_crystal_02", "type": "stonecrest_crystal", "x": 16, "z": -4, "strikes_required": 5, "min_tool": "metal", "respawn_seconds": 2700},
     {"node_id": "se_crystal_03", "type": "stonecrest_crystal", "x": 4, "z": 16, "strikes_required": 5, "min_tool": "metal", "respawn_seconds": 2700},
-    {"node_id": "se_geode_01", "type": "mycelial_geode", "x": -12, "z": -8, "strikes_required": 6, "min_tool": "tek", "respawn_seconds": 5400},
-    {"node_id": "se_geode_02", "type": "mycelial_geode", "x": 12, "z": 12, "strikes_required": 6, "min_tool": "tek", "respawn_seconds": 5400},
+    {"node_id": "se_geode_01", "type": "mycelial_geode", "x": -12, "z": -8, "strikes_required": 6, "min_tool": "metal", "respawn_seconds": 5400},
+    {"node_id": "se_geode_02", "type": "mycelial_geode", "x": 12, "z": 12, "strikes_required": 6, "min_tool": "metal", "respawn_seconds": 5400},
 )
 
 NODE_MAP = {node["node_id"]: node for node in NODE_LAYOUT}
@@ -199,6 +248,50 @@ def _daily_payload(used: int) -> dict:
     }
 
 
+async def load_inventory_quantities(db: AsyncSession, user_id: str) -> dict[str, int]:
+    result = await db.execute(select(InventoryItem).where(InventoryItem.user_id == user_id))
+    return {row.item_id: int(row.quantity or 0) for row in result.scalars().all()}
+
+
+def equipped_gear_ids(owned: dict[str, int]) -> list[str]:
+    return [item_id for item_id in GEAR_ITEM_IDS if owned.get(item_id, 0) > 0]
+
+
+def tools_payload(owned: dict[str, int]) -> list[dict]:
+    unlocked = unlocked_tool_tiers(owned)
+    return [
+        {"tier": tier, "glb": TOOL_GLB[tier], "unlocked": tier in unlocked}
+        for tier in ("stone", "metal", "tek")
+    ]
+
+
+async def resolve_tool_tier(user_id: str, owned: dict[str, int]) -> str:
+    unlocked = unlocked_tool_tiers(owned)
+    fallback = highest_unlocked_tier(owned)
+    client = _redis()
+    try:
+        stored = await client.get(tool_tier_key(user_id))
+    finally:
+        await client.aclose()
+    if stored in unlocked:
+        return stored
+    return fallback
+
+
+def parasaur_sonar_payload(owned: dict[str, int]) -> dict:
+    collar = owned.get("gear_parasaur_collar", 0) > 0
+    return {
+        "collar_equipped": collar,
+        "radius_m": 24 if collar else None,
+        "cooldown_delta_s": -2 if collar else 0,
+        "pin_duration_s": 8 if collar else None,
+    }
+
+
+def strikes_for(node_type: str, tool_tier: str) -> int:
+    return STRIKES_BY_TIER.get(tool_tier, STRIKES_BY_TIER["stone"]).get(node_type, 3)
+
+
 async def get_world_state(
     db: AsyncSession,
     user_id: str,
@@ -212,6 +305,10 @@ async def get_world_state(
         requested = await _find_owned_companion(db, user_id, str(companion_uuid))
     active = _pick_active_companion(companions, requested)
 
+    owned = await load_inventory_quantities(db, user_id)
+    tool_tier = await resolve_tool_tier(user_id, owned)
+    gear = equipped_gear_ids(owned)
+
     client = _redis()
     try:
         nodes = []
@@ -222,7 +319,7 @@ async def get_world_state(
                     "type": node["type"],
                     "x": node["x"],
                     "z": node["z"],
-                    "strikes_required": node["strikes_required"],
+                    "strikes_required": strikes_for(node["type"], tool_tier),
                     "min_tool": node["min_tool"],
                     "respawn_in": await _ttl_or_zero(client, node_respawn_key(user_id, node["node_id"])),
                 }
@@ -235,8 +332,12 @@ async def get_world_state(
         "zone_id": ZONE_ID,
         "unlocked": unlocked,
         "unlock": unlock,
-        "tool_tier": PLAYER_TOOL_TIER,
-        "tools": [dict(tool) for tool in TOOLS],
+        "tool_tier": tool_tier,
+        "tools": tools_payload(owned),
+        "equipped_gear": gear,
+        "parasaur_sonar": parasaur_sonar_payload(owned),
+        "pickup_radius_bonus_m": 3 if "gear_dodo_satchel" in gear else 0,
+        "tek_magnet_m": 2.75 if tool_tier == "tek" else 0,
         "active_companion": _companion_payload(active),
         "active_guide": {"guide_id": "overseer", "glb": None},
         "nodes": nodes,
@@ -244,29 +345,65 @@ async def get_world_state(
     }
 
 
-def roll_node_rewards(node_type: str, species: str | None) -> tuple[int, dict[str, int]]:
-    """Return Dust and material quantities for a harvested node."""
-    quantities: dict[str, int] = {}
+async def equip_tool(db: AsyncSession, user_id: str, tool_tier: str) -> dict:
+    if tool_tier not in TOOL_RANK:
+        raise WorldError(400, "tool_tier must be stone, metal, or tek")
+    owned = await load_inventory_quantities(db, user_id)
+    if tool_tier not in unlocked_tool_tiers(owned):
+        raise WorldError(403, "That pickaxe tier is locked")
+    client = _redis()
+    try:
+        await client.set(tool_tier_key(user_id), tool_tier)
+    finally:
+        await client.aclose()
+    return {"success": True, "tool_tier": tool_tier}
+
+
+def roll_node_rewards(
+    node_type: str,
+    tool_tier: str,
+    species: str | None,
+    owned: dict[str, int],
+) -> tuple[int, int, dict[str, int], dict | None]:
+    """Return Dust, Shards, material quantities, and an optional bonus roll."""
+    yields = TIER_YIELDS.get(tool_tier, {})
+    spec = yields.get(node_type)
+    if spec is None:
+        raise WorldError(409, TIER_TOO_LOW)
+
+    item_id, low, high = spec
+    quantities = {item_id: random.randint(low, high)}
     dust = 0
+    shards = 0
+    bonus_roll = None
     species_key = (species or "").lower()
 
-    if node_type == "stone_outcrop":
-        quantities["stone_chip"] = random.randint(1, 2)
-        if species_key == "ankylo":
-            quantities["stone_chip"] += 1
+    if tool_tier == "tek":
         if random.random() < 0.25:
-            dust = 1
-    elif node_type == "copper_vein":
-        quantities["copper_ore"] = 1
-        quantities["stone_chip"] = 1
-    elif node_type == "stonecrest_crystal":
-        quantities["stonecrest_crystal"] = 1
-        if random.random() < 0.50:
-            quantities["copper_ore"] = 1
-    elif node_type == "mycelial_geode":
-        quantities["mycelial_geode"] = 1
-        quantities["stonecrest_crystal"] = 1
-    return dust, quantities
+            shards = 1
+            bonus_roll = {"kind": "shard", "amount": 1}
+        else:
+            dust = random.randint(3, 6)
+            bonus_roll = {"kind": "dust", "amount": dust}
+
+    if owned.get("gear_dodo_satchel", 0) > 0 and species_key == "dodo":
+        if random.random() < 0.10:
+            extra = random.randint(2, 4)
+            dust += extra
+            if bonus_roll is None:
+                bonus_roll = {"kind": "dodo_dust", "amount": extra}
+            else:
+                bonus_roll = {**bonus_roll, "dodo_dust": extra}
+
+    if (
+        owned.get("gear_ankylo_harness", 0) > 0
+        and species_key == "ankylo"
+        and node_type in {"copper_vein", "stonecrest_crystal"}
+    ):
+        bonus = max(1, math.ceil(quantities[item_id] * 0.25))
+        quantities[item_id] += bonus
+
+    return dust, shards, quantities, bonus_roll
 
 
 async def _upsert_materials(
@@ -339,6 +476,9 @@ async def harvest_node(
         raise WorldError(404, "Unknown node")
 
     node = NODE_MAP[node_id]
+    owned = await load_inventory_quantities(db, user_id)
+    tool_tier = await resolve_tool_tier(user_id, owned)
+
     client = _redis()
     try:
         respawn_in = await _ttl_or_zero(client, node_respawn_key(user_id, node_id))
@@ -349,8 +489,8 @@ async def harvest_node(
     if respawn_in > 0:
         raise WorldError(409, "Node is respawning", extra={"respawn_in": respawn_in})
 
-    if TOOL_RANK[PLAYER_TOOL_TIER] < TOOL_RANK[node["min_tool"]]:
-        raise WorldError(403, "tool_tier_too_low")
+    if TOOL_RANK[tool_tier] < TOOL_RANK[node["min_tool"]]:
+        raise WorldError(409, TIER_TOO_LOW)
 
     strikes = _as_int(strikes, "strikes")
     client_elapsed_ms = _as_int(client_elapsed_ms, "client_elapsed_ms")
@@ -373,7 +513,7 @@ async def harvest_node(
             raise WorldError(400, "companion assist requires an owned Dodo that is not on expedition")
         assist_credit = min(MAX_ASSIST_CREDIT, client_elapsed_ms // ASSIST_STRIKE_MS)
 
-    needed = node["strikes_required"] - assist_credit
+    needed = strikes_for(node["type"], tool_tier) - assist_credit
     if strikes < needed:
         raise WorldError(400, "not enough strikes")
 
@@ -384,16 +524,24 @@ async def harvest_node(
         raise WorldError(429, "Daily harvest cap reached")
 
     species = companion.species if companion is not None else None
-    dust_gained, quantities = roll_node_rewards(node["type"], species)
+    dust_gained, shards_gained, quantities, bonus_roll = roll_node_rewards(
+        node["type"],
+        tool_tier,
+        species,
+        owned,
+    )
 
     try:
         if dust_gained > 0:
             dust_balance = await award_dust_in_session(db, user_id, dust_gained, DUST_SOURCE)
         else:
-            from app.models import CurrencyLedger
-
             ledger = await db.get(CurrencyLedger, user_id)
             dust_balance = int(ledger.dust_balance or 0) if ledger else 0
+        if shards_gained > 0:
+            shard_balance = await award_shards_in_session(db, user_id, shards_gained, SHARD_SOURCE)
+        else:
+            ledger = await db.get(CurrencyLedger, user_id)
+            shard_balance = int(ledger.shard_balance or 0) if ledger else 0
         materials = await _upsert_materials(db, user_id, quantities)
         await db.commit()
     except Exception:
@@ -420,8 +568,12 @@ async def harvest_node(
         "success": True,
         "node_id": node_id,
         "dust_gained": dust_gained,
+        "shards_gained": shards_gained,
+        "bonus_roll": bonus_roll,
         "materials": materials,
         "dust_balance": dust_balance,
+        "shard_balance": shard_balance,
+        "tool_tier": tool_tier,
         "respawn_in": respawn_in,
         "daily": _daily_payload(int(new_used)),
     }

@@ -27,7 +27,23 @@ with open(MINING_MATERIALS_PATH) as f:
     MINING_MATERIALS = json.load(f)["materials"]
 
 MATERIAL_MAP = {item["item_id"]: item for item in MINING_MATERIALS}
-DISPLAY_MAP = {**ITEM_MAP, **MATERIAL_MAP}
+
+FORGE_BLUEPRINTS_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "data", "forge_blueprints.json"
+)
+with open(FORGE_BLUEPRINTS_PATH) as f:
+    FORGE_BLUEPRINTS = json.load(f)["blueprints"]
+
+FORGE_ITEM_MAP = {
+    item["item_id"]: {
+        "item_id": item["item_id"],
+        "name": item["name"],
+        "description": item.get("description", ""),
+        "category": item.get("category", "tool"),
+    }
+    for item in FORGE_BLUEPRINTS
+}
+DISPLAY_MAP = {**ITEM_MAP, **MATERIAL_MAP, **FORGE_ITEM_MAP}
 
 # Legacy expedition drops used an uncataloged imprint_boost id.
 ITEM_ID_ALIASES = {"imprint_boost": "imprint_elixir"}
@@ -88,6 +104,8 @@ async def get_inventory(db: AsyncSession, user_id: str) -> list[dict]:
         defined = DISPLAY_MAP.get(item_id, DISPLAY_MAP.get(item.item_id, {}))
         if item_id in MATERIAL_MAP or item.item_id in MATERIAL_MAP:
             category = "material"
+        elif item_id in FORGE_ITEM_MAP or item.item_id in FORGE_ITEM_MAP:
+            category = FORGE_ITEM_MAP.get(item_id, FORGE_ITEM_MAP.get(item.item_id, {})).get("category", "tool")
         else:
             category = ITEM_MAP.get(item_id, {}).get("category", "")
         if item_id in merged:
@@ -100,7 +118,11 @@ async def get_inventory(db: AsyncSession, user_id: str) -> list[dict]:
             "description": defined.get("description", ""),
             "category": category,
         }
-    order = [item["item_id"] for item in SHOP_ITEMS] + [item["item_id"] for item in MINING_MATERIALS]
+    order = (
+        [item["item_id"] for item in SHOP_ITEMS]
+        + [item["item_id"] for item in MINING_MATERIALS]
+        + [item["item_id"] for item in FORGE_BLUEPRINTS]
+    )
     return sorted(
         merged.values(),
         key=lambda row: order.index(row["item_id"]) if row["item_id"] in order else len(order),

@@ -1,9 +1,14 @@
-"""Forge API router — REST endpoints for currency refinement."""
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+"""Forge API router — REST endpoints for currency refinement and crafting."""
+from fastapi import APIRouter, Header, HTTPException, status
 
-from app.core.database import get_db
-from app.schemas import ForgeOptionResponse, ForgeRefineRequest, ForgeRefineResponse
+from app.schemas import (
+    ForgeCraftRequest,
+    ForgeOptionResponse,
+    ForgeRefineRequest,
+    ForgeRefineResponse,
+)
 from app.services import session_service, forge_service
+from app.services.forge_service import ForgeError
 
 router = APIRouter(prefix="/forge", tags=["forge"])
 
@@ -53,3 +58,25 @@ async def refine_currency(
         )
     
     return ForgeRefineResponse(**result)
+
+
+@router.get("/blueprints")
+async def get_forge_blueprints(
+    authorization: str = Header(None, alias="Authorization"),
+):
+    """List Phase 2 tool and gear blueprints with live ingredient counts."""
+    user_id = await get_current_user_id(authorization)
+    return await forge_service.get_blueprints(user_id)
+
+
+@router.post("/craft")
+async def craft_forge_blueprint(
+    request: ForgeCraftRequest,
+    authorization: str = Header(None, alias="Authorization"),
+):
+    """Craft a unique tool or companion gear piece from a locked blueprint."""
+    user_id = await get_current_user_id(authorization)
+    try:
+        return await forge_service.craft_blueprint(user_id, request.blueprint_id)
+    except ForgeError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc

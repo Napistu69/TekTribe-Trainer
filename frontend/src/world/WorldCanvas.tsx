@@ -14,6 +14,10 @@ interface WorldCanvasProps {
   companionIsDodo: boolean;
   pickaxeTier: ToolTier;
   swing: number;
+  hitstop: boolean;
+  shatterNode: string | null;
+  magnetFrom: Vec2 | null;
+  pickupRadiusBonus: number;
   scanning: boolean;
   scanOrigin: Vec2;
   scanAge: number;

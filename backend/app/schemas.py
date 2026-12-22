@@ -222,6 +222,11 @@ class ForgeRefineResponse(BaseModel):
     new_balances: dict
 
 
+class ForgeCraftRequest(BaseModel):
+    """Request body for POST /forge/craft."""
+    blueprint_id: str
+
+
 # === Training Schemas ===
 
 class TrainingSubmitRequest(BaseModel):

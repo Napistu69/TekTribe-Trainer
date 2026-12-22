@@ -22,6 +22,8 @@ interface NodeMeshProps {
   scanning: boolean;
   scanAge: number;
   revealed: boolean;
+  shatter?: boolean;
+  tekFlash?: boolean;
   onSelect: (node: WorldNode) => void;
 }
 
@@ -80,6 +82,8 @@ export function NodeMesh({
   scanning,
   scanAge,
   revealed,
+  shatter = false,
+  tekFlash = false,
   onSelect,
 }: NodeMeshProps) {
   const gltf = useGLB(NODE_GLB[node.type]);
@@ -104,8 +108,16 @@ export function NodeMesh({
       group.current.position.y = (buried ? -0.18 : 0) + bob;
     }
     const intensity = scanPulseIntensity(rest, peak, scanning && !depleted, scanAge);
+    const payoff = shatter ? intensity + peak * 0.4 : intensity;
     if (merged) {
-      merged.material.emissiveIntensity = intensity;
+      merged.material.emissiveIntensity = payoff;
+      if (tekFlash) merged.material.emissive.set('#7FE7F2');
+    }
+    if (group.current && shatter) {
+      const pop = 1 + 0.18 * Math.sin(Math.min(1, pulse.current * 8) * Math.PI);
+      group.current.scale.setScalar(pop);
+    } else if (group.current) {
+      group.current.scale.setScalar(1);
     }
     const debug = (window as typeof window & {
       __tektribeNodeDebug?: Record<string, {
