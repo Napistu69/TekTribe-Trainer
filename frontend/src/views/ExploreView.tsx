@@ -308,7 +308,7 @@ export function ExploreView() {
   const formatRewards = (rewards: Record<string, number>) => {
     const ITEM_EMOJI: Record<string, string> = {
       meat: '🥩', jerky: '🥓', berries: '🍒', crops: '🥕',
-      sponge: '🧽', imprint_boost: '💫', care_kit: '🧰',
+      sponge: '🧽', imprint_elixir: '🧪', imprint_boost: '🧪', care_kit: '🧰',
     };
     const EGG_IMAGES: Record<string, string> = {
       'Common Egg': '/assets/Hatch System/Egg_Common.png',
@@ -326,7 +326,8 @@ export function ExploreView() {
     if (rewards.berries) parts.push(<span key="berries">{ITEM_EMOJI.berries} {rewards.berries} Berries</span>);
     if (rewards.crops) parts.push(<span key="crops">{ITEM_EMOJI.crops} {rewards.crops} Crops</span>);
     if (rewards.sponge) parts.push(<span key="sponge">{ITEM_EMOJI.sponge} {rewards.sponge} Sponge</span>);
-    if (rewards.imprint_boost) parts.push(<span key="imprint_boost">{ITEM_EMOJI.imprint_boost} {rewards.imprint_boost} Imprint Boost</span>);
+    if (rewards.imprint_elixir) parts.push(<span key="imprint_elixir">{ITEM_EMOJI.imprint_elixir} {rewards.imprint_elixir} Imprint Elixir</span>);
+    if (rewards.imprint_boost) parts.push(<span key="imprint_boost">{ITEM_EMOJI.imprint_boost} {rewards.imprint_boost} Imprint Elixir</span>);
     if (rewards.care_kit) parts.push(<span key="care_kit">{ITEM_EMOJI.care_kit} {rewards.care_kit} Care Kit</span>);
     if (rewards.common_egg) parts.push(<span key="common_egg"><img className="reward-icon" src={EGG_IMAGES['Common Egg']} alt="" /> {rewards.common_egg} Common Egg{rewards.common_egg > 1 ? 's' : ''}</span>);
     if (rewards.uncommon_egg) parts.push(<span key="uncommon_egg"><img className="reward-icon" src={EGG_IMAGES['Uncommon Egg']} alt="" /> {rewards.uncommon_egg} Uncommon Egg{rewards.uncommon_egg > 1 ? 's' : ''}</span>);

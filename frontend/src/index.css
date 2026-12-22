@@ -540,7 +540,7 @@ body::before {
 /* Game Message */
 .game-message {
   position: fixed;
-  top: 20px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   padding: 1rem 2rem;
@@ -788,8 +788,8 @@ body::before {
 
 .camp-view {
   position: relative;
-  padding: 0;
-  overflow: hidden;
+  padding: 0 0 7rem;
+  overflow: visible;
 }
 
 .camp-background {
@@ -831,7 +831,7 @@ body::before {
 
 /* Nursery View */
 .nursery-view {
-  padding: 1rem;
+  padding: 1rem 1rem 7rem;
 }
 
 .empty-nursery {
@@ -999,7 +999,7 @@ body::before {
 
 .care-actions {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
@@ -1007,13 +1007,48 @@ body::before {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   padding: 1rem;
+  min-height: 44px;
+  min-width: 44px;
   background: var(--color-bg-primary);
   border: 1px solid var(--color-border);
   border-radius: 12px;
   cursor: pointer;
   transition: all 0.2s;
+}
+
+.care-used-badge {
+  font-size: 0.65rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+  font-weight: 700;
+}
+
+.care-confirm {
+  margin-top: 0.75rem;
+  padding: 0.85rem;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--color-gold);
+  border-radius: 12px;
+}
+
+.care-confirm p {
+  font-size: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.care-confirm-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+.care-confirm-actions button {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .care-action-btn:hover {
@@ -3383,4 +3418,94 @@ select {
 
 .inventory-item.is-material {
   border-color: rgba(212, 168, 75, 0.45);
+}
+
+.inventory-use-btn {
+  margin-top: 0.35rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--color-teal);
+  border-radius: 8px;
+  background: var(--color-bg-primary);
+  color: var(--color-emerald);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.inventory-use-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wallet-use-feedback {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  background: var(--color-bg-card);
+}
+
+.wallet-use-feedback.is-success {
+  border: 1px solid var(--color-emerald);
+  color: var(--color-emerald);
+}
+
+.wallet-use-feedback.is-error {
+  border: 1px solid #ff6b6b;
+  color: #ffb4b4;
+}
+
+.wallet-companion-picker {
+  margin: 0 0 1rem;
+  padding: 0.85rem;
+  border: 1px solid var(--color-teal);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.wallet-picker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.wallet-picker-header h3 {
+  font-size: 0.95rem;
+  color: var(--color-cyan);
+}
+
+.wallet-companion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.wallet-companion-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-card);
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.wallet-companion-option:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.wallet-companion-reason {
+  font-size: 0.75rem;
+  color: var(--color-gold);
 }
