@@ -2,8 +2,8 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PALETTE } from './stonecrestPalette';
-import { BOULDER_OBSTACLES, CONIFER_OBSTACLES } from './controls';
 import { NodeMesh } from './NodeMesh';
+import { StonecrestTerrain } from './StonecrestTerrain';
 import { cloneGltfScene, useGLB } from './useGLB';
 import type { ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
@@ -13,10 +13,6 @@ export function playParasaurSonarPing(): void {
 }
 
 export const USE_OVERSEER_PROOF_GLB = false;
-
-const TILE = 4;
-const GRID = 10;
-const ORIGIN = -18;
 
 interface SceneProps {
   nodes: WorldNode[];
@@ -43,122 +39,9 @@ interface SceneProps {
   onCompanion: () => void;
 }
 
-function InstancedTiles() {
-  const ground = useRef<THREE.InstancedMesh>(null);
-  const path = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-
-  useLayoutEffect(() => {
-    if (!ground.current || !path.current) return;
-    let g = 0;
-    let p = 0;
-    for (let ix = 0; ix < GRID; ix += 1) {
-      for (let iz = 0; iz < GRID; iz += 1) {
-        const x = ORIGIN + ix * TILE;
-        const z = ORIGIN + iz * TILE;
-        dummy.position.set(x, 0, z);
-        dummy.rotation.set(-Math.PI / 2, 0, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        const onPath = Math.abs(x) <= 2 || Math.abs(z + 2) <= 2;
-        if (onPath) {
-          path.current.setMatrixAt(p, dummy.matrix);
-          p += 1;
-        } else {
-          ground.current.setMatrixAt(g, dummy.matrix);
-          g += 1;
-        }
-      }
-    }
-    ground.current.count = g;
-    path.current.count = p;
-    ground.current.instanceMatrix.needsUpdate = true;
-    path.current.instanceMatrix.needsUpdate = true;
-  }, [dummy]);
-
-  return (
-    <group>
-      <instancedMesh ref={ground} args={[undefined, undefined, GRID * GRID]} frustumCulled={false}>
-        <planeGeometry args={[TILE, TILE]} />
-        <meshStandardMaterial
-          color={PALETTE.ground}
-          roughness={PALETTE.groundRoughness}
-          metalness={PALETTE.groundMetalness}
-        />
-      </instancedMesh>
-      <instancedMesh ref={path} args={[undefined, undefined, GRID * GRID]} frustumCulled={false}>
-        <planeGeometry args={[TILE, TILE]} />
-        <meshStandardMaterial color={PALETTE.path} roughness={0.9} metalness={0} />
-      </instancedMesh>
-    </group>
-  );
-}
-
-function InstancedProps() {
-  const boulders = useRef<THREE.InstancedMesh>(null);
-  const conifers = useRef<THREE.InstancedMesh>(null);
-  const cliffs = useRef<THREE.InstancedMesh>(null);
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-
-  useLayoutEffect(() => {
-    if (boulders.current) {
-      BOULDER_OBSTACLES.forEach((item, index) => {
-        dummy.position.set(item.x, 0.45, item.z);
-        dummy.rotation.set(0.2, index, 0.1);
-        dummy.scale.set(item.radius, item.radius * 0.8, item.radius);
-        dummy.updateMatrix();
-        boulders.current?.setMatrixAt(index, dummy.matrix);
-      });
-      boulders.current.instanceMatrix.needsUpdate = true;
-    }
-    if (conifers.current) {
-      CONIFER_OBSTACLES.forEach((item, index) => {
-        dummy.position.set(item.x, 1.1, item.z);
-        dummy.rotation.set(0, index * 0.7, 0);
-        dummy.scale.set(1, 1.2, 1);
-        dummy.updateMatrix();
-        conifers.current?.setMatrixAt(index, dummy.matrix);
-      });
-      conifers.current.instanceMatrix.needsUpdate = true;
-    }
-    if (cliffs.current) {
-      const spots: Array<[number, number, number]> = [];
-      for (let i = -20; i <= 20; i += 4) {
-        spots.push([i, -20.8, 0], [i, 20.8, 0], [-20.8, i, Math.PI / 2], [20.8, i, Math.PI / 2]);
-      }
-      spots.forEach(([x, z, rot], index) => {
-        dummy.position.set(x, 1.3, z);
-        dummy.rotation.set(0, rot, 0);
-        dummy.scale.set(4.1, 2.6, 1.2);
-        dummy.updateMatrix();
-        cliffs.current?.setMatrixAt(index, dummy.matrix);
-      });
-      cliffs.current.count = spots.length;
-      cliffs.current.instanceMatrix.needsUpdate = true;
-    }
-  }, [dummy]);
-
-  return (
-    <group>
-      <instancedMesh ref={boulders} args={[undefined, undefined, BOULDER_OBSTACLES.length]}>
-        <dodecahedronGeometry args={[1, 0]} />
-        <meshStandardMaterial color={PALETTE.foliage} roughness={0.92} />
-      </instancedMesh>
-      <instancedMesh ref={conifers} args={[undefined, undefined, CONIFER_OBSTACLES.length]}>
-        <coneGeometry args={[0.7, 2.2, 6]} />
-        <meshStandardMaterial color={PALETTE.foliage} roughness={0.88} />
-      </instancedMesh>
-      <instancedMesh ref={cliffs} args={[undefined, undefined, 44]}>
-        <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color={PALETTE.cliffLight} roughness={0.95} />
-      </instancedMesh>
-    </group>
-  );
-}
-
 function BlobShadow({ x, z }: { x: number; z: number }) {
   return (
-    <mesh position={[x, 0.03, z]} rotation={[-Math.PI / 2, 0, 0]}>
+    <mesh position={[x, 0.1, z]} rotation={[-Math.PI / 2, 0, 0]}>
       <circleGeometry args={[0.48, 12]} />
       <meshBasicMaterial color={PALETTE.blobShadow} transparent opacity={0.45} />
     </mesh>
@@ -313,7 +196,7 @@ function Pickaxe({
 function PickupRing({ position, bonus }: { position: Vec2; bonus: number }) {
   const radius = 1.6 + bonus;
   return (
-    <mesh position={[position.x, 0.04, position.z]} rotation={[-Math.PI / 2, 0, 0]}>
+    <mesh position={[position.x, 0.1, position.z]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[radius - 0.08, radius, 28]} />
       <meshBasicMaterial color={bonus > 0 ? '#E8C46A' : '#C9B48A'} transparent opacity={bonus > 0 ? 0.55 : 0.22} side={THREE.DoubleSide} />
     </mesh>
@@ -363,7 +246,7 @@ function OverseerGuide({ avatar }: { avatar: Vec2 }) {
 
   return (
     <group position={[avatar.x - 1.4, 0, avatar.z - 1.1]}>
-      <mesh ref={ring} position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh ref={ring} position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[0.42, 0.58, 20]} />
         <meshBasicMaterial color={PALETTE.overseerRing} transparent opacity={0.55} side={THREE.DoubleSide} />
       </mesh>
@@ -404,7 +287,7 @@ function ScanRings({
       return;
     }
     nodes.forEach((node, index) => {
-      dummy.position.set(node.x, 0.05, node.z);
+      dummy.position.set(node.x, 0.11, node.z);
       dummy.rotation.set(-Math.PI / 2, 0, 0);
       dummy.updateMatrix();
       mesh.current?.setMatrixAt(index, dummy.matrix);
@@ -439,7 +322,7 @@ function ScanPulse({ origin, age, active }: { origin: Vec2; age: number; active:
   const t = Math.min(1, age / 0.7);
   const radius = 0.4 + t * 6;
   return (
-    <mesh position={[origin.x, 0.06, origin.z]} rotation={[-Math.PI / 2, 0, 0]}>
+    <mesh position={[origin.x, 0.12, origin.z]} rotation={[-Math.PI / 2, 0, 0]}>
       <ringGeometry args={[Math.max(0.1, radius - 0.18), radius, 32]} />
       <meshBasicMaterial color={PALETTE.scanPulse} transparent opacity={0.7 * (1 - t * 0.35)} side={THREE.DoubleSide} />
     </mesh>
@@ -483,7 +366,7 @@ export function StonecrestEdgeScene({
 
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.02, 0]}
+        position={[0, 0.13, 0]}
         onPointerDown={(event) => {
           event.stopPropagation();
           onGround({ x: event.point.x, z: event.point.z });
@@ -493,12 +376,7 @@ export function StonecrestEdgeScene({
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      <InstancedTiles />
-      <mesh position={[11, 0.02, -6]} rotation={[-Math.PI / 2, 0, 0.4]}>
-        <planeGeometry args={[3.2, 18]} />
-        <meshStandardMaterial color={PALETTE.stream} roughness={0.35} metalness={0.08} />
-      </mesh>
-      <InstancedProps />
+      <StonecrestTerrain scanning={scanning} scanAge={scanAge} />
 
       {nodes.map((node) => (
         <NodeMesh

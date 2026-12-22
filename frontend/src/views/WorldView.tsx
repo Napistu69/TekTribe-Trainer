@@ -4,9 +4,8 @@ import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { WorldCanvas } from '../world/WorldCanvas';
 import {
-  BOULDER_OBSTACLES,
-  CONIFER_OBSTACLES,
   NODE_INTERACT_RANGE,
+  TERRAIN_OBSTACLES,
   applyAxes,
   distance,
   facingYaw,
@@ -112,7 +111,7 @@ export default function WorldView() {
   assistingRef.current = assisting;
 
   const obstacles = useMemo(
-    () => [...BOULDER_OBSTACLES, ...CONIFER_OBSTACLES],
+    () => TERRAIN_OBSTACLES,
     [],
   );
 
