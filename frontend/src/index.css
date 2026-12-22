@@ -540,7 +540,7 @@ body::before {
 /* Game Message */
 .game-message {
   position: fixed;
-  top: 20px;
+  top: 72px;
   left: 50%;
   transform: translateX(-50%);
   padding: 1rem 2rem;
@@ -788,8 +788,8 @@ body::before {
 
 .camp-view {
   position: relative;
-  padding: 0;
-  overflow: hidden;
+  padding: 0 0 7rem;
+  overflow: visible;
 }
 
 .camp-background {
@@ -831,7 +831,7 @@ body::before {
 
 /* Nursery View */
 .nursery-view {
-  padding: 1rem;
+  padding: 1rem 1rem 7rem;
 }
 
 .empty-nursery {
@@ -3439,10 +3439,14 @@ select {
 }
 
 .wallet-use-feedback {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   margin-bottom: 0.75rem;
   padding: 0.65rem 0.75rem;
   border-radius: 8px;
   font-size: 0.85rem;
+  background: var(--color-bg-card);
 }
 
 .wallet-use-feedback.is-success {
@@ -3456,7 +3460,7 @@ select {
 }
 
 .wallet-companion-picker {
-  margin-top: 1rem;
+  margin: 0 0 1rem;
   padding: 0.85rem;
   border: 1px solid var(--color-teal);
   border-radius: 12px;

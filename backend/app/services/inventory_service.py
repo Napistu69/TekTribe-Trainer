@@ -100,7 +100,11 @@ async def get_inventory(db: AsyncSession, user_id: str) -> list[dict]:
             "description": defined.get("description", ""),
             "category": category,
         }
-    return list(merged.values())
+    order = [item["item_id"] for item in SHOP_ITEMS] + [item["item_id"] for item in MINING_MATERIALS]
+    return sorted(
+        merged.values(),
+        key=lambda row: order.index(row["item_id"]) if row["item_id"] in order else len(order),
+    )
 
 
 async def purchase_item(db: AsyncSession, user_id: str, item_id: str, quantity: int = 1) -> dict:

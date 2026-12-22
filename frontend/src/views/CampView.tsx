@@ -194,7 +194,20 @@ export function CampView() {
     }
   };
 
-  useEffect(() => { fetchCompanions(); fetchInventory(); fetchDustBalance(); }, [sessionToken]);
+  const refreshRef = useRef<() => void>(() => {});
+  refreshRef.current = () => {
+    fetchCompanions();
+    fetchInventory();
+    fetchDustBalance();
+  };
+
+  useEffect(() => { refreshRef.current(); }, [sessionToken]);
+
+  useEffect(() => {
+    const onInventoryChanged = () => refreshRef.current();
+    window.addEventListener('tektribe-inventory-changed', onInventoryChanged);
+    return () => window.removeEventListener('tektribe-inventory-changed', onInventoryChanged);
+  }, []);
 
   useEffect(() => {
     if (selectedCompanion) {
@@ -546,7 +559,7 @@ export function CampView() {
           </button>
         </div>
         {confirmElixir && (
-          <div className="care-confirm">
+          <div className="care-confirm" ref={(node) => node?.scrollIntoView({ block: 'center' })}>
             <p>Use Imprint Elixir on this companion? It costs one elixir, grants +50 Imprint, and can only be used once per companion.</p>
             <div className="care-confirm-actions">
               <button className="btn-secondary" onClick={() => setConfirmElixir(false)} disabled={loading}>Cancel</button>

@@ -156,7 +156,11 @@ export function WalletModal({ onClose }: WalletModalProps) {
       });
       if (response.ok) {
         const data = await response.json();
-        setCompanions(Array.isArray(data) ? data : []);
+        const list = Array.isArray(data) ? data : [];
+        list.sort((a: CompanionOption, b: CompanionOption) =>
+          companionLabel(a).localeCompare(companionLabel(b)),
+        );
+        setCompanions(list);
       }
     } catch (err) {
       console.error('Failed to fetch companions:', err);
@@ -221,6 +225,7 @@ export function WalletModal({ onClose }: WalletModalProps) {
         setUseMessage(formatUseItemMessage(selectedItem.item_id, data.dust_gained || 0));
         setUseError(false);
         closeUsePicker();
+        window.dispatchEvent(new Event('tektribe-inventory-changed'));
         await Promise.all([fetchInventory(), fetchBalance(), fetchCompanions()]);
       } else {
         const err = await response.json();
@@ -307,6 +312,50 @@ export function WalletModal({ onClose }: WalletModalProps) {
                   {useMessage}
                 </div>
               )}
+              {selectedItem && (
+                <div className="wallet-companion-picker" ref={(node) => node?.scrollIntoView({ block: 'nearest' })}>
+                  <div className="wallet-picker-header">
+                    <h3>Use {selectedItem.name}</h3>
+                    <button className="wallet-close" onClick={closeUsePicker} aria-label="Close companion picker">✕</button>
+                  </div>
+                  {companions.length === 0 ? (
+                    <p className="empty-history">No companions available.</p>
+                  ) : (
+                    <div className="wallet-companion-list">
+                      {companions.map((companion) => {
+                        const reason = ineligibleReason(companion, selectedItem.item_id);
+                        return (
+                          <button
+                            key={companion.uuid}
+                            className="wallet-companion-option"
+                            onClick={() => handlePickCompanion(companion)}
+                            disabled={Boolean(reason) || usingItem}
+                          >
+                            <span>{companionLabel(companion)}</span>
+                            {reason && <span className="wallet-companion-reason">{reason}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {pendingCompanion && selectedItem.item_id === 'imprint_elixir' && (
+                    <div className="care-confirm">
+                      <p>
+                        Use Imprint Elixir on {companionLabel(pendingCompanion)}? It grants +50 Imprint
+                        and can only be used once per companion.
+                      </p>
+                      <div className="care-confirm-actions">
+                        <button className="btn-secondary" onClick={() => setPendingCompanion(null)} disabled={usingItem}>
+                          Cancel
+                        </button>
+                        <button className="btn-primary" onClick={() => submitUse(pendingCompanion)} disabled={usingItem}>
+                          Confirm Elixir
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
               {inventory.length === 0 ? (
                 <p className="empty-history">No items yet. Visit the Shop or the Mining Pit.</p>
               ) : (
@@ -356,51 +405,6 @@ export function WalletModal({ onClose }: WalletModalProps) {
                     );
                   })}
                 </>
-              )}
-
-              {selectedItem && (
-                <div className="wallet-companion-picker">
-                  <div className="wallet-picker-header">
-                    <h3>Use {selectedItem.name}</h3>
-                    <button className="wallet-close" onClick={closeUsePicker} aria-label="Close companion picker">✕</button>
-                  </div>
-                  {companions.length === 0 ? (
-                    <p className="empty-history">No companions available.</p>
-                  ) : (
-                    <div className="wallet-companion-list">
-                      {companions.map((companion) => {
-                        const reason = ineligibleReason(companion, selectedItem.item_id);
-                        return (
-                          <button
-                            key={companion.uuid}
-                            className="wallet-companion-option"
-                            onClick={() => handlePickCompanion(companion)}
-                            disabled={Boolean(reason) || usingItem}
-                          >
-                            <span>{companionLabel(companion)}</span>
-                            {reason && <span className="wallet-companion-reason">{reason}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {pendingCompanion && selectedItem.item_id === 'imprint_elixir' && (
-                    <div className="care-confirm">
-                      <p>
-                        Use Imprint Elixir on {companionLabel(pendingCompanion)}? It grants +50 Imprint
-                        and can only be used once per companion.
-                      </p>
-                      <div className="care-confirm-actions">
-                        <button className="btn-secondary" onClick={() => setPendingCompanion(null)} disabled={usingItem}>
-                          Cancel
-                        </button>
-                        <button className="btn-primary" onClick={() => submitUse(pendingCompanion)} disabled={usingItem}>
-                          Confirm Elixir
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
               )}
             </div>
           )}
