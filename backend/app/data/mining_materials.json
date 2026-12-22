@@ -6,7 +6,7 @@
       "rarity": "common",
       "category": "material",
       "icon": "🪨",
-      "description": "Broken pit rock; basic crafting base"
+      "description": "Weathered Stonecrest shale from Petra's rim — humble grit that anchors early tools and shelter."
     },
     {
       "item_id": "copper_ore",
@@ -14,7 +14,7 @@
       "rarity": "uncommon",
       "category": "material",
       "icon": "🟠",
-      "description": "Raw metal; Ankylo's favorite ore"
+      "description": "Warm raw copper streaked with living patina; conductive for craft and an Ankylo's favourite crunch."
     },
     {
       "item_id": "stonecrest_crystal",
@@ -22,7 +22,7 @@
       "rarity": "rare",
       "category": "material",
       "icon": "🔷",
-      "description": "Rare mineral from the Stonecrest peaks"
+      "description": "Clear high-ridge quartz that holds a steady resonance — prized by Stonecrest climbers and lens-makers alike."
     },
     {
       "item_id": "mycelial_geode",
@@ -30,7 +30,7 @@
       "rarity": "epic",
       "category": "material",
       "icon": "💠",
-      "description": "Geode veined with glowing fungal threads"
+      "description": "Hollow Petra stone threaded with Mykes's luminous filaments — a quiet pocket of the Mutual Mesh crystallized underground."
     }
   ]
 }

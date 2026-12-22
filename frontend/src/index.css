@@ -3616,6 +3616,37 @@ select {
   font-weight: 700;
 }
 
+.world-guide-callout {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 68px;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.4rem 0.7rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(29, 51, 50, 0.82);
+  color: #d7f3ef;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(42, 33, 24, 0.18);
+}
+
+.world-guide-kicker {
+  display: block;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7fc8c4;
+  font-weight: 700;
+}
+
+.world-guide-callout p {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
 /* Wallet currency conversion */
 .wallet-currencies-panel {
   display: flex;

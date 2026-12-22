@@ -80,8 +80,8 @@ export const TOOL_RANK: Record<ToolTier, number> = {
 };
 
 export const NODE_GLB: Record<NodeType, string> = {
-  stone_outcrop: '/assets/3d/nodes/stone_chip.glb',
-  copper_vein: '/assets/3d/nodes/copper_ore.glb',
-  stonecrest_crystal: '/assets/3d/nodes/stonecrest_crystal.glb',
-  mycelial_geode: '/assets/3d/nodes/mycelial_geode.glb',
+  stone_outcrop: '/assets/3d/nodes/node_stone_chip_v01.glb',
+  copper_vein: '/assets/3d/nodes/node_copper_ore_v01.glb',
+  stonecrest_crystal: '/assets/3d/nodes/node_stonecrest_crystal_v01.glb',
+  mycelial_geode: '/assets/3d/nodes/node_mycelial_geode_v01.glb',
 };

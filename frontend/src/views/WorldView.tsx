@@ -13,6 +13,7 @@ import {
   stepToward,
 } from '../world/controls';
 import { CAMERA } from '../world/stonecrestPalette';
+import { pickOverseerScanLine, type OverseerScanBucket } from '../world/overseerScanLines';
 import { TOOL_RANK, type HarvestResult, type Vec2, type WorldNode, type WorldState } from '../world/types';
 import { worldAudio } from '../world/worldAudio';
 
@@ -34,6 +35,8 @@ declare global {
       avatar?: Vec2;
       scanning?: boolean;
       lastHarvest?: HarvestResult | null;
+      lastScanLine?: string | null;
+      lastScanBucket?: OverseerScanBucket | null;
       moveTo?: (x: number, z: number) => void;
       scan?: () => void;
       harvestNode?: (nodeId: string) => void;
@@ -71,6 +74,7 @@ export default function WorldView() {
   const [assisting, setAssisting] = useState(false);
   const [hearts, setHearts] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [guideLine, setGuideLine] = useState<string | null>(null);
   const [keys, setKeys] = useState({ x: 0, z: 0 });
   const [stick, setStick] = useState({ x: 0, z: 0 });
   const harvestLock = useRef(false);
@@ -79,6 +83,15 @@ export default function WorldView() {
   const toastId = useRef(1);
   const avatarRef = useRef(avatar);
   const assistingRef = useRef(false);
+  const scannedNodes = useRef(new Set<string>());
+  const usedScanLines = useRef<Record<OverseerScanBucket, Set<string>>>({
+    standard: new Set(),
+    rare: new Set(),
+    dodo: new Set(),
+    ankylo: new Set(),
+  });
+  const guideTimer = useRef<number | null>(null);
+  const respawnUntil = useRef<Record<string, number>>({});
   avatarRef.current = avatar;
   assistingRef.current = assisting;
 
@@ -96,6 +109,20 @@ export default function WorldView() {
     }, 2800);
   }, []);
 
+  const showGuideLine = useCallback((bucket: OverseerScanBucket) => {
+    const line = pickOverseerScanLine(bucket, usedScanLines.current[bucket]);
+    setGuideLine(line);
+    if (window.__tektribeWorld) {
+      window.__tektribeWorld.lastScanLine = line;
+      window.__tektribeWorld.lastScanBucket = bucket;
+    }
+    if (guideTimer.current) window.clearTimeout(guideTimer.current);
+    guideTimer.current = window.setTimeout(() => {
+      setGuideLine(null);
+      guideTimer.current = null;
+    }, 4200);
+  }, []);
+
   const refreshState = useCallback(async () => {
     if (!sessionToken) return;
     try {
@@ -109,7 +136,22 @@ export default function WorldView() {
       const data = (await response.json()) as WorldState;
       setState(data);
       setLoadError(null);
+      const now = Date.now();
+      data.nodes.forEach((node) => {
+        if (node.respawn_in > 0) {
+          respawnUntil.current[node.node_id] = now + node.respawn_in * 1000;
+        } else {
+          delete respawnUntil.current[node.node_id];
+        }
+      });
       setDepleted(new Set(data.nodes.filter((node) => node.respawn_in > 0).map((node) => node.node_id)));
+      setStrikes((current) => {
+        const next = { ...current };
+        data.nodes.forEach((node) => {
+          if (node.respawn_in <= 0) delete next[node.node_id];
+        });
+        return next;
+      });
     } catch {
       setLoadError('Could not load Stonecrest Edge.');
     }
@@ -134,7 +176,17 @@ export default function WorldView() {
       });
       return next;
     });
-  }, [state]);
+    const inRange = (state?.nodes ?? []).filter(
+      (node) => node.respawn_in <= 0 && distance(avatarRef.current, node) <= SCAN_RADIUS,
+    );
+    const rareFind = inRange.some(
+      (node) =>
+        (node.type === 'stonecrest_crystal' || node.type === 'mycelial_geode')
+        && !scannedNodes.current.has(node.node_id),
+    );
+    inRange.forEach((node) => scannedNodes.current.add(node.node_id));
+    showGuideLine(rareFind ? 'rare' : 'standard');
+  }, [showGuideLine, state]);
 
   const submitHarvest = useCallback(async (node: WorldNode, strikeCount: number, elapsed: number, dodoAssist: boolean) => {
     if (!sessionToken || !state?.active_companion) return;
@@ -176,7 +228,13 @@ export default function WorldView() {
       pushToast(bits.join(' · ') || 'Harvested');
       worldAudio.play('ui_reward_pickup');
       setDepleted((current) => new Set(current).add(node.node_id));
+      respawnUntil.current[node.node_id] = Date.now() + result.respawn_in * 1000;
       if (window.__tektribeWorld) window.__tektribeWorld.lastHarvest = result;
+      if (dodoAssist) {
+        showGuideLine('dodo');
+      } else if ((state.active_companion.species || '').toLowerCase() === 'ankylo') {
+        showGuideLine('ankylo');
+      }
       void refreshState();
     } catch {
       pushToast('Harvest failed');
@@ -185,7 +243,7 @@ export default function WorldView() {
       setAssisting(false);
       setPendingNode(null);
     }
-  }, [pushToast, refreshState, sessionToken, setBalance, state]);
+  }, [pushToast, refreshState, sessionToken, setBalance, showGuideLine, state]);
 
   const beginHarvest = useCallback((node: WorldNode) => {
     if (!state || harvestLock.current) return;
@@ -270,6 +328,33 @@ export default function WorldView() {
   }, [scanning]);
 
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      const restored: string[] = [];
+      Object.entries(respawnUntil.current).forEach(([nodeId, until]) => {
+        if (now >= until) {
+          restored.push(nodeId);
+          delete respawnUntil.current[nodeId];
+        }
+      });
+      if (restored.length === 0) return;
+      setDepleted((current) => {
+        const next = new Set(current);
+        restored.forEach((nodeId) => next.delete(nodeId));
+        return next;
+      });
+      setStrikes((current) => {
+        const next = { ...current };
+        restored.forEach((nodeId) => {
+          delete next[nodeId];
+        });
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     if (!pendingNode) return;
     const node = pendingNode;
     const watch = window.setInterval(() => {
@@ -323,6 +408,8 @@ export default function WorldView() {
       avatar,
       scanning,
       lastHarvest: window.__tektribeWorld?.lastHarvest ?? null,
+      lastScanLine: window.__tektribeWorld?.lastScanLine ?? null,
+      lastScanBucket: window.__tektribeWorld?.lastScanBucket ?? null,
       moveTo: (x, z) => setTarget({ x, z }),
       scan: () => startScan(),
       harvestNode: (nodeId) => {
@@ -496,6 +583,13 @@ export default function WorldView() {
       )}
 
       {hearts && <div className="world-hearts" aria-hidden>♥ ♥ ♥</div>}
+
+      {guideLine && (
+        <div className="world-guide-callout" role="status">
+          <span className="world-guide-kicker">Æ – the Overseer</span>
+          <p>{guideLine}</p>
+        </div>
+      )}
 
       <div className="world-toasts">
         {toasts.map((toast) => (
