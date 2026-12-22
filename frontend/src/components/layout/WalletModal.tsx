@@ -307,8 +307,8 @@ export function WalletModal({ onClose, initialTab = 'currencies' }: WalletModalP
                   <span className="currency-value">{cuboid.toLocaleString()}</span>
                 </div>
                 <div className="currency-card ele">
-                  <span className="currency-icon">⚡</span>
-                  <span className="currency-name">ELE</span>
+                  <img className="currency-icon" src="/assets/Currency & Resource/ELE_48.png" alt="$ELE" />
+                  <span className="currency-name">$ELE</span>
                   <span className="currency-value">{ele.toLocaleString()}</span>
                 </div>
               </div>

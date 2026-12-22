@@ -34,6 +34,7 @@ const CURRENCY_IMAGES: Record<string, string> = {
   dust: '/assets/Currency & Resource/ELE_Dust_20.png',
   shard: '/assets/Currency & Resource/ELE_Shard_20.png',
   cuboid: '/assets/Currency & Resource/ELE_Cuboid_20.png',
+  ele: '/assets/Currency & Resource/ELE_20.png',
 };
 
 const CONVERT_GROUPS: { title: string; optionIds: string[] }[] = [
@@ -45,17 +46,10 @@ const CONVERT_GROUPS: { title: string; optionIds: string[] }[] = [
 const MAX_TIMES = 100;
 
 function CurrencyMark({ currency }: { currency: string }) {
-  if (currency === 'ele') {
-    return (
-      <span className="ele-badge" aria-label="$ELE">
-        $ELE
-      </span>
-    );
-  }
   return (
     <img
       src={CURRENCY_IMAGES[currency]}
-      alt={currency}
+      alt={currency === 'ele' ? '$ELE' : currency}
       className="currency-icon"
     />
   );
