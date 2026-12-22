@@ -1,3 +1,4 @@
+import arenaLayout from './arena_layout.json';
 import type { Vec2 } from './types';
 
 export const WALK_SPEED = 3.5;
@@ -11,23 +12,49 @@ export interface Obstacle {
   radius: number;
 }
 
-export const BOULDER_OBSTACLES: Obstacle[] = [
-  { x: -10, z: -2, radius: 0.9 },
-  { x: 10, z: -10, radius: 1.0 },
-  { x: -2, z: 10, radius: 0.85 },
-  { x: 6, z: 2, radius: 0.8 },
-  { x: -14, z: 8, radius: 0.95 },
-  { x: 14, z: 4, radius: 0.9 },
+type ArenaPlacement = [string, number, number, number, number];
+
+const LAYOUT = arenaLayout as unknown as { placements: ArenaPlacement[] };
+
+const NODE_CLEARANCE: Vec2[] = [
+  { x: -16, z: -16 }, { x: -8, z: -16 }, { x: 0, z: -16 }, { x: 8, z: -16 }, { x: 16, z: -12 },
+  { x: -16, z: -4 }, { x: -12, z: 4 }, { x: 12, z: 0 }, { x: 16, z: 8 }, { x: -4, z: 16 },
+  { x: -4, z: -8 }, { x: 4, z: -8 }, { x: -8, z: 8 }, { x: 8, z: 8 }, { x: 0, z: 4 },
+  { x: -16, z: 12 }, { x: 16, z: -4 }, { x: 4, z: 16 }, { x: -12, z: -8 }, { x: 12, z: 12 },
 ];
 
-export const CONIFER_OBSTACLES: Obstacle[] = [
-  { x: -18, z: 0, radius: 0.7 },
-  { x: 18, z: -8, radius: 0.7 },
-  { x: 0, z: 18, radius: 0.7 },
-  { x: -6, z: -18, radius: 0.7 },
-  { x: 8, z: -18, radius: 0.7 },
-  { x: -18, z: 14, radius: 0.7 },
-];
+function insetForNodes(obstacle: Obstacle): Obstacle {
+  let radius = obstacle.radius;
+  for (const node of NODE_CLEARANCE) {
+    const dist = Math.hypot(node.x - obstacle.x, node.z - obstacle.z);
+    const maxRadius = dist - AVATAR_RADIUS - 0.18;
+    if (maxRadius < radius) radius = Math.max(0.28, maxRadius);
+  }
+  return { ...obstacle, radius };
+}
+
+function terrainObstacles(): Obstacle[] {
+  const obstacles: Obstacle[] = [];
+  for (const [piece, bx, by, rotationDeg, scale] of LAYOUT.placements) {
+    const x = bx;
+    const z = -by;
+    if (piece === 'boulder_ridge_large') {
+      obstacles.push(insetForNodes({ x, z, radius: 1.02 * scale }));
+    } else if (piece === 'boulder_cluster_med') {
+      obstacles.push(insetForNodes({ x, z, radius: 0.66 * scale }));
+    } else if (piece === 'stone_arch_ruin') {
+      const yaw = (rotationDeg * Math.PI) / 180;
+      const reach = 1.55 * scale;
+      const dx = Math.cos(yaw) * reach;
+      const dz = -Math.sin(yaw) * reach;
+      obstacles.push(insetForNodes({ x: x + dx, z: z + dz, radius: 0.42 * scale }));
+      obstacles.push(insetForNodes({ x: x - dx, z: z - dz, radius: 0.42 * scale }));
+    }
+  }
+  return obstacles;
+}
+
+export const TERRAIN_OBSTACLES: Obstacle[] = terrainObstacles();
 
 export function clampToZone(point: Vec2): Vec2 {
   return {
