@@ -50,7 +50,7 @@
       "category": "companion_gear",
       "species": "parasaur",
       "description": "A crystal-tuned collar that carries a Parasaur's sonar farther.",
-      "effect_summary": "Widens Stage C Parasaur Sonar to 24 m, −2 s cooldown, and an 8 s pin duration.",
+      "effect_summary": "Widens Parasaur Sonar to 24 m, cuts cooldown to 7.5 s, extends reveal to 15 s, and grants +1 Mycelial Geode or Stonecrest Crystal on revealed buried veins.",
       "ingredients": [
         { "type": "material", "id": "copper_ore", "name": "Copper Ore", "required": 6 },
         { "type": "material", "id": "stonecrest_crystal", "name": "Stonecrest Crystal", "required": 6 },

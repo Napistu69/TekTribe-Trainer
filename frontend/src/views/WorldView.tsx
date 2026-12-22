@@ -17,7 +17,9 @@ import {
   TIER_FEEL,
   TIER_TOO_LOW,
   TOOL_RANK,
+  type FieldCompanion,
   type HarvestResult,
+  type SonarResult,
   type ToolTier,
   type Vec2,
   type WorldNode,
@@ -28,6 +30,11 @@ import { worldAudio } from '../world/worldAudio';
 const SCAN_MS = 8000;
 const SCAN_RADIUS = 6;
 const MIN_STRIKE_MS = 350;
+const SONAR_BASE_RADIUS = 20;
+const SONAR_COLLAR_RADIUS = 24;
+const SONAR_BASE_REVEAL = 12;
+const SONAR_COLLAR_REVEAL = 15;
+const SONAR_ANIM_S = 2.05;
 
 type RadialAction = 'pet' | 'feed' | 'send';
 
@@ -49,8 +56,13 @@ declare global {
       scan?: () => void;
       harvestNode?: (nodeId: string) => void;
       equipTool?: (tier: ToolTier) => void;
+      setCompanion?: (companion: FieldCompanion) => void;
+      sonar?: () => void;
       lastTierCallout?: string | null;
       playSonar?: () => void;
+      lastSonar?: SonarResult | null;
+      fieldCompanion?: FieldCompanion;
+      sonarActive?: boolean;
     };
   }
 }
@@ -83,6 +95,13 @@ export default function WorldView() {
   const [scanOrigin, setScanOrigin] = useState<Vec2>({ x: 0, z: 0 });
   const [scanAge, setScanAge] = useState(0);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [companionWalking, setCompanionWalking] = useState(false);
+  const [sonarActive, setSonarActive] = useState(false);
+  const [sonarAge, setSonarAge] = useState(0);
+  const [sonarOrigin, setSonarOrigin] = useState<Vec2>({ x: -1.2, z: 0.8 });
+  const [sonarCooldown, setSonarCooldown] = useState(0);
+  const companionPrev = useRef<Vec2>({ x: -1.2, z: 0.8 });
+  const startSonarRef = useRef<() => void>(() => undefined);
   const [zoom, setZoom] = useState<number>(CAMERA.zoomDefault);
   const [radial, setRadial] = useState(false);
   const [awaitingSend, setAwaitingSend] = useState(false);
@@ -160,6 +179,15 @@ export default function WorldView() {
         }
       });
       setDepleted(new Set(data.nodes.filter((node) => node.respawn_in > 0).map((node) => node.node_id)));
+      setRevealed((current) => {
+        const next = new Set(current);
+        data.nodes.forEach((node) => {
+          if (node.buried && node.revealed) next.add(node.node_id);
+          if (node.buried && !node.revealed) next.delete(node.node_id);
+        });
+        return next;
+      });
+      setSonarCooldown(data.sonar?.cooldown_remaining_s ?? data.parasaur_sonar?.cooldown_remaining_s ?? 0);
       setStrikes((current) => {
         const next = { ...current };
         data.nodes.forEach((node) => {
@@ -185,7 +213,7 @@ export default function WorldView() {
     setRevealed((current) => {
       const next = new Set(current);
       state?.nodes.forEach((node) => {
-        if (node.type === 'mycelial_geode' && distance(avatarRef.current, node) <= SCAN_RADIUS) {
+        if (node.type === 'mycelial_geode' && !node.buried && distance(avatarRef.current, node) <= SCAN_RADIUS) {
           next.add(node.node_id);
         }
       });
@@ -240,6 +268,7 @@ export default function WorldView() {
         result.dust_gained > 0 ? `+${result.dust_gained} Dust` : null,
         (result.shards_gained ?? 0) > 0 ? `+${result.shards_gained} Shard` : null,
         ...result.materials.map((item) => `+${item.quantity} ${item.name}`),
+        result.collar_bonus?.note ?? null,
       ].filter(Boolean);
       pushToast(bits.join(' · ') || 'Harvested');
       worldAudio.play('ui_reward_pickup');
@@ -276,6 +305,10 @@ export default function WorldView() {
       pushToast('This node is still recovering');
       return;
     }
+    if (node.buried && !revealed.has(node.node_id) && !node.revealed) {
+      pushToast('This buried vein is concealed — ping with Parasaur Sonar');
+      return;
+    }
     if (TOOL_RANK[state.tool_tier] < TOOL_RANK[node.min_tool]) {
       worldAudio.play('pick_clink_blocked');
       setTierCallout(TIER_TOO_LOW);
@@ -285,13 +318,17 @@ export default function WorldView() {
     }
     setPendingNode(node);
     setTarget({ x: node.x, z: node.z });
-  }, [depleted, pushToast, state]);
+  }, [depleted, pushToast, revealed, state]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent, down: boolean) => {
       const key = event.key.toLowerCase();
       if (key === 'q' && down) {
-        startScan();
+        if ((state?.active_field_companion ?? 'dodo') === 'parasaur') {
+          startSonarRef.current();
+        } else {
+          startScan();
+        }
         return;
       }
       setKeys((current) => {
@@ -311,7 +348,7 @@ export default function WorldView() {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [startScan]);
+  }, [startScan, state?.active_field_companion]);
 
   useEffect(() => {
     let frame = 0;
@@ -334,26 +371,38 @@ export default function WorldView() {
         return next;
       });
       setCompanion((current) => {
+        const parasaur = (state?.active_field_companion ?? 'dodo') === 'parasaur';
         const follow = companionTarget ?? {
-          x: avatarRef.current.x - 1.1,
-          z: avatarRef.current.z + 0.7,
+          x: avatarRef.current.x - (parasaur ? 2.1 : 1.1),
+          z: avatarRef.current.z + (parasaur ? 1.15 : 0.7),
         };
         const next = stepToward(current, follow, dt, obstacles);
-        if (next !== current) setCompanionYaw(facingYaw(current, next));
+        const moved = next !== current;
+        setCompanionWalking(moved);
+        if (moved) setCompanionYaw(facingYaw(current, next));
+        companionPrev.current = next;
         return next;
       });
       setScanAge((age) => (scanning ? age + dt : 0));
+      setSonarAge((age) => (sonarActive ? age + dt : 0));
+      setSonarCooldown((value) => (value > 0 ? Math.max(0, value - dt) : 0));
       frame = window.requestAnimationFrame(tick);
     };
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
-  }, [companionTarget, keys, obstacles, scanning, stick, target]);
+  }, [companionTarget, keys, obstacles, scanning, sonarActive, state?.active_field_companion, stick, target]);
 
   useEffect(() => {
     if (!scanning) return;
     const timer = window.setTimeout(() => setScanning(false), SCAN_MS);
     return () => window.clearTimeout(timer);
   }, [scanning]);
+
+  useEffect(() => {
+    if (!sonarActive) return;
+    const timer = window.setTimeout(() => setSonarActive(false), SONAR_ANIM_S * 1000);
+    return () => window.clearTimeout(timer);
+  }, [sonarActive]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -439,6 +488,93 @@ export default function WorldView() {
     };
   }, [pendingNode, state, submitHarvest]);
 
+  const fieldCompanion: FieldCompanion = state?.active_field_companion ?? 'dodo';
+  const collarEquipped = Boolean(
+    state?.equipped_gear.includes('gear_parasaur_collar')
+    || state?.sonar?.collar_equipped
+    || state?.parasaur_sonar?.collar_equipped,
+  );
+  const sonarRadius = collarEquipped ? SONAR_COLLAR_RADIUS : SONAR_BASE_RADIUS;
+  const sonarReveal = collarEquipped ? SONAR_COLLAR_REVEAL : SONAR_BASE_REVEAL;
+  const gearBadge = fieldCompanion === 'parasaur'
+    ? (collarEquipped ? 'Resonance Collar' : null)
+    : (state?.equipped_gear.includes('gear_dodo_satchel') ? 'Forage Satchel' : null);
+
+  const switchCompanion = useCallback(async (companion: FieldCompanion) => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(apiUrl('/api/world/equip'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ companion }),
+      });
+      if (!response.ok) {
+        pushToast('Could not switch companion');
+        return;
+      }
+      await refreshState();
+    } catch {
+      pushToast('Could not switch companion');
+    }
+  }, [pushToast, refreshState, sessionToken]);
+
+  const startSonar = useCallback(async () => {
+    if (!sessionToken || fieldCompanion !== 'parasaur') {
+      pushToast('Parasaur Sonar Ping requires Parasaur as the active field companion');
+      return;
+    }
+    if (sonarCooldown > 0.05) {
+      pushToast(`Sonar cooling down · ${sonarCooldown.toFixed(1)}s`);
+      return;
+    }
+    worldAudio.unlock();
+    worldAudio.playParasaurSonar();
+    setSonarActive(true);
+    setSonarAge(0);
+    setSonarOrigin({ ...companionPrev.current });
+    try {
+      const response = await fetch(apiUrl('/api/world/sonar'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          x: companionPrev.current.x,
+          z: companionPrev.current.z,
+        }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof body.detail === 'string' ? body.detail : 'Sonar Ping failed';
+        pushToast(detail);
+        return;
+      }
+      const result = body as SonarResult;
+      setRevealed((current) => {
+        const next = new Set(current);
+        result.revealed_node_ids.forEach((id) => next.add(id));
+        return next;
+      });
+      setSonarCooldown(result.cooldown_s);
+      if (window.__tektribeWorld) window.__tektribeWorld.lastSonar = result;
+      pushToast(
+        result.revealed_node_ids.length > 0
+          ? `Sonar revealed ${result.revealed_node_ids.length} buried vein${result.revealed_node_ids.length === 1 ? '' : 's'}`
+          : 'Sonar Ping · no buried veins in range',
+      );
+      void refreshState();
+    } catch {
+      pushToast('Sonar Ping failed');
+    }
+  }, [fieldCompanion, pushToast, refreshState, sessionToken, sonarCooldown]);
+  startSonarRef.current = () => {
+    void startSonar();
+  };
+
   const equipTier = useCallback(async (tier: ToolTier) => {
     if (!sessionToken || !state) return;
     try {
@@ -478,10 +614,19 @@ export default function WorldView() {
       equipTool: (tier) => {
         void equipTier(tier);
       },
+      setCompanion: (companion) => {
+        void switchCompanion(companion);
+      },
+      sonar: () => {
+        void startSonar();
+      },
       lastTierCallout: window.__tektribeWorld?.lastTierCallout ?? null,
       playSonar: () => worldAudio.playParasaurSonar(),
+      lastSonar: window.__tektribeWorld?.lastSonar ?? null,
+      fieldCompanion,
+      sonarActive,
     };
-  }, [avatar, beginHarvest, equipTier, scanning, startScan, state]);
+  }, [avatar, beginHarvest, equipTier, fieldCompanion, scanning, sonarActive, startScan, startSonar, state, switchCompanion]);
 
   const handleFeed = async () => {
     setRadial(false);
@@ -593,9 +738,41 @@ export default function WorldView() {
               ))}
             </div>
           )}
+          <div className="world-companion-switch" role="group" aria-label="Field companion">
+            <button
+              type="button"
+              className={fieldCompanion === 'dodo' ? 'is-active' : ''}
+              onClick={() => void switchCompanion('dodo')}
+            >
+              Dodo
+            </button>
+            <button
+              type="button"
+              className={fieldCompanion === 'parasaur' ? 'is-active' : ''}
+              onClick={() => void switchCompanion('parasaur')}
+            >
+              Parasaur
+            </button>
+            {gearBadge && <span className="world-gear-badge">{gearBadge}</span>}
+          </div>
           <button className="world-scan" type="button" onClick={startScan}>
-            Scan
+            Scan (6m)
           </button>
+          {fieldCompanion === 'parasaur' && (
+            <button
+              className="world-sonar"
+              type="button"
+              onClick={() => void startSonar()}
+              disabled={sonarCooldown > 0.05}
+            >
+              Sonar Ping
+              <span>
+                {sonarCooldown > 0.05 ? `${sonarCooldown.toFixed(1)}s` : 'Q'}
+                {' · '}
+                {collarEquipped ? '24m · Collar' : '20m'}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -605,7 +782,14 @@ export default function WorldView() {
         avatarYaw={avatarYaw}
         companion={companion}
         companionYaw={companionYaw}
-        companionIsDodo={Boolean(state.active_companion?.has_3d)}
+        companionIsDodo={fieldCompanion === 'dodo'}
+        fieldCompanion={fieldCompanion}
+        companionWalking={companionWalking}
+        sonarActive={sonarActive}
+        sonarAge={sonarAge}
+        sonarRadius={sonarRadius}
+        sonarOrigin={sonarOrigin}
+        revealDuration={sonarReveal}
         pickaxeTier={state.tool_tier}
         swing={swing}
         hitstop={hitstop}

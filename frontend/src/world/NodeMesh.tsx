@@ -90,8 +90,9 @@ export function NodeMesh({
   const look = NODE_LOOK[node.type];
   const pulse = useRef(0);
   const group = useRef<THREE.Group>(null);
-  const hiddenGeode = node.type === 'mycelial_geode' && !revealed && !scanning;
-  const buried = node.type === 'mycelial_geode' && !revealed;
+  const concealedBuried = Boolean(node.buried) && !revealed;
+  const hiddenGeode = concealedBuried || (node.type === 'mycelial_geode' && !node.buried && !revealed && !scanning);
+  const buried = (node.type === 'mycelial_geode' && !revealed) || concealedBuried;
   const rest = restingEmissive(node.type, revealed, depleted);
   const peak = NODE_EMISSIVE_PEAK[node.type];
   const hiddenCount = chunksHiddenForStrikes(strikesDone, node.strikes_required, depleted);
@@ -145,7 +146,7 @@ export function NodeMesh({
       visible={!hiddenGeode}
       onPointerDown={(event) => {
         event.stopPropagation();
-        if (!depleted) onSelect(node);
+        if (!depleted && !concealedBuried) onSelect(node);
       }}
     >
       {merged ? (

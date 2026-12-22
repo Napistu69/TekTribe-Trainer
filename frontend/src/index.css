@@ -3540,6 +3540,65 @@ select {
   cursor: pointer;
 }
 
+.world-companion-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: rgba(42, 33, 24, 0.55);
+  border-radius: 999px;
+  padding: 0.15rem 0.35rem 0.15rem 0.15rem;
+}
+
+.world-companion-switch button {
+  min-height: 36px;
+  min-width: 64px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e9d3ae;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.world-companion-switch button.is-active {
+  background: #f5bc4e;
+  color: #2a2118;
+}
+
+.world-gear-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #48e5dc;
+  padding: 0 0.35rem;
+  white-space: nowrap;
+}
+
+.world-sonar {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 12px;
+  background: #48e5dc;
+  color: #1d3332;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.15;
+}
+
+.world-sonar span {
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.world-sonar:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+
 .world-canvas {
   width: 100%;
   height: calc(100vh - 210px);
@@ -4019,6 +4078,8 @@ select {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .world-tier-pills {
