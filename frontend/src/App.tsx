@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { initPassport } from './lib/passport';
@@ -13,6 +14,8 @@ import { OverseerView } from './views/OverseerView';
 import { ForgeView } from './views/ForgeView';
 import { MapView } from './views/MapView';
 import { MiningView } from './views/MiningView';
+
+const WorldView = lazy(() => import('./views/WorldView'));
 import { LoginScreen } from './components/auth/LoginScreen';
 import { AuthGuard } from './components/auth/AuthGuard';
 import { CallbackPage } from './components/auth/CallbackPage';
@@ -53,6 +56,14 @@ function App() {
           <Route path="economy" element={<EconomyView />} />
           <Route path="forge" element={<ForgeView />} />
           <Route path="mining" element={<MiningView />} />
+          <Route
+            path="world"
+            element={(
+              <Suspense fallback={<div className="world-view">Loading Stonecrest Edge…</div>}>
+                <WorldView />
+              </Suspense>
+            )}
+          />
           <Route path="overseer" element={<OverseerView />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

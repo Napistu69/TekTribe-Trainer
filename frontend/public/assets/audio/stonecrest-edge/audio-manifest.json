@@ -1,0 +1,334 @@
+{
+  "pack": "stonecrest-edge-phase1",
+  "version": "1.0.0",
+  "sampleRate": 48000,
+  "buses": {
+    "ambient": {
+      "defaultGain": 0.6
+    },
+    "sfx": {
+      "defaultGain": 0.85
+    },
+    "ui": {
+      "defaultGain": 0.8
+    }
+  },
+  "cues": [
+    {
+      "id": "amb_stonecrest_edge_loop",
+      "bus": "ambient",
+      "loop": true,
+      "spatial": false,
+      "channels": 2,
+      "durationSec": 40.0,
+      "defaultGain": 0.6,
+      "files": [
+        "amb_stonecrest_edge_loop.ogg",
+        "amb_stonecrest_edge_loop.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_stone_01",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.45,
+      "defaultGain": 1.0,
+      "files": [
+        "sfx_pickaxe_stone_01.ogg",
+        "sfx_pickaxe_stone_01.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_stone_02",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.55,
+      "defaultGain": 1.0,
+      "files": [
+        "sfx_pickaxe_stone_02.ogg",
+        "sfx_pickaxe_stone_02.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_stone_03",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.4,
+      "defaultGain": 1.0,
+      "files": [
+        "sfx_pickaxe_stone_03.ogg",
+        "sfx_pickaxe_stone_03.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_metal_01",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.6,
+      "defaultGain": 0.95,
+      "files": [
+        "sfx_pickaxe_metal_01.ogg",
+        "sfx_pickaxe_metal_01.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_metal_02",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.65,
+      "defaultGain": 0.95,
+      "files": [
+        "sfx_pickaxe_metal_02.ogg",
+        "sfx_pickaxe_metal_02.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_metal_03",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.52,
+      "defaultGain": 0.95,
+      "files": [
+        "sfx_pickaxe_metal_03.ogg",
+        "sfx_pickaxe_metal_03.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_tek_01",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.5,
+      "defaultGain": 0.9,
+      "files": [
+        "sfx_pickaxe_tek_01.ogg",
+        "sfx_pickaxe_tek_01.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_tek_02",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.58,
+      "defaultGain": 0.9,
+      "files": [
+        "sfx_pickaxe_tek_02.ogg",
+        "sfx_pickaxe_tek_02.m4a"
+      ]
+    },
+    {
+      "id": "sfx_pickaxe_tek_03",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.46,
+      "defaultGain": 0.9,
+      "files": [
+        "sfx_pickaxe_tek_03.ogg",
+        "sfx_pickaxe_tek_03.m4a"
+      ]
+    },
+    {
+      "id": "sfx_node_rock_crack_01",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 1.1,
+      "defaultGain": 1.0,
+      "files": [
+        "sfx_node_rock_crack_01.ogg",
+        "sfx_node_rock_crack_01.m4a"
+      ]
+    },
+    {
+      "id": "sfx_node_rock_crack_02",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 1.35,
+      "defaultGain": 1.0,
+      "files": [
+        "sfx_node_rock_crack_02.ogg",
+        "sfx_node_rock_crack_02.m4a"
+      ]
+    },
+    {
+      "id": "sfx_node_crystal_chime_01",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 1.3,
+      "defaultGain": 0.85,
+      "files": [
+        "sfx_node_crystal_chime_01.ogg",
+        "sfx_node_crystal_chime_01.m4a"
+      ]
+    },
+    {
+      "id": "sfx_node_crystal_chime_02",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 1.45,
+      "defaultGain": 0.85,
+      "files": [
+        "sfx_node_crystal_chime_02.ogg",
+        "sfx_node_crystal_chime_02.m4a"
+      ]
+    },
+    {
+      "id": "sfx_node_geode_shatter",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 1.4,
+      "defaultGain": 1.0,
+      "files": [
+        "sfx_node_geode_shatter.ogg",
+        "sfx_node_geode_shatter.m4a"
+      ]
+    },
+    {
+      "id": "ui_reward_pickup",
+      "bus": "ui",
+      "loop": false,
+      "spatial": false,
+      "channels": 2,
+      "durationSec": 0.85,
+      "defaultGain": 0.9,
+      "files": [
+        "ui_reward_pickup.ogg",
+        "ui_reward_pickup.m4a"
+      ]
+    },
+    {
+      "id": "sfx_guide_scan_ping",
+      "bus": "ui",
+      "loop": false,
+      "spatial": false,
+      "channels": 1,
+      "durationSec": 0.75,
+      "defaultGain": 0.8,
+      "files": [
+        "sfx_guide_scan_ping.ogg",
+        "sfx_guide_scan_ping.m4a"
+      ]
+    },
+    {
+      "id": "sfx_dodo_chirp_01",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.48,
+      "defaultGain": 0.85,
+      "files": [
+        "sfx_dodo_chirp_01.ogg",
+        "sfx_dodo_chirp_01.m4a"
+      ]
+    },
+    {
+      "id": "sfx_dodo_chirp_02",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.4,
+      "defaultGain": 0.85,
+      "files": [
+        "sfx_dodo_chirp_02.ogg",
+        "sfx_dodo_chirp_02.m4a"
+      ]
+    },
+    {
+      "id": "sfx_dodo_chirp_03",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.62,
+      "defaultGain": 0.85,
+      "files": [
+        "sfx_dodo_chirp_03.ogg",
+        "sfx_dodo_chirp_03.m4a"
+      ]
+    },
+    {
+      "id": "sfx_dodo_happy_pet",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.949,
+      "defaultGain": 0.85,
+      "files": [
+        "sfx_dodo_happy_pet.ogg",
+        "sfx_dodo_happy_pet.m4a"
+      ]
+    },
+    {
+      "id": "sfx_dodo_feed",
+      "bus": "sfx",
+      "loop": false,
+      "spatial": true,
+      "channels": 1,
+      "durationSec": 0.85,
+      "defaultGain": 0.85,
+      "files": [
+        "sfx_dodo_feed.ogg",
+        "sfx_dodo_feed.m4a"
+      ]
+    }
+  ],
+  "groups": {
+    "sfx_pickaxe_stone": [
+      "sfx_pickaxe_stone_01",
+      "sfx_pickaxe_stone_02",
+      "sfx_pickaxe_stone_03"
+    ],
+    "sfx_pickaxe_metal": [
+      "sfx_pickaxe_metal_01",
+      "sfx_pickaxe_metal_02",
+      "sfx_pickaxe_metal_03"
+    ],
+    "sfx_pickaxe_tek": [
+      "sfx_pickaxe_tek_01",
+      "sfx_pickaxe_tek_02",
+      "sfx_pickaxe_tek_03"
+    ],
+    "sfx_node_rock_crack": [
+      "sfx_node_rock_crack_01",
+      "sfx_node_rock_crack_02"
+    ],
+    "sfx_node_crystal_chime": [
+      "sfx_node_crystal_chime_01",
+      "sfx_node_crystal_chime_02"
+    ],
+    "sfx_dodo_chirp": [
+      "sfx_dodo_chirp_01",
+      "sfx_dodo_chirp_02",
+      "sfx_dodo_chirp_03"
+    ]
+  }
+}
