@@ -37,7 +37,7 @@ async def refine_currency(
     request: ForgeRefineRequest,
     authorization: str = Header(None, alias="Authorization"),
 ):
-    """Refine currency (Dust > Shards > Cuboids > $ELE)."""
+    """Refine or unrefine currency (Dust <> Shards <> Cuboids > $ELE)."""
     user_id = await get_current_user_id(authorization)
     
     result = await forge_service.refine_currency(
