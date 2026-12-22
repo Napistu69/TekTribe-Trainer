@@ -121,7 +121,7 @@ export default function WorldView() {
 
   const startScan = useCallback(() => {
     worldAudio.unlock();
-    worldAudio.play('scan');
+    worldAudio.play('sfx_guide_scan_ping');
     setScanning(true);
     setScanOrigin({ ...avatarRef.current });
     setScanAge(0);
@@ -174,7 +174,7 @@ export default function WorldView() {
         ...result.materials.map((item) => `+${item.quantity} ${item.name}`),
       ].filter(Boolean);
       pushToast(bits.join(' · ') || 'Harvested');
-      worldAudio.play('harvest');
+      worldAudio.play('ui_reward_pickup');
       setDepleted((current) => new Set(current).add(node.node_id));
       if (window.__tektribeWorld) window.__tektribeWorld.lastHarvest = result;
       void refreshState();
@@ -297,7 +297,7 @@ export default function WorldView() {
         done += 1;
         setStrikes((current) => ({ ...current, [node.node_id]: done }));
         setSwing(1);
-        worldAudio.play('strike');
+        worldAudio.play(`sfx_pickaxe_${state?.tool_tier ?? 'stone'}`);
         window.setTimeout(() => setSwing(0), 280);
         if (done >= needed) {
           finish();
@@ -360,6 +360,7 @@ export default function WorldView() {
         pushToast('Could not feed berries');
         return;
       }
+      worldAudio.play('sfx_dodo_feed');
       pushToast('Fed berries');
     } catch {
       pushToast('Could not feed berries');
@@ -370,6 +371,7 @@ export default function WorldView() {
     if (action === 'pet') {
       setRadial(false);
       setHearts(true);
+      worldAudio.play('sfx_dodo_happy_pet');
       window.setTimeout(() => setHearts(false), 900);
       pushToast('Pet');
       return;
