@@ -1,0 +1,666 @@
+/* TekTribe Glass component layer — tokens live in tokens.css */
+
+html,
+body,
+#root {
+  min-height: 100%;
+  background-color: var(--bg-base);
+  color: var(--text);
+}
+
+body {
+  background-color: var(--bg-base);
+  background-image:
+    var(--glow-1),
+    var(--glow-2),
+    var(--glow-3),
+    var(--glow-4),
+    linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+  background-attachment: fixed;
+  color: var(--text);
+}
+
+body::before {
+  display: none;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  color: var(--accent-fg);
+}
+
+.app-shell,
+.map-view,
+.hatchery-view,
+.nursery-view,
+.camp-view,
+.training-view,
+.explore-view,
+.economy-view,
+.forge-view,
+.mining-view,
+.overseer-view,
+.login-screen,
+.callback-loading,
+.callback-error {
+  background-color: transparent;
+  background-image:
+    var(--glow-1),
+    var(--glow-2),
+    var(--glow-3),
+    var(--glow-4),
+    linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+  background-attachment: fixed;
+}
+
+.glass-panel,
+.app-header,
+.bottom-nav,
+.station-card,
+.egg-card,
+.incubator-panel,
+.knowledge-card,
+.oracle-reading,
+.companion-display,
+.stats-panel,
+.minigame-card,
+.minigame-detail,
+.biome-card,
+.dispatch-panel,
+.expeditions-panel,
+.history-panel,
+.locked-panel,
+.shop-item,
+.shop-card,
+.transaction-row,
+.login-card,
+.modal-card,
+.tutorial-card,
+.wallet-modal,
+.hatch-notification,
+.reward-popup,
+.forge-option,
+.forge-refine-panel,
+.forge-group,
+.forge-craft-card,
+.forge-wallet-cta,
+.forge-blueprint-card,
+.mining-locked,
+.miner-card,
+.camp-info-panel,
+.economy-header,
+.economy-balance,
+.training-rewards-panel,
+.training-error-panel,
+.currency-card,
+.inventory-item,
+.wallet-convert,
+.feed-menu,
+.game-message,
+.overseer-dialog-card {
+  background: var(--panel-bg);
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 var(--top-hairline);
+  color: var(--text);
+}
+
+.app-header,
+.bottom-nav {
+  background: var(--sidebar-bg);
+  border-radius: 0;
+}
+
+.app-header {
+  border-bottom: 1px solid var(--border);
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+}
+
+.bottom-nav {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+  border-left: 0;
+  border-right: 0;
+}
+
+[data-theme="ember"] .station-card,
+[data-theme="ember"] .egg-card,
+[data-theme="ember"] .miner-card,
+[data-theme="ember"] .shop-card,
+[data-theme="ember"] .biome-card,
+[data-theme="ember"] .minigame-card,
+[data-theme="ember"] .forge-option,
+[data-theme="ember"] .forge-blueprint-card,
+[data-theme="ember"] .knowledge-card,
+[data-theme="jungle"] .station-card,
+[data-theme="jungle"] .egg-card,
+[data-theme="jungle"] .miner-card,
+[data-theme="jungle"] .shop-card,
+[data-theme="jungle"] .biome-card,
+[data-theme="jungle"] .minigame-card,
+[data-theme="jungle"] .forge-option,
+[data-theme="jungle"] .forge-blueprint-card,
+[data-theme="jungle"] .knowledge-card {
+  box-shadow:
+    inset 0 1px 0 var(--top-hairline),
+    0 0 0 1px color-mix(in srgb, var(--border-hot) 45%, transparent),
+    0 0 16px color-mix(in srgb, var(--border-hot) 28%, transparent);
+}
+
+[data-theme="ember"] .station-card:hover:not(.locked),
+[data-theme="ember"] .egg-card:hover,
+[data-theme="ember"] .miner-card:hover,
+[data-theme="ember"] .shop-card:hover,
+[data-theme="ember"] .biome-card:hover:not(.locked),
+[data-theme="ember"] .minigame-card:hover,
+[data-theme="ember"] .forge-option:hover,
+[data-theme="ember"] .forge-blueprint-card:hover,
+[data-theme="ember"] .knowledge-card:hover,
+[data-theme="jungle"] .station-card:hover:not(.locked),
+[data-theme="jungle"] .egg-card:hover,
+[data-theme="jungle"] .miner-card:hover,
+[data-theme="jungle"] .shop-card:hover,
+[data-theme="jungle"] .biome-card:hover:not(.locked),
+[data-theme="jungle"] .minigame-card:hover,
+[data-theme="jungle"] .forge-option:hover,
+[data-theme="jungle"] .forge-blueprint-card:hover,
+[data-theme="jungle"] .knowledge-card:hover {
+  border-color: var(--border-hot);
+  box-shadow:
+    inset 0 1px 0 var(--top-hairline),
+    0 0 0 1px var(--border-hot),
+    0 0 22px color-mix(in srgb, var(--border-hot) 55%, transparent);
+}
+
+.app-title {
+  background: none;
+  -webkit-text-fill-color: unset;
+  color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.brand-tek {
+  color: var(--accent-fg);
+}
+
+.brand-tribe {
+  color: var(--action);
+}
+
+.brand-rest {
+  color: var(--text);
+  margin-left: 0.4em;
+  font-weight: 600;
+}
+
+.nav-tab {
+  color: var(--text-dim);
+}
+
+.nav-tab.active {
+  background: var(--select-bg);
+}
+
+.nav-tab.active .nav-label,
+.nav-label {
+  color: var(--text);
+}
+
+.nav-tab.active .nav-label {
+  color: var(--accent-fg);
+}
+
+.nav-tab.active .nav-image {
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.wallet-btn,
+.icon-btn,
+.btn-icon,
+.btn-secondary,
+.btn-buy,
+.read-btn,
+.release-btn,
+.cancel-btn,
+.force-complete-btn,
+.cancel-all-btn,
+.duration-btn,
+.companion-tab,
+.economy-tabs .tab,
+.wallet-tab,
+.care-action-btn,
+.inventory-use-btn,
+.wallet-convert-qty-btn,
+.wallet-companion-option,
+.feed-option,
+.dialog-choice {
+  border-radius: 9999px;
+  min-height: 34px;
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  color: var(--text);
+}
+
+.icon-btn {
+  width: 34px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.btn-primary,
+.btn-buy,
+.train-btn,
+.forge-refine-btn,
+.forge-craft-btn,
+.dispatch-btn,
+.wallet-convert-btn,
+.pull-egg-btn,
+.hatch-btn {
+  border-radius: 9999px;
+  min-height: 34px;
+  background: linear-gradient(180deg, var(--action-hover), var(--action));
+  color: var(--action-text);
+  font-weight: 600;
+  border: 1px solid var(--action-hover);
+  box-shadow: none;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-buy:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--action-hover), var(--action-hover));
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-buy:active:not(:disabled) {
+  background: var(--action-press);
+}
+
+.btn-secondary:hover,
+.wallet-btn:hover,
+.icon-btn:hover,
+.companion-tab:hover,
+.duration-btn:hover {
+  background: var(--hover-bg);
+  border-color: var(--border-hot);
+}
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.wallet-btn:focus-visible,
+.icon-btn:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input,
+select,
+textarea,
+.forge-times input,
+.wallet-convert-custom input {
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: 9999px;
+  color: var(--text);
+  min-height: 34px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.meter,
+.meter.small {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 3px;
+}
+
+.meter-fill {
+  background: linear-gradient(90deg, var(--accent-press), var(--accent-hover));
+}
+
+.modal-overlay,
+.wallet-overlay,
+.tutorial-overlay,
+.reward-popup-overlay,
+.overseer-dialog-overlay {
+  background: var(--scrim);
+}
+
+.modal-card {
+  max-width: 440px;
+}
+
+.modal-card h2,
+.wallet-header h2,
+.login-logo h1,
+.map-header h1,
+.hatchery-header h1 {
+  color: var(--accent-fg);
+  background: none;
+  -webkit-text-fill-color: unset;
+}
+
+.map-header h1,
+.hatchery-header h1,
+.login-logo h1 {
+  background: none;
+  -webkit-background-clip: unset;
+  background-clip: unset;
+}
+
+.toggle-slider {
+  background: var(--field-border);
+}
+
+.toggle input:checked + .toggle-slider {
+  background: var(--accent);
+}
+
+.companion-tab.active,
+.economy-tabs .tab.active,
+.wallet-tab.active,
+.duration-btn.active,
+.forge-option.selected,
+.miner-card.selected,
+.minigame-card.selected,
+.egg-card.selected,
+.biome-card.selected {
+  border-color: var(--border-hot);
+  background: var(--select-bg);
+  color: var(--text);
+}
+
+.theme-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 34px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 9999px;
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font-weight: 600;
+}
+
+.theme-option.is-active {
+  border-color: var(--border-hot);
+  background: var(--select-bg);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.theme-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex: 0 0 12px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.theme-picker-label {
+  display: block;
+  margin-bottom: 0.55rem;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.wallet-btn {
+  color: var(--accent-fg);
+}
+
+.station-info h3,
+.knowledge-header h3,
+.companion-info h2,
+.oracle-title,
+.incubator-panel h3,
+.minigame-detail h3,
+.dispatch-panel h3,
+.forge-refine-panel h3 {
+  color: var(--accent-fg);
+}
+
+.stat-value,
+.care-label,
+.item-cost,
+.expedition-biome {
+  color: var(--ok);
+}
+
+/* Jungle contrast guard: bare text / flat controls on the bright #00AA00 backdrop */
+[data-theme="jungle"] .map-header h1,
+[data-theme="jungle"] .map-subtitle,
+[data-theme="jungle"] .hatchery-header h1,
+[data-theme="jungle"] .overseer-header h1,
+[data-theme="jungle"] .overseer-subtitle,
+[data-theme="jungle"] .empty-shelf,
+[data-theme="jungle"] .empty-nursery,
+[data-theme="jungle"] .loading-overlay,
+[data-theme="jungle"] .world-locked h1,
+[data-theme="jungle"] .world-locked p,
+[data-theme="jungle"] .world-view > p,
+[data-theme="jungle"] .login-hint,
+[data-theme="jungle"] .tagline,
+[data-theme="jungle"] .mining-kicker,
+[data-theme="jungle"] .forge-description,
+[data-theme="jungle"] .camp-info-panel > h2,
+[data-theme="jungle"] .training-view > h1,
+[data-theme="jungle"] .explore-view > h1,
+[data-theme="jungle"] .nursery-view > h1,
+[data-theme="jungle"] .mining-view > h1,
+[data-theme="jungle"] .forge-view > h1,
+[data-theme="jungle"] .camp-view > h1,
+[data-theme="jungle"] .bare-on-backdrop {
+  display: inline-block;
+  background: rgba(0, 42, 0, 0.55);
+  padding: 4px 10px;
+  border-radius: 9999px;
+  color: #FFFFFF;
+}
+
+[data-theme="jungle"] .map-header,
+[data-theme="jungle"] .hatchery-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+[data-theme="jungle"] .hatchery-header {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* /world HUD — frosted glass over the live 3D scene */
+.world-view {
+  position: relative;
+  min-height: calc(100vh - 140px);
+  background: transparent;
+  color: var(--text);
+}
+
+.world-view h1,
+.world-hud h1,
+.world-kicker {
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.world-hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--panel-bg);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid var(--border);
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+  box-shadow: inset 0 1px 0 var(--top-hairline);
+  color: var(--text);
+}
+
+.world-kicker {
+  color: var(--text-dim);
+}
+
+.world-companion-switch,
+.world-camera-switch,
+.world-tier-pills {
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  box-shadow: inset 0 1px 0 var(--top-hairline);
+}
+
+.world-companion-switch button,
+.world-camera-switch button,
+.world-tier-pills button {
+  color: var(--text);
+}
+
+.world-companion-switch button.is-active,
+.world-camera-switch button.is-active,
+.world-tier-pills button.is-active {
+  background: linear-gradient(180deg, var(--action-hover), var(--action));
+  color: var(--action-text);
+}
+
+.world-scan,
+.world-sonar {
+  background: linear-gradient(180deg, var(--action-hover), var(--action));
+  color: var(--action-text);
+  border: 1px solid var(--action-hover);
+  border-radius: 9999px;
+  min-height: 34px;
+  font-weight: 600;
+}
+
+.world-gear-badge {
+  color: var(--accent-fg);
+}
+
+.world-canvas {
+  width: 100%;
+  height: calc(100vh - 140px);
+  min-height: 360px;
+}
+
+.world-crosshair-prompt,
+.world-toast,
+.world-tier-callout,
+.world-guide-callout,
+.world-radial,
+.world-stick-zone {
+  background: var(--panel-bg);
+  backdrop-filter: blur(14px) saturate(120%);
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--top-hairline);
+  color: var(--text);
+}
+
+.world-guide-kicker {
+  color: var(--accent-fg);
+}
+
+.world-radial button,
+.world-swing {
+  background: linear-gradient(180deg, var(--action-hover), var(--action));
+  color: var(--action-text);
+}
+
+.world-toasts {
+  top: 84px;
+}
+
+.world-locked {
+  color: var(--text);
+}
+
+.forge-phase2 h1,
+.forge-phase2 h2,
+.forge-phase2 h3,
+.forge-blueprint-card,
+.forge-blueprint-card h3 {
+  color: var(--text);
+}
+
+.forge-owned-badge {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+
+.overseer-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 120;
+}
+
+.overseer-dialog-card {
+  position: relative;
+  max-width: 420px;
+  width: 90%;
+  padding: 1.5rem;
+}
+
+.dialog-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  background: none;
+  border: none;
+  color: var(--text-dim);
+  font-size: 1.25rem;
+  cursor: pointer;
+}
+
+.dialog-speaker {
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+.dialog-text {
+  color: var(--text);
+  line-height: 1.5;
+  margin: 0.75rem 0 1rem;
+}
+
+.dialog-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

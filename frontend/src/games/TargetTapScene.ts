@@ -19,7 +19,7 @@ export class TargetTapScene extends BaseMiniGameScene {
     super.create();
     this.add.text(this.scale.width / 2, 80, 'Tap the targets!', {
       fontSize: '24px',
-      color: '#00d4ff',
+      color: '#E08A2E',
     }).setOrigin(0.5);
   }
 

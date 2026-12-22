@@ -5,32 +5,33 @@
 }
 
 :root {
-  /* Tier 2 — Overseer Tek (primary interface) */
-  --color-cyan: #00d4ff;        /* neon cyan */
-  --color-teal: #0099bb;        /* ice-blue / teal dark */
-  --color-emerald: #00ff88;     /* Overseer iris — 532nm Zero Point */
-  --color-gold: #d4a84b;        /* patina copper / golden accent */
+  /* Glass aliases — follow the active Doctrine preset */
+  --color-cyan: var(--accent-fg);
+  --color-teal: var(--accent);
+  --color-emerald: var(--ok);
+  --color-gold: var(--action);
   
   /* Tier 1 — Natural (warm accents) */
-  --color-amber: #ff8c42;       /* deep amber — living matter */
-  --color-earth: #8b6914;       /* warm brown — soil/foundation */
-  --color-stone: #e8dcc8;       /* soft stone — neutral ground */
-  --color-patina: #4a9b8f;      /* oxidized copper — aged tek */
-  --color-green: #4a7c59;       /* earthy green — chlorophyll */
+  --color-amber: var(--warn);
+  --color-earth: #8b6914;
+  --color-stone: var(--text);
+  --color-patina: var(--accent);
+  --color-green: var(--ok);
   
   /* Legacy mappings (for backward compatibility) */
   --color-teal-dark: var(--color-teal);
   --color-purple: var(--color-emerald);
   
   /* Semantic */
-  --color-text: var(--color-stone);
-  --color-text-muted: #b0b0b0; /* lighter muted for better contrast */
-  --color-border: #2a4e3a;           /* Forest green border */
-  --color-bg-primary: #006C00;        /* Forest Coloring — deep forest green */
-  --color-bg-card: #1a3e2a;          /* Deep green — card background */
-  --color-bg-card-hover: #2a5e3e;    /* Hunter green hover */
-  --color-border: #2a4e3a;           /* Forest green border */
-  --color-success: var(--color-emerald);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-dim);
+  --color-border: var(--border);
+  --color-bg-primary: var(--bg-base);
+  --color-bg-card: var(--card-bg);
+  --color-bg-card-hover: var(--hover-bg);
+  --color-success: var(--ok);
+  --color-danger: var(--danger);
+  --color-text-secondary: var(--text-dim);
   
   /* Region Palette — creature region colors */
   --region-red: #FF0000;
@@ -101,14 +102,14 @@
 
 body {
   font-family: 'Segoe UI', system-ui, sans-serif;
-  background: var(--region-forest);
-  color: var(--color-text);
+  background: var(--bg-base);
+  color: var(--text);
   min-height: 100vh;
   overflow-x: hidden;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  color: var(--color-cyan);
+  color: var(--accent-fg);
   font-family: 'Jokerman', sans-serif;
 }
 
@@ -156,7 +157,7 @@ h1, h2, h3, h4, h5, h6 {
 .station-card:hover:not(.locked) {
   transform: translateY(-5px);
   border-color: var(--color-teal);
-  box-shadow: 0 10px 30px rgba(0, 212, 255, 0.2);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .station-card.hovered:not(.locked) {
@@ -248,8 +249,8 @@ body::before {
   position: fixed;
   inset: 0;
   background: 
-    radial-gradient(ellipse at 20% 50%, rgba(0, 255, 136, 0.1) 0%, transparent 50%),
-    radial-gradient(ellipse at 80% 50%, rgba(0, 212, 255, 0.1) 0%, transparent 50%);
+    radial-gradient(ellipse at 20% 50%, var(--accent-soft) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 50%, var(--accent-soft) 0%, transparent 50%);
   pointer-events: none;
   z-index: 0;
 }
@@ -268,7 +269,7 @@ body::before {
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 1rem;
-  background: rgba(0, 60, 0, 0.9);
+  background: var(--sidebar-bg);
   border-bottom: 1px solid var(--color-border);
   position: sticky;
   top: 0;
@@ -308,7 +309,7 @@ body::before {
   left: 0;
   right: 0;
   display: flex;
-  background: rgba(0, 60, 0, 0.95);
+  background: var(--sidebar-bg);
   border-top: 1px solid var(--color-border);
   z-index: 50;
   backdrop-filter: blur(10px);
@@ -326,7 +327,7 @@ body::before {
 }
 
 .nav-tab.active {
-  background: rgba(0, 255, 136, 0.1);
+  background: var(--accent-soft);
 }
 
 .nav-icon {
@@ -396,7 +397,7 @@ body::before {
   margin-top: 1rem;
   font-size: 0.65rem;
   padding: 0.15rem 0.4rem;
-  background: rgba(0, 255, 136, 0.1);
+  background: var(--accent-soft);
   border-radius: 6px;
   color: var(--color-emerald);
 }
@@ -404,7 +405,7 @@ body::before {
 .oracle-glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(0, 255, 136, 0.1) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, var(--accent-soft) 0%, transparent 70%);
   animation: pulse 2s ease-in-out infinite;
 }
 
@@ -443,7 +444,7 @@ body::before {
 
 .knowledge-card.active {
   border-color: var(--color-emerald);
-  background: rgba(0, 255, 136, 0.05);
+  background: var(--accent-soft);
 }
 
 .knowledge-header {
@@ -461,7 +462,7 @@ body::before {
 .knowledge-category {
   font-size: 0.65rem;
   padding: 0.15rem 0.4rem;
-  background: rgba(0, 255, 136, 0.1);
+  background: var(--accent-soft);
   border-radius: 6px;
   color: var(--color-emerald);
 }
@@ -508,12 +509,12 @@ body::before {
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s;
-  box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
+  box-shadow: 0 4px 15px color-mix(in srgb, var(--ok) 30%, transparent);
 }
 
 .btn-primary:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 255, 136, 0.5);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--ok) 50%, transparent);
 }
 
 .btn-primary:disabled {
@@ -614,7 +615,7 @@ body::before {
 
 .egg-card.selected {
   border-color: var(--color-teal);
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
 }
 
 .egg-visual {
@@ -726,7 +727,7 @@ body::before {
 .tutorial-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -934,7 +935,7 @@ body::before {
 
 .companion-tab.active {
   border-color: var(--color-cyan);
-  background: rgba(0, 212, 255, 0.15);
+  background: var(--accent-soft);
   color: var(--color-cyan);
 }
 
@@ -968,7 +969,7 @@ body::before {
 .life-stage {
   display: inline-block;
   padding: 0.25rem 0.75rem;
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
   border-radius: 12px;
   font-size: 0.85rem;
   margin-bottom: 1rem;
@@ -1151,7 +1152,7 @@ body::before {
 
 .minigame-card.selected {
   border-color: var(--color-teal);
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
 }
 
 .minigame-icon {
@@ -1193,7 +1194,7 @@ body::before {
 
 .train-tag {
   padding: 0.25rem 0.5rem;
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
   border-radius: 8px;
   font-size: 0.8rem;
 }
@@ -1358,8 +1359,8 @@ body::before {
 }
 
 .reward-tag {
-  background: rgba(0, 212, 255, 0.1);
-  border: 1px solid rgba(0, 212, 255, 0.3);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 4px;
   padding: 0.2rem 0.4rem;
   font-size: 0.75rem;
@@ -1435,7 +1436,7 @@ body::before {
 
 .biome-card.selected {
   border-color: var(--color-teal);
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
 }
 
 .biome-card.locked {
@@ -1463,7 +1464,7 @@ body::before {
 
 .resource-tag {
   padding: 0.15rem 0.4rem;
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
   border-radius: 6px;
   font-size: 0.7rem;
 }
@@ -1531,7 +1532,7 @@ body::before {
   height: 70%;
   width: auto;
   object-fit: contain;
-  filter: drop-shadow(0 0 20px rgba(0, 212, 255, 0.5));
+  filter: drop-shadow(0 0 20px color-mix(in srgb, var(--accent) 50%, transparent));
   animation: float 3s ease-in-out infinite;
 }
 
@@ -1555,7 +1556,7 @@ body::before {
 }
 
 .back-btn:hover {
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--scrim);
   border-color: var(--color-teal);
 }
 
@@ -1640,7 +1641,7 @@ body::before {
 
 .duration-btn.active {
   border-color: var(--color-teal);
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
 }
 
 .dispatch-btn {
@@ -1824,7 +1825,7 @@ body::before {
 
 .companion-option.selected {
   border-color: var(--color-emerald);
-  background: rgba(0, 255, 136, 0.1);
+  background: var(--accent-soft);
 }
 
 .companion-option-image {
@@ -2179,7 +2180,7 @@ body::before {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--scrim);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2330,7 +2331,7 @@ select {
 .wallet-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--scrim);
   z-index: 2000;
   display: flex;
   align-items: flex-end;
@@ -2516,7 +2517,7 @@ select {
 }
 
 .history-row .tx-type.award {
-  background: rgba(0, 255, 136, 0.15);
+  background: var(--accent-soft);
   color: var(--color-emerald);
 }
 
@@ -2554,8 +2555,8 @@ select {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  background: rgba(0, 212, 255, 0.1);
-  border: 1px solid rgba(0, 212, 255, 0.3);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 8px;
   padding: 0.4rem 0.75rem;
   color: var(--color-cyan);
@@ -2572,7 +2573,7 @@ select {
 }
 
 .wallet-btn:hover {
-  background: rgba(0, 212, 255, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   border-color: var(--color-cyan);
 }
 
@@ -2592,8 +2593,8 @@ select {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  background: rgba(0, 212, 255, 0.1);
-  border: 1px solid rgba(0, 212, 255, 0.3);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
   border-radius: 8px;
   padding: 0.5rem 1rem;
 }
@@ -2692,7 +2693,7 @@ select {
 }
 
 .btn-buy:hover {
-  background: #00cc6a;
+  background: var(--action-hover);
 }
 
 .btn-buy:disabled {
@@ -2735,7 +2736,7 @@ select {
 
 .forge-option.selected {
   border-color: var(--color-teal);
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
 }
 
 .forge-option-header {
@@ -2814,7 +2815,7 @@ select {
 }
 
 .forge-result {
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
   border: 1px solid var(--color-teal);
   border-radius: 8px;
   padding: 1rem;
@@ -2947,7 +2948,7 @@ select {
   align-items: center;
   gap: 0.25rem;
   padding: 0.5rem;
-  background: rgba(0, 0, 0, 0.8);
+  background: var(--scrim);
   border-radius: 6px;
   text-align: center;
 }
@@ -2982,8 +2983,8 @@ select {
 .expedition-badge {
   display: inline-block;
   padding: 0.25rem 0.5rem;
-  background: rgba(0, 212, 255, 0.15);
-  border: 1px solid rgba(0, 212, 255, 0.4);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   border-radius: 6px;
   color: var(--color-cyan);
   font-size: 0.75rem;
@@ -3092,7 +3093,7 @@ select {
 }
 
 .feed-option:hover {
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
   border-color: var(--color-cyan);
 }
 
@@ -3182,7 +3183,7 @@ select {
 .reward-popup-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.85);
+  background: var(--scrim);
   z-index: 3000;
   display: flex;
   align-items: center;
@@ -3319,7 +3320,7 @@ select {
 
 .miner-card.selected {
   border-color: var(--color-teal);
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
 }
 
 .miner-card.ankylo {
@@ -3778,7 +3779,7 @@ select {
 
 .wallet-convert-option.selected {
   border-color: var(--color-teal);
-  background: rgba(0, 212, 255, 0.1);
+  background: var(--accent-soft);
 }
 
 .wallet-convert-option.cannot-afford {

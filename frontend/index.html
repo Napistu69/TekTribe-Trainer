@@ -4,9 +4,21 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#6d4aff" />
+    <meta name="theme-color" content="#0C0805" />
     <meta name="description" content="TekTribe Trainer — Bond with the Past, Explore the Future." />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <script>
+      (function () {
+        var allowed = { ember: 1, jungle: 1, emerald: 1, forest: 1, void: 1, contrast: 1 };
+        var theme = 'ember';
+        try {
+          var stored = localStorage.getItem('tektribe-theme');
+          if (stored && allowed[stored]) theme = stored;
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = 'dark';
+      })();
+    </script>
     <title>TekTribe Trainer</title>
     <meta property="og:title" content="TekTribe Trainer" />
     <meta property="og:description" content="Bond with the Past, Explore the Future. Collect, raise, and explore with prehistoric companions." />

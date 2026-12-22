@@ -24,7 +24,7 @@ export class AlphaResolveScene extends BaseMiniGameScene {
     // Target zone
     const zoneHeight = (this.targetMax - this.targetMin) * 4;
     const zoneY = centerY - 100 + this.targetMin * 2;
-    this.add.rectangle(this.scale.width / 2, zoneY + zoneHeight / 2, 60, zoneHeight, 0x00ff88, 0.2);
+    this.add.rectangle(this.scale.width / 2, zoneY + zoneHeight / 2, 60, zoneHeight, 0xe8b85a, 0.2);
     
     this.add.text(this.scale.width / 2, 100, 'Tap to push stamina UP! Hold in the green zone!', {
       fontSize: '16px',
@@ -75,7 +75,7 @@ export class AlphaResolveScene extends BaseMiniGameScene {
     
     // Stamina bar
     const barHeight = this.stamina * 2;
-    const color = this.stamina >= this.targetMin && this.stamina <= this.targetMax ? 0x00ff88 : 0xff4444;
+    const color = this.stamina >= this.targetMin && this.stamina <= this.targetMax ? 0xe8b85a : 0xff4444;
     const bar = this.add.rectangle(this.scale.width / 2, centerY + 100 - barHeight / 2, 36, barHeight, color);
     bar.setData('isDisplay', true);
   }

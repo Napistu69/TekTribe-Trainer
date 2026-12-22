@@ -25,7 +25,7 @@ export class ChargeLineScene extends BaseMiniGameScene {
     
     // Target zone indicator
     const targetX = this.scale.width / 2 - 100 + (this.targetZone / 100) * 200;
-    this.add.rectangle(targetX, centerY, 20, 40, 0x00ff88, 0.5);
+    this.add.rectangle(targetX, centerY, 20, 40, 0xe8b85a, 0.5);
     
     this.add.text(this.scale.width / 2, 100, 'Hold SPACE or tap to charge! Release at the target!', {
       fontSize: '16px',

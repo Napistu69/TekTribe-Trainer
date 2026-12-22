@@ -39,8 +39,8 @@ const COMPANION_IMAGES: Record<string, string> = {
 const RARITY_COLORS: Record<string, string> = {
   common: '#808080',      // grey
   uncommon: '#00ff00',    // Natural green
-  rare: '#00d4ff',        // Tier 2 cyan
-  epic: '#ff00ff',        // Magenta (matches egg glow)
+  rare: '#D9A441',
+  epic: '#E08A2E',
   ascendant: '#4a9b8f',   // Tier 2 patina copper
   legendary: '#d4a84b',   // Tier 2 gold
   mythic: '#ff4444',      // Natural red (positive terminal)

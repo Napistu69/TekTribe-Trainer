@@ -23,14 +23,14 @@ export class RhythmGrazeScene extends BaseMiniGameScene {
     const centerY = this.scale.height / 2;
     
     // Hit zone (center)
-    this.hitZone = this.add.rectangle(this.scale.width / 2, centerY, 60, 80, 0x00ff88, 0.3);
+    this.hitZone = this.add.rectangle(this.scale.width / 2, centerY, 60, 80, 0xe8b85a, 0.3);
     
     // Moving indicator
-    this.indicator = this.add.rectangle(50, centerY, 30, 60, 0x00d4ff);
+    this.indicator = this.add.rectangle(50, centerY, 30, 60, 0xe08a2e);
     
     this.add.text(this.scale.width / 2, centerY - 60, 'HIT', {
       fontSize: '20px',
-      color: '#00ff88',
+      color: '#E8B85A',
     }).setOrigin(0.5);
     
     this.add.text(this.scale.width / 2, 80, 'Tap when indicator is in the zone!', {

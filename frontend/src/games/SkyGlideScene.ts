@@ -22,7 +22,7 @@ export class SkyGlideScene extends BaseMiniGameScene {
     this.targetX = this.scale.width / 2;
     
     // Player (simple circle)
-    this.player = this.add.ellipse(this.scale.width / 2, this.scale.height - 100, 30, 20, 0x00d4ff);
+    this.player = this.add.ellipse(this.scale.width / 2, this.scale.height - 100, 30, 20, 0xe08a2e);
     
     this.add.text(this.scale.width / 2, 100, 'Drag left/right to glide through rings!', {
       fontSize: '18px',
@@ -60,7 +60,7 @@ export class SkyGlideScene extends BaseMiniGameScene {
         if (dist < 40) {
           this.passed++;
           this.addScore(15);
-          ring.setStrokeStyle(2, 0x00ff88);
+          ring.setStrokeStyle(2, 0xe8b85a);
         }
       }
       

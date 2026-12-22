@@ -21,6 +21,8 @@ import { AuthGuard } from './components/auth/AuthGuard';
 import { CallbackPage } from './components/auth/CallbackPage';
 import { useEffect } from 'react';
 import './index.css';
+import './theme/tokens.css';
+import './theme/glass.css';
 
 function App() {
   useEffect(() => {
@@ -59,7 +61,7 @@ function App() {
           <Route
             path="world"
             element={(
-              <Suspense fallback={<div className="world-view">Loading Stonecrest Edge…</div>}>
+              <Suspense fallback={<div className="world-view"><p className="bare-on-backdrop">Loading Stonecrest Edge…</p></div>}>
                 <WorldView />
               </Suspense>
             )}

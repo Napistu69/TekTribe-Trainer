@@ -30,8 +30,8 @@ const COMPANION_IMAGES: Record<string, string> = {
 const RARITY_COLORS: Record<string, string> = {
   common: '#808080',
   uncommon: '#00ff00',
-  rare: '#00d4ff',
-  epic: '#ff00ff',
+  rare: '#D9A441',
+  epic: '#E08A2E',
   ascendant: '#4a9b8f',
   legendary: '#d4a84b',
   mythic: '#ff4444',
@@ -40,7 +40,7 @@ const RARITY_COLORS: Record<string, string> = {
 const DIET_COLORS: Record<string, string> = {
   carnivore: '#ff4444',
   herbivore: '#00c853',
-  omnivore: '#2196f3',
+  omnivore: '#D9A441',
   aquatic: '#00bcd4',
 };
 
@@ -422,7 +422,7 @@ export function NurseryView() {
               }}>✏️</button>
             </div>
             <span className="life-stage">{companion.life_stage.charAt(0).toUpperCase() + companion.life_stage.slice(1)}</span>
-            <span className="diet-tag" style={{ color: DIET_COLORS[companion.diet] || '#2196f3' }}>{companion.diet ? companion.diet.charAt(0).toUpperCase() + companion.diet.slice(1) : 'Unknown'}</span>
+            <span className="diet-tag" style={{ color: DIET_COLORS[companion.diet] || '#D9A441' }}>{companion.diet ? companion.diet.charAt(0).toUpperCase() + companion.diet.slice(1) : 'Unknown'}</span>
             <span className="sex-tag">{companion.biological_sex === 'male' ? '♂' : companion.biological_sex === 'female' ? '♀' : '?'}</span>
             <div className="imprint-bar">
               <span>Imprint: {companion.imprint_level}/100</span>
@@ -507,7 +507,7 @@ export function NurseryView() {
           </div>
           <div className="care-meter">
             <div className="care-meter-label"><span>Cleanliness</span><span>{Math.round((companion.care_state?.cleanliness ?? 0) * 100)}%</span></div>
-            <div className="meter"><div className="meter-fill" style={{ width: `${(companion.care_state?.cleanliness ?? 0) * 100}%`, background: '#4d96ff' }} /></div>
+            <div className="meter"><div className="meter-fill" style={{ width: `${(companion.care_state?.cleanliness ?? 0) * 100}%`, background: '#1FB88A' }} /></div>
           </div>
         </div>
         <div className="care-actions">
