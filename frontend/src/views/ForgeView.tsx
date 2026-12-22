@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
+import { worldAudio } from '../world/worldAudio';
 
 interface Ingredient {
   type: 'material' | 'currency' | 'item';
@@ -113,6 +114,7 @@ export function ForgeView() {
 
   const craft = async (blueprintId: string) => {
     if (!sessionToken) return;
+    worldAudio.unlock();
     setBusyId(blueprintId);
     setBanner(null);
     try {
@@ -130,8 +132,15 @@ export function ForgeView() {
         setBanner(detail);
         return;
       }
-      const name = data?.blueprints.find((item) => item.id === blueprintId)?.name ?? 'Item';
+      const crafted = data?.blueprints.find((item) => item.id === blueprintId);
+      const name = crafted?.name ?? 'Item';
       setBanner(`Crafted ${name}`);
+      if (crafted?.category === 'pickaxe') {
+        worldAudio.play('forge_craft_pickaxe');
+        worldAudio.play('tool_equip');
+      } else {
+        worldAudio.play('forge_craft_gear');
+      }
       if (body.balances) setBalance(body.balances);
       await refresh();
     } catch {

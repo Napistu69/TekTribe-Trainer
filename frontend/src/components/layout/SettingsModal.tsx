@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
+import { worldAudio } from '../../world/worldAudio';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -51,7 +52,13 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
           <div className="setting-row">
             <span>Sound</span>
             <label className="toggle">
-              <input type="checkbox" defaultChecked />
+              <input
+                type="checkbox"
+                defaultChecked={!worldAudio.isMuted()}
+                onChange={(event) => {
+                  worldAudio.setMuted(!event.target.checked);
+                }}
+              />
               <span className="toggle-slider" />
             </label>
           </div>

@@ -51,6 +51,7 @@ declare global {
       harvestNode?: (nodeId: string) => void;
       equipTool?: (tier: ToolTier) => void;
       lastTierCallout?: string | null;
+      playSonar?: () => void;
     };
   }
 }
@@ -243,6 +244,9 @@ export default function WorldView() {
       ].filter(Boolean);
       pushToast(bits.join(' · ') || 'Harvested');
       worldAudio.play('ui_reward_pickup');
+      if ((result.tool_tier ?? state.tool_tier) === 'tek' && result.bonus_roll) {
+        worldAudio.play('pick_tek_shatter_bonus');
+      }
       setDepleted((current) => new Set(current).add(node.node_id));
       setShatterNode(node.node_id);
       if ((result.tool_tier ?? state.tool_tier) === 'tek') {
@@ -274,7 +278,7 @@ export default function WorldView() {
       return;
     }
     if (TOOL_RANK[state.tool_tier] < TOOL_RANK[node.min_tool]) {
-      worldAudio.playDamped('sfx_pickaxe_stone');
+      worldAudio.play('pick_clink_blocked');
       setTierCallout(TIER_TOO_LOW);
       if (window.__tektribeWorld) window.__tektribeWorld.lastTierCallout = TIER_TOO_LOW;
       window.setTimeout(() => setTierCallout(null), 2600);
@@ -411,7 +415,10 @@ export default function WorldView() {
         setStrikes((current) => ({ ...current, [node.node_id]: done }));
         setSwing(1);
         setHitstop(true);
-        worldAudio.play(`sfx_pickaxe_${state?.tool_tier ?? 'stone'}`);
+        const tier = state?.tool_tier ?? 'stone';
+        if (tier === 'metal') worldAudio.play('pick_metal_strike');
+        else if (tier === 'tek') worldAudio.play('pick_tek_pulse');
+        else worldAudio.play('sfx_pickaxe_stone');
         window.setTimeout(() => setHitstop(false), feel.hitstopMs);
         window.setTimeout(() => setSwing(0), Math.max(180, feel.swingMs * 0.45));
         if (finalHit) {
@@ -448,6 +455,7 @@ export default function WorldView() {
         pushToast('Could not equip that pickaxe');
         return;
       }
+      worldAudio.play('tool_equip');
       await refreshState();
     } catch {
       pushToast('Could not equip that pickaxe');
@@ -472,6 +480,7 @@ export default function WorldView() {
         void equipTier(tier);
       },
       lastTierCallout: window.__tektribeWorld?.lastTierCallout ?? null,
+      playSonar: () => worldAudio.playParasaurSonar(),
     };
   }, [avatar, beginHarvest, equipTier, scanning, startScan, state]);
 

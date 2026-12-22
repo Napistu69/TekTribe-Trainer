@@ -6,6 +6,11 @@ import { BOULDER_OBSTACLES, CONIFER_OBSTACLES } from './controls';
 import { NodeMesh } from './NodeMesh';
 import { cloneGltfScene, useGLB } from './useGLB';
 import type { ToolTier, Vec2, WorldNode } from './types';
+import { worldAudio } from './worldAudio';
+
+export function playParasaurSonarPing(): void {
+  worldAudio.playParasaurSonar();
+}
 
 export const USE_OVERSEER_PROOF_GLB = false;
 
