@@ -28,7 +28,10 @@ export function LoginScreen() {
             alt="Overseer"
             className="overseer-logo"
           />
-          <h1>TekTribe Trainer</h1>
+          <h1 aria-label="TekTribe Trainer">
+            <span className="brand-tek">Tek</span><span className="brand-tribe">Tribe</span>
+            <span className="brand-rest">Trainer</span>
+          </h1>
           <p className="tagline">Join the Tribe, Raise a Companion.</p>
         </div>
 

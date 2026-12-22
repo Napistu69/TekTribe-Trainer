@@ -43,7 +43,10 @@ export function AppShell() {
       <header className="app-header">
         <div className="header-left">
           <div className="overseer-avatar-small" />
-          <span className="app-title">TekTribe Trainer</span>
+          <span className="app-title" aria-label="TekTribe Trainer">
+            <span className="brand-tek">Tek</span><span className="brand-tribe">Tribe</span>
+            <span className="brand-rest">Trainer</span>
+          </span>
         </div>
         <div className="header-right">
           <button

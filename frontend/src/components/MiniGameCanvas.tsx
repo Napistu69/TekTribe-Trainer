@@ -173,7 +173,7 @@ export function MiniGameCanvas({
       width: 480,
       height: 320,
       scene: [SceneClass],
-      backgroundColor: '#1a1a2e',
+      backgroundColor: '#0C0805',
     });
 
     gameRef.current = game;

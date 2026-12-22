@@ -38,12 +38,12 @@ export abstract class BaseMiniGameScene extends Phaser.Scene {
 
   create() {
     // Background
-    this.cameras.main.setBackgroundColor('#1a1a2e');
+    this.cameras.main.setBackgroundColor('#0C0805');
     
     // Timer text
     this.add.text(16, 16, `Time: ${this.timeRemaining}`, {
       fontSize: '20px',
-      color: '#00d4ff',
+      color: '#E08A2E',
     }).setName('timer');
     
     // Score text

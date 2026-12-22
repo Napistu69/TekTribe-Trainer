@@ -43,8 +43,8 @@ const EGG_IMAGES: Record<string, string> = {
 const RARITY_COLORS: Record<string, string> = {
   common: '#808080',
   uncommon: '#00ff00',
-  rare: '#00d4ff',
-  epic: '#ff00ff',
+  rare: '#D9A441',
+  epic: '#E08A2E',
 };
 
 interface EconomyViewProps {

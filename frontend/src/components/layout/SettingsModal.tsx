@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { SOUND_MUTE_EVENT, worldAudio } from '../../world/worldAudio';
+import { applyTheme, readStoredTheme, THEME_PRESETS, type ThemeKey } from '../../theme/theme';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -11,6 +12,7 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
   const [soundOn, setSoundOn] = useState(() => !worldAudio.isMuted());
+  const [theme, setTheme] = useState<ThemeKey>(() => readStoredTheme());
 
   useEffect(() => {
     const sync = () => setSoundOn(!worldAudio.isMuted());
@@ -59,6 +61,28 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
           ✕
         </button>
         <h2>Settings</h2>
+
+        <div className="settings-section">
+          <span className="theme-picker-label">Theme</span>
+          <div className="theme-picker" role="radiogroup" aria-label="Theme">
+            {THEME_PRESETS.map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                role="radio"
+                aria-checked={theme === preset.key}
+                className={`theme-option${theme === preset.key ? ' is-active' : ''}`}
+                onClick={() => {
+                  applyTheme(preset.key);
+                  setTheme(preset.key);
+                }}
+              >
+                <span className="theme-swatch" style={{ background: preset.swatch }} />
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <div className="settings-section">
           <div className="setting-row">
