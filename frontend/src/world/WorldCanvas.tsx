@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA, PALETTE } from './stonecrestPalette';
 import { StonecrestEdgeScene } from './StonecrestEdgeScene';
-import type { ToolTier, Vec2, WorldNode } from './types';
+import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 
 interface WorldCanvasProps {
   nodes: WorldNode[];
@@ -12,6 +12,13 @@ interface WorldCanvasProps {
   companion: Vec2;
   companionYaw: number;
   companionIsDodo: boolean;
+  fieldCompanion: FieldCompanion;
+  companionWalking: boolean;
+  sonarActive: boolean;
+  sonarAge: number;
+  sonarRadius: number;
+  sonarOrigin: Vec2;
+  revealDuration: number;
   pickaxeTier: ToolTier;
   swing: number;
   hitstop: boolean;

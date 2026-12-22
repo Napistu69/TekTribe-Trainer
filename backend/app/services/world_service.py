@@ -41,6 +41,16 @@ TOOL_RANK = {"stone": 1, "metal": 2, "tek": 3}
 TIER_TOO_LOW = "Tier too low — craft a Metal Pickaxe at the Forge"
 ET = ZoneInfo("America/New_York")
 EXPEDITION_STATES = {"on_expedition", "expedition"}
+FIELD_COMPANIONS = ("dodo", "parasaur")
+DEFAULT_FIELD_COMPANION = "dodo"
+SONAR_RADIUS_M = 20.0
+SONAR_COOLDOWN_S = 10.0
+SONAR_REVEAL_S = 12.0
+SONAR_COLLAR_RADIUS_M = 24.0
+SONAR_COLLAR_COOLDOWN_S = 7.5
+SONAR_COLLAR_REVEAL_S = 15.0
+BURIED_VEIN_HIDDEN = "This buried vein is concealed — ping with Parasaur Sonar"
+SONAR_REQUIRES_PARASAUR = "Parasaur Sonar Ping requires Parasaur as the active field companion"
 
 TOOL_GLB = {
     "stone": "/assets/3d/tools/pickaxe_stone_v02.glb",
@@ -111,6 +121,9 @@ NODE_LAYOUT: tuple[dict, ...] = (
     {"node_id": "se_crystal_03", "type": "stonecrest_crystal", "x": 4, "z": 16, "strikes_required": 5, "min_tool": "metal", "respawn_seconds": 2700},
     {"node_id": "se_geode_01", "type": "mycelial_geode", "x": -12, "z": -8, "strikes_required": 6, "min_tool": "metal", "respawn_seconds": 5400},
     {"node_id": "se_geode_02", "type": "mycelial_geode", "x": 12, "z": 12, "strikes_required": 6, "min_tool": "metal", "respawn_seconds": 5400},
+    {"node_id": "se_buried_geode_01", "type": "mycelial_geode", "x": -6, "z": 6, "strikes_required": 6, "min_tool": "metal", "respawn_seconds": 5400, "buried": True},
+    {"node_id": "se_buried_geode_02", "type": "mycelial_geode", "x": 8, "z": -4, "strikes_required": 6, "min_tool": "metal", "respawn_seconds": 5400, "buried": True},
+    {"node_id": "se_buried_geode_03", "type": "mycelial_geode", "x": -10, "z": 2, "strikes_required": 6, "min_tool": "metal", "respawn_seconds": 5400, "buried": True},
 )
 
 NODE_MAP = {node["node_id"]: node for node in NODE_LAYOUT}
@@ -137,6 +150,18 @@ def node_respawn_key(user_id: str, node_id: str) -> str:
 def daily_harvest_key(user_id: str, day: str | None = None) -> str:
     stamp = day or datetime.now(ET).strftime("%Y%m%d")
     return f"world:daily:{user_id}:{stamp}"
+
+
+def field_companion_key(user_id: str) -> str:
+    return f"world:companion:{user_id}"
+
+
+def sonar_cooldown_key(user_id: str) -> str:
+    return f"world:sonar:cd:{user_id}"
+
+
+def sonar_reveal_key(user_id: str, node_id: str) -> str:
+    return f"world:sonar:reveal:{user_id}:{node_id}"
 
 
 def seconds_until_et_midnight() -> int:
@@ -230,6 +255,39 @@ async def _ttl_or_zero(client: redis.Redis, key: str) -> int:
     return int(ttl)
 
 
+async def _pttl_seconds(client: redis.Redis, key: str) -> float:
+    ttl_ms = await client.pttl(key)
+    if ttl_ms is None or ttl_ms < 0:
+        return 0.0
+    return round(ttl_ms / 1000.0, 3)
+
+
+def _as_float(value: object, field: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise WorldError(400, f"{field} must be a number")
+    number = float(value)
+    if not math.isfinite(number):
+        raise WorldError(400, f"{field} must be a finite number")
+    return number
+
+
+def is_buried_node(node: dict) -> bool:
+    return bool(node.get("buried"))
+
+
+def sonar_tuning(owned: dict[str, int]) -> dict:
+    collar = owned.get("gear_parasaur_collar", 0) > 0
+    return {
+        "collar_equipped": collar,
+        "collar_active": collar,
+        "radius_m": SONAR_COLLAR_RADIUS_M if collar else SONAR_RADIUS_M,
+        "cooldown_s": SONAR_COLLAR_COOLDOWN_S if collar else SONAR_COOLDOWN_S,
+        "reveal_duration_s": SONAR_COLLAR_REVEAL_S if collar else SONAR_REVEAL_S,
+        "cooldown_delta_s": (SONAR_COLLAR_COOLDOWN_S - SONAR_COOLDOWN_S) if collar else 0,
+        "pin_duration_s": SONAR_COLLAR_REVEAL_S if collar else SONAR_REVEAL_S,
+    }
+
+
 async def _daily_used(client: redis.Redis, user_id: str) -> int:
     raw = await client.get(daily_harvest_key(user_id))
     if raw is None:
@@ -278,13 +336,22 @@ async def resolve_tool_tier(user_id: str, owned: dict[str, int]) -> str:
     return fallback
 
 
-def parasaur_sonar_payload(owned: dict[str, int]) -> dict:
-    collar = owned.get("gear_parasaur_collar", 0) > 0
+async def resolve_field_companion(user_id: str) -> str:
+    client = _redis()
+    try:
+        stored = await client.get(field_companion_key(user_id))
+    finally:
+        await client.aclose()
+    if stored in FIELD_COMPANIONS:
+        return stored
+    return DEFAULT_FIELD_COMPANION
+
+
+def parasaur_sonar_payload(owned: dict[str, int], cooldown_remaining_s: float = 0.0) -> dict:
+    tuning = sonar_tuning(owned)
     return {
-        "collar_equipped": collar,
-        "radius_m": 24 if collar else None,
-        "cooldown_delta_s": -2 if collar else 0,
-        "pin_duration_s": 8 if collar else None,
+        **tuning,
+        "cooldown_remaining_s": cooldown_remaining_s,
     }
 
 
@@ -307,12 +374,19 @@ async def get_world_state(
 
     owned = await load_inventory_quantities(db, user_id)
     tool_tier = await resolve_tool_tier(user_id, owned)
+    field_companion = await resolve_field_companion(user_id)
     gear = equipped_gear_ids(owned)
 
     client = _redis()
     try:
         nodes = []
         for node in NODE_LAYOUT:
+            buried = is_buried_node(node)
+            reveal_remaining = (
+                await _pttl_seconds(client, sonar_reveal_key(user_id, node["node_id"]))
+                if buried
+                else 0.0
+            )
             nodes.append(
                 {
                     "node_id": node["node_id"],
@@ -322,12 +396,17 @@ async def get_world_state(
                     "strikes_required": strikes_for(node["type"], tool_tier),
                     "min_tool": node["min_tool"],
                     "respawn_in": await _ttl_or_zero(client, node_respawn_key(user_id, node["node_id"])),
+                    "buried": buried,
+                    "revealed": (not buried) or reveal_remaining > 0,
+                    "reveal_remaining_s": reveal_remaining if buried else 0,
                 }
             )
         used = await _daily_used(client, user_id)
+        sonar_cd = await _pttl_seconds(client, sonar_cooldown_key(user_id))
     finally:
         await client.aclose()
 
+    sonar = parasaur_sonar_payload(owned, sonar_cd)
     return {
         "zone_id": ZONE_ID,
         "unlocked": unlocked,
@@ -335,10 +414,12 @@ async def get_world_state(
         "tool_tier": tool_tier,
         "tools": tools_payload(owned),
         "equipped_gear": gear,
-        "parasaur_sonar": parasaur_sonar_payload(owned),
+        "parasaur_sonar": sonar,
+        "sonar": sonar,
         "pickup_radius_bonus_m": 3 if "gear_dodo_satchel" in gear else 0,
         "tek_magnet_m": 2.75 if tool_tier == "tek" else 0,
         "active_companion": _companion_payload(active),
+        "active_field_companion": field_companion,
         "active_guide": {"guide_id": "overseer", "glb": None},
         "nodes": nodes,
         "daily": _daily_payload(used),
@@ -357,6 +438,89 @@ async def equip_tool(db: AsyncSession, user_id: str, tool_tier: str) -> dict:
     finally:
         await client.aclose()
     return {"success": True, "tool_tier": tool_tier}
+
+
+async def equip_field_companion(user_id: str, companion: str) -> dict:
+    key = (companion or "").strip().lower()
+    if key not in FIELD_COMPANIONS:
+        raise WorldError(400, "companion must be dodo or parasaur")
+    client = _redis()
+    try:
+        await client.set(field_companion_key(user_id), key)
+    finally:
+        await client.aclose()
+    return {"success": True, "active_field_companion": key, "companion": key}
+
+
+async def pulse_sonar(db: AsyncSession, user_id: str, payload: dict) -> dict:
+    companions = await _load_companions(db, user_id)
+    unlocked, _unlock = _unlock_payload(companions)
+    if not unlocked:
+        raise WorldError(403, "Reach 25 imprint with any companion")
+
+    field_companion = await resolve_field_companion(user_id)
+    if field_companion != "parasaur":
+        raise WorldError(400, SONAR_REQUIRES_PARASAUR)
+
+    origin_x = _as_float(payload.get("x"), "x")
+    origin_z = _as_float(payload.get("z"), "z")
+    owned = await load_inventory_quantities(db, user_id)
+    tuning = sonar_tuning(owned)
+    radius = float(tuning["radius_m"])
+    cooldown_s = float(tuning["cooldown_s"])
+    reveal_s = float(tuning["reveal_duration_s"])
+
+    client = _redis()
+    try:
+        remaining = await _pttl_seconds(client, sonar_cooldown_key(user_id))
+        if remaining > 0:
+            raise WorldError(
+                429,
+                "Sonar Ping is cooling down",
+                extra={"cooldown_remaining_s": remaining},
+            )
+
+        revealed_nodes: list[dict] = []
+        revealed_ids: list[str] = []
+        reveal_ms = max(1, int(round(reveal_s * 1000)))
+        for node in NODE_LAYOUT:
+            if not is_buried_node(node):
+                continue
+            dist = math.hypot(float(node["x"]) - origin_x, float(node["z"]) - origin_z)
+            if dist > radius:
+                continue
+            respawn_in = await _ttl_or_zero(client, node_respawn_key(user_id, node["node_id"]))
+            await client.set(sonar_reveal_key(user_id, node["node_id"]), "1", px=reveal_ms)
+            revealed_ids.append(node["node_id"])
+            revealed_nodes.append(
+                {
+                    "node_id": node["node_id"],
+                    "type": node["type"],
+                    "x": node["x"],
+                    "z": node["z"],
+                    "min_tool": node["min_tool"],
+                    "buried": True,
+                    "revealed": True,
+                    "reveal_remaining_s": reveal_s,
+                    "respawn_in": respawn_in,
+                    "distance_m": round(dist, 3),
+                }
+            )
+
+        cooldown_ms = max(1, int(round(cooldown_s * 1000)))
+        await client.set(sonar_cooldown_key(user_id), "1", px=cooldown_ms)
+    finally:
+        await client.aclose()
+
+    return {
+        "radius": radius,
+        "cooldown_s": cooldown_s,
+        "reveal_duration_s": reveal_s,
+        "collar_active": bool(tuning["collar_active"]),
+        "revealed_node_ids": revealed_ids,
+        "revealed_nodes": revealed_nodes,
+        "origin": {"x": origin_x, "z": origin_z},
+    }
 
 
 def roll_node_rewards(
@@ -489,6 +653,18 @@ async def harvest_node(
     if respawn_in > 0:
         raise WorldError(409, "Node is respawning", extra={"respawn_in": respawn_in})
 
+    buried = is_buried_node(node)
+    revealed_buried = False
+    if buried:
+        client = _redis()
+        try:
+            reveal_remaining = await _pttl_seconds(client, sonar_reveal_key(user_id, node_id))
+        finally:
+            await client.aclose()
+        if reveal_remaining <= 0:
+            raise WorldError(409, BURIED_VEIN_HIDDEN)
+        revealed_buried = True
+
     if TOOL_RANK[tool_tier] < TOOL_RANK[node["min_tool"]]:
         raise WorldError(409, TIER_TOO_LOW)
 
@@ -531,6 +707,23 @@ async def harvest_node(
         owned,
     )
 
+    collar_bonus = None
+    if revealed_buried and owned.get("gear_parasaur_collar", 0) > 0:
+        bonus_item = "mycelial_geode" if random.random() < 0.5 else "stonecrest_crystal"
+        quantities[bonus_item] = quantities.get(bonus_item, 0) + 1
+        defined = MATERIAL_MAP[bonus_item]
+        collar_bonus = {
+            "kind": "collar_bonus",
+            "item_id": bonus_item,
+            "name": defined["name"],
+            "amount": 1,
+            "note": f"Resonance Collar bonus: +1 {defined['name']}",
+        }
+        if bonus_roll is None:
+            bonus_roll = collar_bonus
+        else:
+            bonus_roll = {**bonus_roll, "collar_bonus": collar_bonus}
+
     try:
         if dust_gained > 0:
             dust_balance = await award_dust_in_session(db, user_id, dust_gained, DUST_SOURCE)
@@ -570,6 +763,7 @@ async def harvest_node(
         "dust_gained": dust_gained,
         "shards_gained": shards_gained,
         "bonus_roll": bonus_roll,
+        "collar_bonus": collar_bonus,
         "materials": materials,
         "dust_balance": dust_balance,
         "shard_balance": shard_balance,

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const cache = new Map<string, Promise<GLTF | null>>();
@@ -33,6 +34,18 @@ export function loadGLB(url: string): Promise<GLTF | null> {
 
 export function cloneGltfScene(gltf: GLTF): THREE.Group {
   return gltf.scene.clone(true);
+}
+
+export function cloneSkinnedGltfScene(gltf: GLTF): THREE.Group {
+  const cloned = cloneSkinned(gltf.scene) as THREE.Group;
+  cloned.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    mesh.material = Array.isArray(mesh.material)
+      ? mesh.material.map((material) => material.clone())
+      : mesh.material.clone();
+  });
+  return cloned;
 }
 
 export function useGLB(url: string | null): GLTF | null {

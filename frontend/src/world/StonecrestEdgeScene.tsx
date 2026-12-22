@@ -5,7 +5,8 @@ import { PALETTE } from './stonecrestPalette';
 import { NodeMesh } from './NodeMesh';
 import { StonecrestTerrain } from './StonecrestTerrain';
 import { cloneGltfScene, useGLB } from './useGLB';
-import type { ToolTier, Vec2, WorldNode } from './types';
+import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
+import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
 
 export function playParasaurSonarPing(): void {
@@ -21,6 +22,13 @@ interface SceneProps {
   companion: Vec2;
   companionYaw: number;
   companionIsDodo: boolean;
+  fieldCompanion: FieldCompanion;
+  companionWalking: boolean;
+  sonarActive: boolean;
+  sonarAge: number;
+  sonarRadius: number;
+  sonarOrigin: Vec2;
+  revealDuration: number;
   pickaxeTier: ToolTier;
   swing: number;
   hitstop: boolean;
@@ -336,6 +344,13 @@ export function StonecrestEdgeScene({
   companion,
   companionYaw,
   companionIsDodo,
+  fieldCompanion,
+  companionWalking,
+  sonarActive,
+  sonarAge,
+  sonarRadius,
+  sonarOrigin,
+  revealDuration,
   pickaxeTier,
   swing,
   hitstop,
@@ -378,36 +393,78 @@ export function StonecrestEdgeScene({
 
       <StonecrestTerrain scanning={scanning} scanAge={scanAge} />
 
-      {nodes.map((node) => (
-        <NodeMesh
-          key={node.node_id}
-          node={node}
-          strikesDone={nodeStrikes[node.node_id] ?? 0}
-          depleted={depleted.has(node.node_id) || node.respawn_in > 0}
-          scanning={scanning}
-          scanAge={scanAge}
-          revealed={revealedGeodes.has(node.node_id)}
-          shatter={shatterNode === node.node_id}
-          tekFlash={toolTier === 'tek' && shatterNode === node.node_id}
-          onSelect={onNode}
-        />
-      ))}
+      {nodes.map((node) => {
+        const revealed = revealedGeodes.has(node.node_id) || Boolean(node.revealed && node.buried);
+        if (node.buried) {
+          return (
+            <group key={node.node_id}>
+              <BuriedVeinMarker
+                nodeId={node.node_id}
+                x={node.x}
+                z={node.z}
+                revealed={revealed && !depleted.has(node.node_id) && node.respawn_in <= 0}
+                remaining={node.reveal_remaining_s ?? 0}
+                duration={revealDuration}
+              />
+              {revealed && (
+                <NodeMesh
+                  node={node}
+                  strikesDone={nodeStrikes[node.node_id] ?? 0}
+                  depleted={depleted.has(node.node_id) || node.respawn_in > 0}
+                  scanning={scanning}
+                  scanAge={scanAge}
+                  revealed
+                  shatter={shatterNode === node.node_id}
+                  tekFlash={toolTier === 'tek' && shatterNode === node.node_id}
+                  onSelect={onNode}
+                />
+              )}
+            </group>
+          );
+        }
+        return (
+          <NodeMesh
+            key={node.node_id}
+            node={node}
+            strikesDone={nodeStrikes[node.node_id] ?? 0}
+            depleted={depleted.has(node.node_id) || node.respawn_in > 0}
+            scanning={scanning}
+            scanAge={scanAge}
+            revealed={revealedGeodes.has(node.node_id)}
+            shatter={shatterNode === node.node_id}
+            tekFlash={toolTier === 'tek' && shatterNode === node.node_id}
+            onSelect={onNode}
+          />
+        );
+      })}
 
       <ExplorerAvatar position={avatar} yaw={avatarYaw} />
       <Pickaxe position={avatar} yaw={avatarYaw} swing={swing} hitstop={hitstop} tier={pickaxeTier} />
       <PickupRing position={avatar} bonus={pickupRadiusBonus} />
       {magnetFrom && <MagnetPull from={magnetFrom} to={avatar} />}
       <BlobShadow x={avatar.x} z={avatar.z} />
-      <DodoActor
-        position={companion}
-        yaw={companionYaw}
-        enabled={companionIsDodo}
-        onCompanion={onCompanion}
-      />
+      {fieldCompanion === 'parasaur' ? (
+        <ParasaurActor
+          position={companion}
+          yaw={companionYaw}
+          walking={companionWalking}
+          pinging={sonarActive}
+          pingAge={sonarAge}
+          onCompanion={onCompanion}
+        />
+      ) : (
+        <DodoActor
+          position={companion}
+          yaw={companionYaw}
+          enabled={companionIsDodo || fieldCompanion === 'dodo'}
+          onCompanion={onCompanion}
+        />
+      )}
       <BlobShadow x={companion.x} z={companion.z} />
       <OverseerGuide avatar={avatar} />
-      <ScanRings nodes={nodes} scanning={scanning} toolTier={toolTier} />
+      <ScanRings nodes={nodes.filter((node) => !node.buried)} scanning={scanning} toolTier={toolTier} />
       <ScanPulse origin={scanOrigin} age={scanAge} active={scanning} />
+      <SonarRing origin={sonarOrigin} age={sonarAge} radius={sonarRadius} active={sonarActive} />
     </>
   );
 }

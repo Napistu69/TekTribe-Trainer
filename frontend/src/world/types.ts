@@ -12,6 +12,8 @@ export interface WorldTool {
   unlocked: boolean;
 }
 
+export type FieldCompanion = 'dodo' | 'parasaur';
+
 export interface WorldNode {
   node_id: string;
   type: NodeType;
@@ -20,6 +22,9 @@ export interface WorldNode {
   strikes_required: number;
   min_tool: ToolTier;
   respawn_in: number;
+  buried?: boolean;
+  revealed?: boolean;
+  reveal_remaining_s?: number;
 }
 
 export interface WorldCompanion {
@@ -35,6 +40,26 @@ export interface WorldDaily {
   reset_at: string;
 }
 
+export interface SonarTuning {
+  collar_equipped: boolean;
+  collar_active?: boolean;
+  radius_m: number | null;
+  cooldown_s?: number;
+  reveal_duration_s?: number;
+  cooldown_delta_s: number;
+  pin_duration_s: number | null;
+  cooldown_remaining_s?: number;
+}
+
+export interface SonarResult {
+  radius: number;
+  cooldown_s: number;
+  reveal_duration_s: number;
+  collar_active: boolean;
+  revealed_node_ids: string[];
+  revealed_nodes: WorldNode[];
+}
+
 export interface WorldState {
   zone_id: string;
   unlocked: boolean;
@@ -46,15 +71,12 @@ export interface WorldState {
   tool_tier: ToolTier;
   tools: WorldTool[];
   equipped_gear: string[];
-  parasaur_sonar?: {
-    collar_equipped: boolean;
-    radius_m: number | null;
-    cooldown_delta_s: number;
-    pin_duration_s: number | null;
-  };
+  parasaur_sonar?: SonarTuning;
+  sonar?: SonarTuning;
   pickup_radius_bonus_m?: number;
   tek_magnet_m?: number;
   active_companion: WorldCompanion | null;
+  active_field_companion?: FieldCompanion;
   active_guide: { guide_id: string; glb: string | null };
   nodes: WorldNode[];
   daily: WorldDaily;
@@ -67,12 +89,21 @@ export interface HarvestMaterial {
   rarity: string;
 }
 
+export interface CollarBonus {
+  kind: string;
+  item_id: string;
+  name: string;
+  amount: number;
+  note: string;
+}
+
 export interface HarvestResult {
   success: boolean;
   node_id: string;
   dust_gained: number;
   shards_gained?: number;
-  bonus_roll?: { kind: string; amount: number; dodo_dust?: number } | null;
+  bonus_roll?: { kind: string; amount: number; dodo_dust?: number; collar_bonus?: CollarBonus } | null;
+  collar_bonus?: CollarBonus | null;
   materials: HarvestMaterial[];
   dust_balance: number;
   shard_balance?: number;

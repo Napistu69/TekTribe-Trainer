@@ -196,7 +196,18 @@ async def test_locked_imprint_24_reports_progress_and_blocks_harvest(schema_read
         "best_imprint": 24,
     }
     assert body["tool_tier"] == "stone"
-    assert len(body["nodes"]) == 20
+    assert len(body["nodes"]) == 23
+    buried = [node for node in body["nodes"] if node.get("buried")]
+    assert {node["node_id"] for node in buried} == {
+        "se_buried_geode_01",
+        "se_buried_geode_02",
+        "se_buried_geode_03",
+    }
+    assert all(node["revealed"] is False for node in buried)
+    assert body["active_field_companion"] == "dodo"
+    assert body["sonar"]["radius_m"] == 20.0
+    assert body["sonar"]["cooldown_s"] == 10.0
+    assert body["sonar"]["reveal_duration_s"] == 12.0
     assert harvest.status_code == 403, harvest.text
     assert "25" in harvest.json()["detail"]
     ledger = await _ledger(user.id)
@@ -730,3 +741,257 @@ async def test_tek_swing_cadence_is_not_rejected_as_too_fast(schema_ready, no_bo
             json=_harvest_payload(str(companion.uuid), strikes=2, client_elapsed_ms=900),
         )
     assert response.status_code == 200, response.text
+
+
+BURIED_NODE = "se_buried_geode_01"
+
+
+async def _equip_companion(client, headers, companion: str):
+    return await client.post(
+        "/api/world/equip",
+        headers=headers,
+        json={"companion": companion},
+    )
+
+
+@pytest.mark.asyncio
+async def test_unauth_sonar_returns_401(schema_ready):
+    async with await _client() as client:
+        response = await client.post("/api/world/sonar", json={"x": 0, "z": 0})
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_field_companion_defaults_to_dodo_and_persists_switch(schema_ready):
+    user = await _create_user()
+    await _create_companion(user.id, species="dodo", name="Pip")
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        initial = await client.get("/api/world/state", headers=headers)
+        switched = await _equip_companion(client, headers, "parasaur")
+        after = await client.get("/api/world/state", headers=headers)
+        persisted = await _redis_get(world_service.field_companion_key(user.id))
+        invalid = await _equip_companion(client, headers, "raptor")
+        back = await _equip_companion(client, headers, "dodo")
+        restored = await client.get("/api/world/state", headers=headers)
+
+    assert initial.status_code == 200, initial.text
+    assert initial.json()["active_field_companion"] == "dodo"
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["active_field_companion"] == "parasaur"
+    assert after.json()["active_field_companion"] == "parasaur"
+    assert persisted == "parasaur"
+    assert invalid.status_code == 400, invalid.text
+    assert back.status_code == 200, back.text
+    assert restored.json()["active_field_companion"] == "dodo"
+
+
+@pytest.mark.asyncio
+async def test_sonar_requires_parasaur_and_rejects_dodo(schema_ready):
+    user = await _create_user()
+    await _create_companion(user.id, species="dodo", name="Pip")
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        blocked = await client.post(
+            "/api/world/sonar",
+            headers=headers,
+            json={"x": 0, "z": 0},
+        )
+        hidden = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                "unused",
+                node_id=BURIED_NODE,
+                strikes=6,
+                client_elapsed_ms=3000,
+            ),
+        )
+
+    assert blocked.status_code == 400, blocked.text
+    assert "Parasaur" in blocked.json()["detail"]
+    assert hidden.status_code == 409, hidden.text
+    assert "concealed" in hidden.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_parasaur_sonar_reveals_buried_veins_with_base_tuning(schema_ready, no_bonus_drops):
+    user = await _create_user()
+    companion = await _create_companion(user.id, species="parasaur", name="Echo")
+    await _grant_items(user.id, {"tool_metal_pickaxe": 1})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        switched = await _equip_companion(client, headers, "parasaur")
+        ping = await client.post(
+            "/api/world/sonar",
+            headers=headers,
+            json={"x": 0.0, "z": 0.0},
+        )
+        cooling = await client.post(
+            "/api/world/sonar",
+            headers=headers,
+            json={"x": 0.0, "z": 0.0},
+        )
+        state = await client.get("/api/world/state", headers=headers)
+        harvest = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                str(companion.uuid),
+                node_id=BURIED_NODE,
+                strikes=4,
+                client_elapsed_ms=2000,
+            ),
+        )
+
+    assert switched.status_code == 200, switched.text
+    assert ping.status_code == 200, ping.text
+    body = ping.json()
+    assert body["radius"] == 20.0
+    assert body["cooldown_s"] == 10.0
+    assert body["reveal_duration_s"] == 12.0
+    assert body["collar_active"] is False
+    assert BURIED_NODE in body["revealed_node_ids"]
+    assert {node["node_id"] for node in body["revealed_nodes"]} >= {BURIED_NODE}
+    assert cooling.status_code == 429, cooling.text
+    revealed = next(node for node in state.json()["nodes"] if node["node_id"] == BURIED_NODE)
+    assert revealed["revealed"] is True
+    assert revealed["reveal_remaining_s"] > 0
+    assert harvest.status_code == 200, harvest.text
+    geode = next(item for item in harvest.json()["materials"] if item["item_id"] == "mycelial_geode")
+    assert 2 <= geode["quantity"] <= 3
+    assert harvest.json()["collar_bonus"] is None
+    assert harvest.json()["daily"]["harvests_used"] == 1
+
+
+@pytest.mark.asyncio
+async def test_resonance_collar_widens_sonar_and_grants_bonus(schema_ready, no_bonus_drops):
+    user = await _create_user()
+    companion = await _create_companion(user.id, species="parasaur", name="Echo")
+    await _grant_items(
+        user.id,
+        {"tool_metal_pickaxe": 1, "gear_parasaur_collar": 1},
+    )
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        await _equip_companion(client, headers, "parasaur")
+        state = await client.get("/api/world/state", headers=headers)
+        ping = await client.post(
+            "/api/world/sonar",
+            headers=headers,
+            json={"x": -6.0, "z": 6.0},
+        )
+        harvest = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                str(companion.uuid),
+                node_id=BURIED_NODE,
+                strikes=4,
+                client_elapsed_ms=2000,
+            ),
+        )
+
+    sonar = state.json()["sonar"]
+    assert sonar["collar_equipped"] is True
+    assert sonar["radius_m"] == 24.0
+    assert sonar["cooldown_s"] == 7.5
+    assert sonar["reveal_duration_s"] == 15.0
+    assert "gear_parasaur_collar" in state.json()["equipped_gear"]
+    assert ping.status_code == 200, ping.text
+    body = ping.json()
+    assert body["radius"] == 24.0
+    assert body["cooldown_s"] == 7.5
+    assert body["reveal_duration_s"] == 15.0
+    assert body["collar_active"] is True
+    assert harvest.status_code == 200, harvest.text
+    harvest_body = harvest.json()
+    assert harvest_body["collar_bonus"]["amount"] == 1
+    assert harvest_body["collar_bonus"]["item_id"] in {"mycelial_geode", "stonecrest_crystal"}
+    assert "Resonance Collar bonus" in harvest_body["collar_bonus"]["note"]
+    bonus_id = harvest_body["collar_bonus"]["item_id"]
+    awarded = next(item for item in harvest_body["materials"] if item["item_id"] == bonus_id)
+    if bonus_id == "mycelial_geode":
+        assert awarded["quantity"] == 3
+    else:
+        assert awarded["quantity"] == 1
+
+
+@pytest.mark.asyncio
+async def test_sonar_out_of_range_does_not_reveal_far_buried_vein(schema_ready):
+    user = await _create_user()
+    await _create_companion(user.id)
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        await _equip_companion(client, headers, "parasaur")
+        ping = await client.post(
+            "/api/world/sonar",
+            headers=headers,
+            json={"x": 18.0, "z": 18.0},
+        )
+
+    assert ping.status_code == 200, ping.text
+    # Buried veins sit near the origin; an 18,18 ping is outside the 20 m base radius.
+    assert BURIED_NODE not in ping.json()["revealed_node_ids"]
+    assert "se_buried_geode_03" not in ping.json()["revealed_node_ids"]
+
+
+@pytest.mark.asyncio
+async def test_buried_vein_respects_metal_tool_and_daily_cap(schema_ready, no_bonus_drops):
+    user = await _create_user()
+    companion = await _create_companion(user.id)
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        await _equip_companion(client, headers, "parasaur")
+        ping = await client.post(
+            "/api/world/sonar",
+            headers=headers,
+            json={"x": 0, "z": 0},
+        )
+        stone = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                str(companion.uuid),
+                node_id=BURIED_NODE,
+                strikes=6,
+                client_elapsed_ms=3000,
+            ),
+        )
+
+    assert ping.status_code == 200, ping.text
+    assert stone.status_code == 409, stone.text
+    assert stone.json()["detail"] == "Tier too low — craft a Metal Pickaxe at the Forge"
+
+    capped = await _create_user()
+    capped_companion = await _create_companion(capped.id)
+    await _grant_items(capped.id, {"tool_metal_pickaxe": 1})
+    capped_headers = await _auth_headers(capped.id)
+    await _redis_set(world_service.daily_harvest_key(capped.id), "40", ttl=3600)
+
+    async with await _client() as client:
+        await _equip_companion(client, capped_headers, "parasaur")
+        await client.post(
+            "/api/world/sonar",
+            headers=capped_headers,
+            json={"x": 0, "z": 0},
+        )
+        response = await client.post(
+            "/api/world/harvest",
+            headers=capped_headers,
+            json=_harvest_payload(
+                str(capped_companion.uuid),
+                node_id=BURIED_NODE,
+                strikes=4,
+                client_elapsed_ms=2000,
+            ),
+        )
+
+    assert response.status_code == 429, response.text
+    assert await _quantities(capped.id) == {"tool_metal_pickaxe": 1}

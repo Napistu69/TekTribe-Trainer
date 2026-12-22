@@ -21,6 +21,7 @@ const NODE_CLEARANCE: Vec2[] = [
   { x: -16, z: -4 }, { x: -12, z: 4 }, { x: 12, z: 0 }, { x: 16, z: 8 }, { x: -4, z: 16 },
   { x: -4, z: -8 }, { x: 4, z: -8 }, { x: -8, z: 8 }, { x: 8, z: 8 }, { x: 0, z: 4 },
   { x: -16, z: 12 }, { x: 16, z: -4 }, { x: 4, z: 16 }, { x: -12, z: -8 }, { x: 12, z: 12 },
+  { x: -6, z: 6 }, { x: 8, z: -4 }, { x: -10, z: 2 },
 ];
 
 function insetForNodes(obstacle: Obstacle): Obstacle {

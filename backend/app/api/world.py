@@ -5,7 +5,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.services import session_service
-from app.services.world_service import WorldError, equip_tool, get_world_state, harvest_node
+from app.services.world_service import (
+    WorldError,
+    equip_field_companion,
+    equip_tool,
+    get_world_state,
+    harvest_node,
+    pulse_sonar,
+)
 
 router = APIRouter(prefix="/world", tags=["world"])
 
@@ -28,9 +35,9 @@ async def get_current_user_id(authorization: str = Header(None, alias="Authoriza
 
 
 def _world_error_response(exc: WorldError):
-    if exc.status_code == 409:
+    if exc.status_code in {409, 429} and exc.extra:
         body = {"detail": exc.detail, **exc.extra}
-        return JSONResponse(status_code=409, content=body)
+        return JSONResponse(status_code=exc.status_code, content=body)
     raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
 
@@ -70,12 +77,36 @@ async def world_equip(
     authorization: str = Header(None, alias="Authorization"),
     db: AsyncSession = Depends(get_db),
 ):
-    """Equip an unlocked pickaxe tier for Stonecrest Edge harvests."""
+    """Equip an unlocked pickaxe tier and/or switch the active field companion."""
     user_id = await get_current_user_id(authorization)
+    companion = request.get("companion", request.get("active_field_companion"))
     tool_tier = request.get("tool_tier")
-    if not isinstance(tool_tier, str):
+    if companion is None and not isinstance(tool_tier, str):
         raise HTTPException(status_code=400, detail="tool_tier must be a string")
     try:
-        return await equip_tool(db, user_id, tool_tier)
+        payload: dict = {"success": True}
+        if companion is not None:
+            if not isinstance(companion, str):
+                raise WorldError(400, "companion must be dodo or parasaur")
+            payload.update(await equip_field_companion(user_id, companion))
+        if tool_tier is not None:
+            if not isinstance(tool_tier, str):
+                raise HTTPException(status_code=400, detail="tool_tier must be a string")
+            payload.update(await equip_tool(db, user_id, tool_tier))
+        return payload
+    except WorldError as exc:
+        return _world_error_response(exc)
+
+
+@router.post("/sonar")
+async def world_sonar(
+    request: dict,
+    authorization: str = Header(None, alias="Authorization"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Pulse Parasaur Sonar to reveal buried Mycelial Geode veins."""
+    user_id = await get_current_user_id(authorization)
+    try:
+        return await pulse_sonar(db, user_id, request)
     except WorldError as exc:
         return _world_error_response(exc)
