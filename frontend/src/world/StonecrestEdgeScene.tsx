@@ -8,7 +8,7 @@ import { cloneGltfScene, useGLB } from './useGLB';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
 import { DistantMesaRing, PetraSkyDome } from './PetraHorizon';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
-import { FP_FOG, FP_FOG_FAR, FP_FOG_NEAR, type CameraMode } from './cameraMode';
+import { FP_FOG, FP_FOG_FAR, FP_FOG_NEAR } from './cameraMode';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
 
@@ -21,7 +21,6 @@ export const USE_OVERSEER_PROOF_GLB = false;
 interface SceneProps {
   nodes: WorldNode[];
   avatar: Vec2;
-  avatarYaw: number;
   companion: Vec2;
   companionYaw: number;
   companionIsDodo: boolean;
@@ -37,7 +36,6 @@ interface SceneProps {
   hitstop: boolean;
   shatterNode: string | null;
   magnetFrom: Vec2 | null;
-  pickupRadiusBonus: number;
   scanning: boolean;
   scanOrigin: Vec2;
   scanAge: number;
@@ -45,9 +43,7 @@ interface SceneProps {
   nodeStrikes: Record<string, number>;
   depleted: Set<string>;
   toolTier: ToolTier;
-  cameraMode: CameraMode;
   moving: boolean;
-  onGround: (point: Vec2) => void;
   onNode: (node: WorldNode) => void;
   onCompanion: () => void;
 }
@@ -58,33 +54,6 @@ function BlobShadow({ x, z }: { x: number; z: number }) {
       <circleGeometry args={[0.48, 12]} />
       <meshBasicMaterial color={PALETTE.blobShadow} transparent opacity={0.45} />
     </mesh>
-  );
-}
-
-function ExplorerAvatar({ position, yaw }: { position: Vec2; yaw: number }) {
-  return (
-    <group position={[position.x, 0, position.z]} rotation={[0, yaw, 0]}>
-      <mesh position={[0, 0.72, 0]}>
-        <capsuleGeometry args={[0.22, 0.55, 3, 6]} />
-        <meshStandardMaterial color="#C4A574" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 1.22, 0]}>
-        <sphereGeometry args={[0.2, 8, 6]} />
-        <meshStandardMaterial color="#E2C39A" roughness={0.65} />
-      </mesh>
-      <mesh position={[0, 1.38, 0]}>
-        <cylinderGeometry args={[0.22, 0.24, 0.1, 8]} />
-        <meshStandardMaterial color="#5A4634" roughness={0.8} />
-      </mesh>
-      <mesh position={[0.28, 0.78, 0]} rotation={[0, 0, -0.4]}>
-        <capsuleGeometry args={[0.07, 0.38, 2, 5]} />
-        <meshStandardMaterial color="#C4A574" roughness={0.7} />
-      </mesh>
-      <mesh position={[-0.28, 0.78, 0]} rotation={[0, 0, 0.4]}>
-        <capsuleGeometry args={[0.07, 0.38, 2, 5]} />
-        <meshStandardMaterial color="#C4A574" roughness={0.7} />
-      </mesh>
-    </group>
   );
 }
 
@@ -151,68 +120,6 @@ function DodoActor({
     >
       {scene ? <primitive object={scene} /> : <ProceduralDodo position={{ x: 0, z: 0 }} yaw={0} />}
     </group>
-  );
-}
-
-function Pickaxe({
-  position,
-  yaw,
-  swing,
-  hitstop,
-  tier,
-}: {
-  position: Vec2;
-  yaw: number;
-  swing: number;
-  hitstop: boolean;
-  tier: ToolTier;
-}) {
-  const gltf = useGLB(`/assets/3d/tools/pickaxe_${tier}_v02.glb`);
-  const scene = useMemo(() => (gltf ? cloneGltfScene(gltf) : null), [gltf]);
-  const angle = swing > 0 ? (hitstop ? 1.05 : Math.sin(swing * Math.PI) * 1.1) : 0;
-  const glow = tier === 'tek' && swing > 0;
-
-  return (
-    <group position={[position.x, 0, position.z]} rotation={[0, yaw, 0]}>
-      <group position={[0.34, 0.85, 0.12]} rotation={[angle, 0, 0.2]}>
-        {scene ? (
-          <primitive object={scene} />
-        ) : (
-          <group>
-            <mesh position={[0, 0.28, 0]}>
-              <cylinderGeometry args={[0.035, 0.04, 0.7, 6]} />
-              <meshStandardMaterial color="#6B4A2A" roughness={0.8} />
-            </mesh>
-            <mesh position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <boxGeometry args={[0.08, 0.38, 0.12]} />
-              <meshStandardMaterial
-                color={tier === 'tek' ? '#7FE7F2' : tier === 'metal' ? '#C47A3A' : '#8A8178'}
-                roughness={0.55}
-                metalness={0.2}
-                emissive={glow ? '#5FD3DC' : '#000000'}
-                emissiveIntensity={glow ? 0.8 : 0}
-              />
-            </mesh>
-          </group>
-        )}
-        {glow && (
-          <mesh position={[0, 0.62, 0]}>
-            <sphereGeometry args={[0.08, 8, 6]} />
-            <meshBasicMaterial color="#7FE7F2" transparent opacity={0.55} />
-          </mesh>
-        )}
-      </group>
-    </group>
-  );
-}
-
-function PickupRing({ position, bonus }: { position: Vec2; bonus: number }) {
-  const radius = 1.6 + bonus;
-  return (
-    <mesh position={[position.x, 0.1, position.z]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[radius - 0.08, radius, 28]} />
-      <meshBasicMaterial color={bonus > 0 ? '#E8C46A' : '#C9B48A'} transparent opacity={bonus > 0 ? 0.55 : 0.22} side={THREE.DoubleSide} />
-    </mesh>
   );
 }
 
@@ -345,7 +252,6 @@ function ScanPulse({ origin, age, active }: { origin: Vec2; age: number; active:
 export function StonecrestEdgeScene({
   nodes,
   avatar,
-  avatarYaw,
   companion,
   companionYaw,
   companionIsDodo,
@@ -361,7 +267,6 @@ export function StonecrestEdgeScene({
   hitstop,
   shatterNode,
   magnetFrom,
-  pickupRadiusBonus,
   scanning,
   scanOrigin,
   scanAge,
@@ -369,20 +274,14 @@ export function StonecrestEdgeScene({
   nodeStrikes,
   depleted,
   toolTier,
-  cameraMode,
   moving,
-  onGround,
   onNode,
   onCompanion,
 }: SceneProps) {
-  const firstPerson = cameraMode === 'firstPerson';
   return (
     <>
-      <color attach="background" args={[firstPerson ? '#7BA4C8' : PALETTE.fog]} />
-      <fog
-        attach="fog"
-        args={firstPerson ? [FP_FOG, FP_FOG_NEAR, FP_FOG_FAR] : [PALETTE.fog, PALETTE.fogNear, PALETTE.fogFar]}
-      />
+      <color attach="background" args={['#7BA4C8']} />
+      <fog attach="fog" args={[FP_FOG, FP_FOG_NEAR, FP_FOG_FAR]} />
       <hemisphereLight args={[PALETTE.hemiSky, PALETTE.hemiGround, PALETTE.hemiIntensity]} />
       <directionalLight
         color={PALETTE.sun}
@@ -390,17 +289,10 @@ export function StonecrestEdgeScene({
         position={PALETTE.sunPosition}
       />
 
-      {firstPerson && <PetraSkyDome />}
-      {firstPerson && <DistantMesaRing />}
+      <PetraSkyDome />
+      <DistantMesaRing />
 
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0.13, 0]}
-        onPointerDown={(event) => {
-          event.stopPropagation();
-          if (!firstPerson) onGround({ x: event.point.x, z: event.point.z });
-        }}
-      >
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.13, 0]}>
         <planeGeometry args={[40, 40]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
@@ -452,16 +344,8 @@ export function StonecrestEdgeScene({
         );
       })}
 
-      {!firstPerson && <ExplorerAvatar position={avatar} yaw={avatarYaw} />}
-      {!firstPerson && (
-        <Pickaxe position={avatar} yaw={avatarYaw} swing={swing} hitstop={hitstop} tier={pickaxeTier} />
-      )}
-      {firstPerson && (
-        <FirstPersonViewmodel tier={pickaxeTier} swing={swing} hitstop={hitstop} moving={moving} />
-      )}
-      {!firstPerson && <PickupRing position={avatar} bonus={pickupRadiusBonus} />}
+      <FirstPersonViewmodel tier={pickaxeTier} swing={swing} hitstop={hitstop} moving={moving} />
       {magnetFrom && <MagnetPull from={magnetFrom} to={avatar} />}
-      {!firstPerson && <BlobShadow x={avatar.x} z={avatar.z} />}
       {fieldCompanion === 'parasaur' ? (
         <ParasaurActor
           position={companion}

@@ -1,7 +1,3 @@
-export type CameraMode = 'isometric' | 'firstPerson';
-
-export const CAMERA_MODE_KEY = 'tektribe_world_camera_mode';
-
 export const FP_EYE_HEIGHT = 1.65;
 export const FP_FOV = 68;
 export const FP_NEAR = 0.08;
@@ -15,24 +11,6 @@ export const FP_LOOK_SENS = 0.0022;
 export const FP_FOG = '#D9C3A3';
 export const FP_FOG_NEAR = 35;
 export const FP_FOG_FAR = 160;
-
-export function readStoredCameraMode(): CameraMode {
-  try {
-    const stored = window.localStorage.getItem(CAMERA_MODE_KEY);
-    if (stored === 'firstPerson' || stored === 'isometric') return stored;
-  } catch {
-    // Ignore storage failures and keep the isometric default.
-  }
-  return 'isometric';
-}
-
-export function persistCameraMode(mode: CameraMode): void {
-  try {
-    window.localStorage.setItem(CAMERA_MODE_KEY, mode);
-  } catch {
-    // Mode still applies for this session.
-  }
-}
 
 export function clampPitch(pitch: number): number {
   return Math.max(FP_PITCH_MIN, Math.min(FP_PITCH_MAX, pitch));

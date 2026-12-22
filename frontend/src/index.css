@@ -4122,31 +4122,6 @@ select {
   text-align: center;
 }
 
-.world-camera-switch {
-  display: flex;
-  gap: 0.25rem;
-  background: rgba(42, 33, 24, 0.55);
-  border-radius: 999px;
-  padding: 0.15rem;
-}
-
-.world-camera-switch button {
-  min-height: 36px;
-  min-width: 52px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: #e9d3ae;
-  font-weight: 700;
-  cursor: pointer;
-  padding: 0 0.7rem;
-}
-
-.world-camera-switch button.is-active {
-  background: #e2b07a;
-  color: #2a2118;
-}
-
 .world-view.is-first-person .world-canvas {
   cursor: crosshair;
 }

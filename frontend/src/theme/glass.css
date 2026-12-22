@@ -534,7 +534,6 @@ textarea:focus {
 }
 
 .world-companion-switch,
-.world-camera-switch,
 .world-tier-pills {
   background: var(--field-bg);
   border: 1px solid var(--field-border);
@@ -544,13 +543,11 @@ textarea:focus {
 }
 
 .world-companion-switch button,
-.world-camera-switch button,
 .world-tier-pills button {
   color: var(--text);
 }
 
 .world-companion-switch button.is-active,
-.world-camera-switch button.is-active,
 .world-tier-pills button.is-active {
   background: linear-gradient(180deg, var(--action-hover), var(--action));
   color: var(--action-text);
