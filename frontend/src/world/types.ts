@@ -36,7 +36,10 @@ export interface WorldCompanion {
 
 export interface WorldDaily {
   harvests_used: number;
-  harvests_cap: number;
+  harvests_today?: number;
+  harvests_cap: number | null;
+  daily_cap?: number | null;
+  cap_enabled?: boolean;
   reset_at: string;
 }
 

@@ -4120,3 +4120,113 @@ select {
   max-width: 86%;
   text-align: center;
 }
+
+.world-camera-switch {
+  display: flex;
+  gap: 0.25rem;
+  background: rgba(42, 33, 24, 0.55);
+  border-radius: 999px;
+  padding: 0.15rem;
+}
+
+.world-camera-switch button {
+  min-height: 36px;
+  min-width: 52px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #e9d3ae;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 0.7rem;
+}
+
+.world-camera-switch button.is-active {
+  background: #e2b07a;
+  color: #2a2118;
+}
+
+.world-view.is-first-person .world-canvas {
+  cursor: crosshair;
+}
+
+.world-crosshair {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 18px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  z-index: 4;
+}
+
+.world-crosshair-reticle {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid rgba(255, 244, 224, 0.92);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(42, 33, 24, 0.35);
+  position: relative;
+}
+
+.world-crosshair-reticle::before,
+.world-crosshair-reticle::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 244, 224, 0.92);
+}
+
+.world-crosshair-reticle::before {
+  left: 50%;
+  top: -5px;
+  width: 1.5px;
+  height: 24px;
+  transform: translateX(-50%);
+}
+
+.world-crosshair-reticle::after {
+  top: 50%;
+  left: -5px;
+  height: 1.5px;
+  width: 24px;
+  transform: translateY(-50%);
+}
+
+.world-crosshair-prompt {
+  margin: 0;
+  padding: 0.28rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(42, 33, 24, 0.72);
+  color: #f3e2c4;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.world-swing {
+  display: none;
+  position: absolute;
+  right: 16px;
+  bottom: 22px;
+  min-width: 76px;
+  min-height: 76px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(226, 176, 122, 0.92);
+  color: #2a2118;
+  font-weight: 800;
+  z-index: 5;
+}
+
+@media (pointer: coarse) {
+  .world-view.is-first-person .world-stick-zone.is-first-person {
+    display: block;
+  }
+
+  .world-view.is-first-person .world-swing {
+    display: block;
+  }
+}

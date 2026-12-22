@@ -9,8 +9,21 @@ import {
   applyAxes,
   distance,
   facingYaw,
+  nodeObstacles,
   stepToward,
 } from '../world/controls';
+import {
+  FP_HARVEST_RANGE,
+  FP_SPRINT_SPEED,
+  FP_WALK_SPEED,
+  NODE_PROMPT_NAME,
+  avatarYawToLookYaw,
+  cameraRelativeAxes,
+  lookYawToAvatarYaw,
+  persistCameraMode,
+  readStoredCameraMode,
+  type CameraMode,
+} from '../world/cameraMode';
 import { CAMERA } from '../world/stonecrestPalette';
 import { pickOverseerScanLine, type OverseerScanBucket } from '../world/overseerScanLines';
 import {
@@ -63,6 +76,13 @@ declare global {
       lastSonar?: SonarResult | null;
       fieldCompanion?: FieldCompanion;
       sonarActive?: boolean;
+      cameraMode?: CameraMode;
+      setCameraMode?: (mode: CameraMode) => void;
+      setLook?: (yaw: number, pitch: number) => void;
+      teleport?: (x: number, z: number) => void;
+      audio?: () => { worldActive: boolean; loops: string[]; activeSources: number; unlocked: boolean; muted: boolean };
+      companion?: Vec2;
+      fpTarget?: string | null;
     };
   }
 }
@@ -111,6 +131,12 @@ export default function WorldView() {
   const [guideLine, setGuideLine] = useState<string | null>(null);
   const [keys, setKeys] = useState({ x: 0, z: 0 });
   const [stick, setStick] = useState({ x: 0, z: 0 });
+  const [cameraMode, setCameraMode] = useState<CameraMode>(() => readStoredCameraMode());
+  const [lookYaw, setLookYaw] = useState(() => avatarYawToLookYaw(0));
+  const [lookPitch, setLookPitch] = useState(0);
+  const [sprinting, setSprinting] = useState(false);
+  const [fpTarget, setFpTarget] = useState<WorldNode | null>(null);
+  const [moving, setMoving] = useState(false);
   const harvestLock = useRef(false);
   const strikeTimer = useRef<number | null>(null);
   const harvestStarted = useRef<number>(0);
@@ -126,13 +152,22 @@ export default function WorldView() {
   });
   const guideTimer = useRef<number | null>(null);
   const respawnUntil = useRef<Record<string, number>>({});
+  const cameraModeRef = useRef(cameraMode);
+  const lookYawRef = useRef(lookYaw);
+  const sprintingRef = useRef(sprinting);
+  const fpTargetRef = useRef(fpTarget);
+  const beginHarvestRef = useRef<(node: WorldNode) => void>(() => undefined);
   avatarRef.current = avatar;
   assistingRef.current = assisting;
+  cameraModeRef.current = cameraMode;
+  lookYawRef.current = lookYaw;
+  sprintingRef.current = sprinting;
+  fpTargetRef.current = fpTarget;
 
-  const obstacles = useMemo(
-    () => TERRAIN_OBSTACLES,
-    [],
-  );
+  const obstacles = useMemo(() => {
+    if (cameraMode !== 'firstPerson' || !state) return TERRAIN_OBSTACLES;
+    return [...TERRAIN_OBSTACLES, ...nodeObstacles(state.nodes, depleted)];
+  }, [cameraMode, depleted, state]);
 
   const pushToast = useCallback((text: string) => {
     const id = toastId.current;
@@ -203,6 +238,14 @@ export default function WorldView() {
   useEffect(() => {
     void refreshState();
   }, [refreshState]);
+
+  useEffect(() => {
+    worldAudio.enterWorld();
+    return () => {
+      worldAudio.stopAll();
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
+  }, []);
 
   const startScan = useCallback(() => {
     worldAudio.unlock();
@@ -317,12 +360,52 @@ export default function WorldView() {
       return;
     }
     setPendingNode(node);
-    setTarget({ x: node.x, z: node.z });
+    if (cameraModeRef.current === 'firstPerson') {
+      setTarget(null);
+    } else {
+      setTarget({ x: node.x, z: node.z });
+    }
   }, [depleted, pushToast, revealed, state]);
+  beginHarvestRef.current = beginHarvest;
+
+  const applyCameraMode = useCallback((mode: CameraMode) => {
+    setCameraMode(mode);
+    persistCameraMode(mode);
+    setTarget(null);
+    setFpTarget(null);
+    if (mode === 'firstPerson') {
+      setLookYaw(avatarYawToLookYaw(avatarYaw));
+      setLookPitch(-0.08);
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+  }, [avatarYaw]);
+
+  const toggleCameraMode = useCallback(() => {
+    applyCameraMode(cameraModeRef.current === 'firstPerson' ? 'isometric' : 'firstPerson');
+  }, [applyCameraMode]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent, down: boolean) => {
       const key = event.key.toLowerCase();
+      if (key === 'shift') {
+        setSprinting(down);
+        return;
+      }
+      if (key === 'v' && down) {
+        toggleCameraMode();
+        return;
+      }
+      if (key === 'e' && down) {
+        startScan();
+        return;
+      }
+      if (key === 'f' && down && cameraModeRef.current === 'firstPerson') {
+        const node = fpTargetRef.current;
+        if (node) beginHarvestRef.current(node);
+        return;
+      }
       if (key === 'q' && down) {
         if ((state?.active_field_companion ?? 'dodo') === 'parasaur') {
           startSonarRef.current();
@@ -348,7 +431,7 @@ export default function WorldView() {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [startScan, state?.active_field_companion]);
+  }, [startScan, state?.active_field_companion, toggleCameraMode]);
 
   useEffect(() => {
     let frame = 0;
@@ -358,24 +441,44 @@ export default function WorldView() {
       last = now;
       setAvatar((current) => {
         let next = current;
-        if (keys.x || keys.z || stick.x || stick.z) {
-          next = applyAxes(current, keys.x + stick.x, keys.z + stick.z, dt, obstacles);
+        const axisX = keys.x + stick.x;
+        const axisZ = keys.z + stick.z;
+        if (axisX || axisZ) {
+          if (cameraModeRef.current === 'firstPerson') {
+            const relative = cameraRelativeAxes(axisX, axisZ, lookYawRef.current);
+            const speed = sprintingRef.current ? FP_SPRINT_SPEED : FP_WALK_SPEED;
+            next = applyAxes(current, relative.x, relative.z, dt, obstacles, speed);
+            setAvatarYaw(lookYawToAvatarYaw(lookYawRef.current));
+          } else {
+            next = applyAxes(current, axisX, axisZ, dt, obstacles);
+          }
           setTarget(null);
-        } else if (target) {
+        } else if (target && cameraModeRef.current !== 'firstPerson') {
           next = stepToward(current, target, dt, obstacles);
           if (distance(next, target) < 0.08) setTarget(null);
         }
-        if (next !== current) {
+        if (next !== current && cameraModeRef.current !== 'firstPerson') {
           setAvatarYaw(facingYaw(current, next));
         }
+        setMoving(next !== current);
         return next;
       });
       setCompanion((current) => {
         const parasaur = (state?.active_field_companion ?? 'dodo') === 'parasaur';
-        const follow = companionTarget ?? {
-          x: avatarRef.current.x - (parasaur ? 2.1 : 1.1),
-          z: avatarRef.current.z + (parasaur ? 1.15 : 0.7),
-        };
+        const yaw = lookYawRef.current;
+        const ahead = parasaur ? 2.6 : 1.8;
+        const side = parasaur ? 1.35 : 0.95;
+        const follow = companionTarget ?? (
+          cameraModeRef.current === 'firstPerson'
+            ? {
+                x: avatarRef.current.x - Math.sin(yaw) * ahead - Math.cos(yaw) * side,
+                z: avatarRef.current.z - Math.cos(yaw) * ahead + Math.sin(yaw) * side,
+              }
+            : {
+                x: avatarRef.current.x - (parasaur ? 2.1 : 1.1),
+                z: avatarRef.current.z + (parasaur ? 1.15 : 0.7),
+              }
+        );
         const next = stepToward(current, follow, dt, obstacles);
         const moved = next !== current;
         setCompanionWalking(moved);
@@ -436,7 +539,8 @@ export default function WorldView() {
     const node = pendingNode;
     const watch = window.setInterval(() => {
       if (harvestLock.current || strikeTimer.current) return;
-      if (distance(avatarRef.current, node) > NODE_INTERACT_RANGE) return;
+      const reach = cameraModeRef.current === 'firstPerson' ? FP_HARVEST_RANGE : NODE_INTERACT_RANGE;
+      if (distance(avatarRef.current, node) > reach) return;
 
       setAvatarYaw(facingYaw(avatarRef.current, node));
       setTarget(null);
@@ -601,6 +705,7 @@ export default function WorldView() {
     window.__tektribeWorld = {
       drawCalls: window.__tektribeWorld?.drawCalls,
       avatar,
+      companion,
       scanning,
       lastHarvest: window.__tektribeWorld?.lastHarvest ?? null,
       lastScanLine: window.__tektribeWorld?.lastScanLine ?? null,
@@ -625,8 +730,21 @@ export default function WorldView() {
       lastSonar: window.__tektribeWorld?.lastSonar ?? null,
       fieldCompanion,
       sonarActive,
+      cameraMode,
+      setCameraMode: (mode) => applyCameraMode(mode),
+      setLook: (yaw, pitch) => {
+        setLookYaw(yaw);
+        setLookPitch(pitch);
+      },
+      teleport: (x, z) => {
+        setAvatar({ x, z });
+        setTarget(null);
+        setCompanion({ x: x - 2.1, z: z + 1.15 });
+      },
+      audio: () => worldAudio.getDebugState(),
+      fpTarget: fpTarget?.node_id ?? null,
     };
-  }, [avatar, beginHarvest, equipTier, fieldCompanion, scanning, sonarActive, startScan, startSonar, state, switchCompanion]);
+  }, [applyCameraMode, avatar, beginHarvest, cameraMode, companion, equipTier, fieldCompanion, fpTarget, scanning, sonarActive, startScan, startSonar, state, switchCompanion]);
 
   const handleFeed = async () => {
     setRadial(false);
@@ -714,12 +832,12 @@ export default function WorldView() {
   }
 
   return (
-    <div className="world-view">
+    <div className={`world-view${cameraMode === 'firstPerson' ? ' is-first-person' : ''}`}>
       <div className="world-hud">
         <div>
           <h1>Stonecrest Edge</h1>
           <p className="world-kicker">
-            Harvests {state.daily.harvests_used}/{state.daily.harvests_cap}
+            Harvests: {state.daily.harvests_today ?? state.daily.harvests_used}
             {state.active_companion ? ` · ${state.active_companion.name || state.active_companion.species}` : ''}
           </p>
         </div>
@@ -754,6 +872,22 @@ export default function WorldView() {
               Parasaur
             </button>
             {gearBadge && <span className="world-gear-badge">{gearBadge}</span>}
+          </div>
+          <div className="world-camera-switch" role="group" aria-label="Camera mode">
+            <button
+              type="button"
+              className={cameraMode === 'isometric' ? 'is-active' : ''}
+              onClick={() => applyCameraMode('isometric')}
+            >
+              Iso
+            </button>
+            <button
+              type="button"
+              className={cameraMode === 'firstPerson' ? 'is-active' : ''}
+              onClick={() => applyCameraMode('firstPerson')}
+            >
+              1st Person
+            </button>
           </div>
           <button className="world-scan" type="button" onClick={startScan}>
             Scan (6m)
@@ -804,7 +938,22 @@ export default function WorldView() {
         depleted={depleted}
         toolTier={state.tool_tier}
         zoom={zoom}
+        cameraMode={cameraMode}
+        lookYaw={lookYaw}
+        lookPitch={lookPitch}
+        moving={moving}
         onZoom={setZoom}
+        onLook={(yaw, pitch) => {
+          setLookYaw(yaw);
+          setLookPitch(pitch);
+          setAvatarYaw(lookYawToAvatarYaw(yaw));
+        }}
+        onFpTarget={setFpTarget}
+        onFpHarvest={() => {
+          worldAudio.unlock();
+          const node = fpTargetRef.current;
+          if (node) beginHarvest(node);
+        }}
         onGround={(point) => {
           worldAudio.unlock();
           setPendingNode(null);
@@ -817,8 +966,33 @@ export default function WorldView() {
         }}
       />
 
+      {cameraMode === 'firstPerson' && (
+        <div className="world-crosshair" aria-hidden>
+          <span className="world-crosshair-reticle" />
+          {fpTarget && (
+            <p className="world-crosshair-prompt">
+              {NODE_PROMPT_NAME[fpTarget.type] ?? fpTarget.type}
+              {' · '}
+              {TOOL_RANK[state.tool_tier] < TOOL_RANK[fpTarget.min_tool]
+                ? `Tier too low · Needs ${fpTarget.min_tool === 'tek' ? 'Tek Pickaxe' : 'Metal Pickaxe'}`
+                : 'Click to Harvest'}
+            </p>
+          )}
+        </div>
+      )}
+
+      {cameraMode === 'firstPerson' && fpTarget && (
+        <button
+          className="world-swing"
+          type="button"
+          onClick={() => beginHarvest(fpTarget)}
+        >
+          Swing
+        </button>
+      )}
+
       <div
-        className="world-stick-zone"
+        className={`world-stick-zone${cameraMode === 'firstPerson' ? ' is-first-person' : ''}`}
         onPointerDown={(event) => {
           const rect = event.currentTarget.getBoundingClientRect();
           const cx = rect.left + rect.width / 2;

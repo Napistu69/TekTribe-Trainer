@@ -32,6 +32,7 @@ MATERIAL_MAP = {item["item_id"]: item for item in MINING_MATERIALS}
 ZONE_ID = "stonecrest_edge"
 IMPRINT_THRESHOLD = 25
 DAILY_HARVEST_CAP = 40
+DAILY_HARVEST_CAP_ENABLED = False
 DUST_SOURCE = "world_harvest"
 SHARD_SOURCE = "world_harvest"
 MIN_STRIKE_MS = 350
@@ -301,7 +302,10 @@ async def _daily_used(client: redis.Redis, user_id: str) -> int:
 def _daily_payload(used: int) -> dict:
     return {
         "harvests_used": used,
-        "harvests_cap": DAILY_HARVEST_CAP,
+        "harvests_today": used,
+        "harvests_cap": DAILY_HARVEST_CAP if DAILY_HARVEST_CAP_ENABLED else None,
+        "daily_cap": DAILY_HARVEST_CAP if DAILY_HARVEST_CAP_ENABLED else None,
+        "cap_enabled": DAILY_HARVEST_CAP_ENABLED,
         "reset_at": next_et_midnight_iso(),
     }
 
@@ -696,7 +700,7 @@ async def harvest_node(
     if client_elapsed_ms < MIN_STRIKE_MS * strikes:
         raise WorldError(400, "too_fast")
 
-    if used >= DAILY_HARVEST_CAP:
+    if DAILY_HARVEST_CAP_ENABLED and used >= DAILY_HARVEST_CAP:
         raise WorldError(429, "Daily harvest cap reached")
 
     species = companion.species if companion is not None else None

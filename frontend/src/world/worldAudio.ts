@@ -10,7 +10,9 @@ const PACKS = [
 ] as const;
 
 const MUTE_KEY = 'tektribe-sound-muted';
+export const SOUND_MUTE_EVENT = 'tektribe-sound-mute';
 const OVERLAP_CUES = new Set(['parasaur_sonar_ping']);
+const AMBIENT_LOOP = 'amb_stonecrest_edge_loop';
 
 type BusName = 'ambient' | 'sfx' | 'ui';
 
@@ -36,6 +38,14 @@ interface AudioManifest {
   buses: Record<BusName, ManifestBus>;
   cues: ManifestCue[];
   groups: Record<string, string[]>;
+}
+
+export interface WorldAudioDebugState {
+  worldActive: boolean;
+  loops: string[];
+  activeSources: number;
+  unlocked: boolean;
+  muted: boolean;
 }
 
 function canPlay(mime: string): boolean {
@@ -75,9 +85,42 @@ class WorldAudio {
   private buffers = new Map<string, AudioBuffer>();
   private cueDirs = new Map<string, string>();
   private buses = new Map<BusName, GainNode>();
+  private master: GainNode | null = null;
   private lastGroupPick = new Map<string, string>();
   private loops = new Map<string, AudioBufferSourceNode>();
+  private sources = new Set<AudioBufferSourceNode>();
   private loading: Promise<void> | null = null;
+  private worldActive = false;
+  private generation = 0;
+
+  constructor() {
+    if (typeof window === 'undefined') return;
+    const sync = () => this.applyMuted(readMuted(), false);
+    window.addEventListener(SOUND_MUTE_EVENT, sync);
+    window.addEventListener('storage', (event) => {
+      if (event.key === MUTE_KEY || event.key === null) sync();
+    });
+  }
+
+  enterWorld(): void {
+    this.worldActive = true;
+    this.generation += 1;
+    this.unlock();
+    this.play(AMBIENT_LOOP);
+  }
+
+  stopAll(): void {
+    this.worldActive = false;
+    this.generation += 1;
+    this.loops.forEach((source) => this.stopSource(source));
+    this.sources.forEach((source) => this.stopSource(source));
+    this.loops.clear();
+    this.sources.clear();
+  }
+
+  dispose(): void {
+    this.stopAll();
+  }
 
   unlock(): void {
     if (this.unlocked) {
@@ -89,53 +132,52 @@ class WorldAudio {
     this.ctx = this.ctx ?? new Ctor();
     void this.ctx.resume().catch(() => undefined);
     this.unlocked = true;
+    const gen = this.generation;
     void this.ensureManifest().then(() => {
-      this.play('amb_stonecrest_edge_loop');
+      if (!this.worldActive || gen !== this.generation) return;
+      this.play(AMBIENT_LOOP);
     });
   }
 
   isMuted(): boolean {
+    this.muted = readMuted();
     return this.muted;
   }
 
   setMuted(muted: boolean): void {
-    this.muted = muted;
     try {
       window.localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
     } catch {
       // Ignore storage failures; mute still applies for this session.
     }
-    this.buses.forEach((gain) => {
-      gain.gain.value = muted ? 0 : 1;
-    });
-    if (muted) {
-      this.loops.forEach((source) => {
-        try {
-          source.stop();
-        } catch {
-          // Already stopped.
-        }
-      });
-      this.loops.clear();
-    } else if (this.unlocked) {
-      this.play('amb_stonecrest_edge_loop');
+    this.applyMuted(muted, true);
+    try {
+      window.dispatchEvent(new CustomEvent(SOUND_MUTE_EVENT, { detail: { muted } }));
+    } catch {
+      // Event dispatch is best-effort.
     }
   }
 
   play(id: string): void {
-    if (this.muted) return;
+    if (this.isMuted()) return;
     if (!this.unlocked) this.unlock();
+    const gen = this.generation;
     void this.ensureManifest().then(() => {
+      if (gen !== this.generation) return;
       const cueId = this.resolveCueId(id);
       if (!cueId) return;
+      const cue = this.manifest?.cues.find((item) => item.id === cueId);
+      if (cue?.loop && !this.worldActive) return;
       this.playCue(cueId);
     });
   }
 
   playDamped(id: string): void {
-    if (this.muted) return;
+    if (this.isMuted()) return;
     if (!this.unlocked) this.unlock();
+    const gen = this.generation;
     void this.ensureManifest().then(() => {
+      if (gen !== this.generation) return;
       const cueId = this.resolveCueId(id);
       if (!cueId) return;
       this.playCue(cueId, { gain: 0.35, rate: 0.72 });
@@ -144,6 +186,47 @@ class WorldAudio {
 
   playParasaurSonar(): void {
     this.play('parasaur_sonar_ping');
+  }
+
+  getDebugState(): WorldAudioDebugState {
+    return {
+      worldActive: this.worldActive,
+      loops: [...this.loops.keys()],
+      activeSources: this.sources.size,
+      unlocked: this.unlocked,
+      muted: this.isMuted(),
+    };
+  }
+
+  private applyMuted(muted: boolean, resumeAmbient: boolean): void {
+    this.muted = muted;
+    if (this.master) this.master.gain.value = muted ? 0 : 1;
+    this.buses.forEach((gain) => {
+      gain.gain.value = muted ? 0 : 1;
+    });
+    if (muted) {
+      this.loops.forEach((source) => this.stopSource(source));
+      this.sources.forEach((source) => this.stopSource(source));
+      this.loops.clear();
+      this.sources.clear();
+      return;
+    }
+    if (resumeAmbient && this.worldActive) {
+      this.play(AMBIENT_LOOP);
+    }
+  }
+
+  private stopSource(source: AudioBufferSourceNode): void {
+    try {
+      source.stop();
+    } catch {
+      // Already stopped.
+    }
+    try {
+      source.disconnect();
+    } catch {
+      // Already disconnected.
+    }
   }
 
   private resolveCueId(id: string): string | null {
@@ -160,10 +243,11 @@ class WorldAudio {
   }
 
   private playCue(cueId: string, opts?: { gain?: number; rate?: number }): void {
-    if (this.muted) return;
+    if (this.isMuted()) return;
     const cue = this.manifest?.cues.find((item) => item.id === cueId);
     const buffer = this.buffers.get(cueId);
     if (!cue || !buffer || !this.ctx) return;
+    if (cue.loop && !this.worldActive) return;
     try {
       if (cue.loop && this.loops.has(cueId)) return;
       const source = this.ctx.createBufferSource();
@@ -182,8 +266,13 @@ class WorldAudio {
       }
       source.connect(gain);
       const bus = this.buses.get(cue.bus);
-      gain.connect(bus ?? this.ctx.destination);
+      gain.connect(bus ?? this.master ?? this.ctx.destination);
+      source.onended = () => {
+        this.sources.delete(source);
+        if (cue.loop && this.loops.get(cueId) === source) this.loops.delete(cueId);
+      };
       source.start();
+      this.sources.add(source);
       if (cue.loop) {
         this.loops.set(cueId, source);
       }
@@ -202,13 +291,21 @@ class WorldAudio {
     await this.loading;
   }
 
+  private ensureMaster(): void {
+    if (!this.ctx || this.master) return;
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.isMuted() ? 0 : 1;
+    this.master.connect(this.ctx.destination);
+  }
+
   private ensureBuses(): void {
     if (!this.ctx || !this.manifest) return;
+    this.ensureMaster();
     (Object.keys(this.manifest.buses) as BusName[]).forEach((name) => {
       if (this.buses.has(name) || !this.ctx) return;
       const gain = this.ctx.createGain();
-      gain.gain.value = this.muted ? 0 : 1;
-      gain.connect(this.ctx.destination);
+      gain.gain.value = this.isMuted() ? 0 : 1;
+      gain.connect(this.master ?? this.ctx.destination);
       this.buses.set(name, gain);
     });
   }
@@ -248,6 +345,7 @@ class WorldAudio {
   }
 
   private async loadManifest(): Promise<void> {
+    const gen = this.generation;
     try {
       let merged: AudioManifest | null = null;
       for (const pack of PACKS) {
@@ -269,6 +367,7 @@ class WorldAudio {
             const audio = await fetch(`${dir}${file}`);
             if (!audio.ok) return;
             const data = await audio.arrayBuffer();
+            if (!this.ctx) return;
             const buffer = await this.ctx.decodeAudioData(data.slice(0));
             this.buffers.set(cue.id, buffer);
           } catch {
@@ -276,10 +375,35 @@ class WorldAudio {
           }
         }),
       );
+      if (gen !== this.generation && !this.worldActive) {
+        this.loops.forEach((source) => this.stopSource(source));
+        this.loops.clear();
+      }
     } catch {
       this.manifest = null;
     }
   }
 }
 
-export const worldAudio = new WorldAudio();
+function getWorldAudio(): WorldAudio {
+  if (typeof window === 'undefined') return new WorldAudio();
+  const host = window as typeof window & { __tektribeWorldAudio?: WorldAudio };
+  host.__tektribeWorldAudio ??= new WorldAudio();
+  return host.__tektribeWorldAudio;
+}
+
+export const worldAudio = getWorldAudio();
+
+declare global {
+  interface Window {
+    __tektribeAudio?: WorldAudioDebugState;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  const publish = () => {
+    window.__tektribeAudio = worldAudio.getDebugState();
+  };
+  publish();
+  window.setInterval(publish, 250);
+}

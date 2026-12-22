@@ -6,6 +6,9 @@ import { NodeMesh } from './NodeMesh';
 import { StonecrestTerrain } from './StonecrestTerrain';
 import { cloneGltfScene, useGLB } from './useGLB';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
+import { DistantMesaRing, PetraSkyDome } from './PetraHorizon';
+import { FirstPersonViewmodel } from './FirstPersonViewmodel';
+import { FP_FOG, FP_FOG_FAR, FP_FOG_NEAR, type CameraMode } from './cameraMode';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
 
@@ -42,6 +45,8 @@ interface SceneProps {
   nodeStrikes: Record<string, number>;
   depleted: Set<string>;
   toolTier: ToolTier;
+  cameraMode: CameraMode;
+  moving: boolean;
   onGround: (point: Vec2) => void;
   onNode: (node: WorldNode) => void;
   onCompanion: () => void;
@@ -364,14 +369,20 @@ export function StonecrestEdgeScene({
   nodeStrikes,
   depleted,
   toolTier,
+  cameraMode,
+  moving,
   onGround,
   onNode,
   onCompanion,
 }: SceneProps) {
+  const firstPerson = cameraMode === 'firstPerson';
   return (
     <>
-      <color attach="background" args={[PALETTE.fog]} />
-      <fog attach="fog" args={[PALETTE.fog, PALETTE.fogNear, PALETTE.fogFar]} />
+      <color attach="background" args={[firstPerson ? '#7BA4C8' : PALETTE.fog]} />
+      <fog
+        attach="fog"
+        args={firstPerson ? [FP_FOG, FP_FOG_NEAR, FP_FOG_FAR] : [PALETTE.fog, PALETTE.fogNear, PALETTE.fogFar]}
+      />
       <hemisphereLight args={[PALETTE.hemiSky, PALETTE.hemiGround, PALETTE.hemiIntensity]} />
       <directionalLight
         color={PALETTE.sun}
@@ -379,12 +390,15 @@ export function StonecrestEdgeScene({
         position={PALETTE.sunPosition}
       />
 
+      {firstPerson && <PetraSkyDome />}
+      {firstPerson && <DistantMesaRing />}
+
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0.13, 0]}
         onPointerDown={(event) => {
           event.stopPropagation();
-          onGround({ x: event.point.x, z: event.point.z });
+          if (!firstPerson) onGround({ x: event.point.x, z: event.point.z });
         }}
       >
         <planeGeometry args={[40, 40]} />
@@ -438,11 +452,16 @@ export function StonecrestEdgeScene({
         );
       })}
 
-      <ExplorerAvatar position={avatar} yaw={avatarYaw} />
-      <Pickaxe position={avatar} yaw={avatarYaw} swing={swing} hitstop={hitstop} tier={pickaxeTier} />
-      <PickupRing position={avatar} bonus={pickupRadiusBonus} />
+      {!firstPerson && <ExplorerAvatar position={avatar} yaw={avatarYaw} />}
+      {!firstPerson && (
+        <Pickaxe position={avatar} yaw={avatarYaw} swing={swing} hitstop={hitstop} tier={pickaxeTier} />
+      )}
+      {firstPerson && (
+        <FirstPersonViewmodel tier={pickaxeTier} swing={swing} hitstop={hitstop} moving={moving} />
+      )}
+      {!firstPerson && <PickupRing position={avatar} bonus={pickupRadiusBonus} />}
       {magnetFrom && <MagnetPull from={magnetFrom} to={avatar} />}
-      <BlobShadow x={avatar.x} z={avatar.z} />
+      {!firstPerson && <BlobShadow x={avatar.x} z={avatar.z} />}
       {fieldCompanion === 'parasaur' ? (
         <ParasaurActor
           position={companion}

@@ -3,6 +3,15 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CAMERA, PALETTE } from './stonecrestPalette';
 import { StonecrestEdgeScene } from './StonecrestEdgeScene';
+import { CrosshairProbe, FirstPersonCamera } from './FirstPersonRig';
+import {
+  FP_FAR,
+  FP_FOV,
+  FP_LOOK_SENS,
+  FP_NEAR,
+  clampPitch,
+  type CameraMode,
+} from './cameraMode';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 
 interface WorldCanvasProps {
@@ -33,7 +42,14 @@ interface WorldCanvasProps {
   depleted: Set<string>;
   toolTier: ToolTier;
   zoom: number;
+  cameraMode: CameraMode;
+  lookYaw: number;
+  lookPitch: number;
+  moving: boolean;
   onZoom: (next: number) => void;
+  onLook: (yaw: number, pitch: number) => void;
+  onFpTarget: (node: WorldNode | null) => void;
+  onFpHarvest: () => void;
   onGround: (point: Vec2) => void;
   onNode: (node: WorldNode) => void;
   onCompanion: () => void;
@@ -81,9 +97,15 @@ function DrawCallProbe() {
 
 export function WorldCanvas(props: WorldCanvasProps) {
   const pinch = useRef<{ dist: number; zoom: number } | null>(null);
+  const lookRef = useRef({ yaw: props.lookYaw, pitch: props.lookPitch });
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const locked = useRef(false);
+  lookRef.current = { yaw: props.lookYaw, pitch: props.lookPitch };
+  const firstPerson = props.cameraMode === 'firstPerson';
 
   useEffect(() => {
     const onWheel = (event: Event) => {
+      if (props.cameraMode !== 'isometric') return;
       const wheel = event as WheelEvent;
       wheel.preventDefault();
       const next = props.zoom + (wheel.deltaY > 0 ? -0.06 : 0.06);
@@ -94,7 +116,32 @@ export function WorldCanvas(props: WorldCanvasProps) {
     return () => canvas?.removeEventListener('wheel', onWheel);
   }, [props]);
 
-  const camera = useMemo(
+  useEffect(() => {
+    const onLockChange = () => {
+      locked.current = document.pointerLockElement === document.querySelector('.world-canvas canvas');
+    };
+    const onMove = (event: MouseEvent) => {
+      if (!firstPerson || !locked.current) return;
+      const yaw = lookRef.current.yaw - event.movementX * FP_LOOK_SENS;
+      const pitch = clampPitch(lookRef.current.pitch - event.movementY * FP_LOOK_SENS);
+      lookRef.current = { yaw, pitch };
+      props.onLook(yaw, pitch);
+    };
+    const onMouseDown = (event: MouseEvent) => {
+      if (!firstPerson || !locked.current || event.button !== 0) return;
+      props.onFpHarvest();
+    };
+    document.addEventListener('pointerlockchange', onLockChange);
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mousedown', onMouseDown);
+    return () => {
+      document.removeEventListener('pointerlockchange', onLockChange);
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [firstPerson, props]);
+
+  const isoCamera = useMemo(
     () => ({
       zoom: CAMERA.zoomDefault,
       near: 0.1,
@@ -104,10 +151,50 @@ export function WorldCanvas(props: WorldCanvasProps) {
     [],
   );
 
+  const fpCamera = useMemo(
+    () => ({
+      fov: FP_FOV,
+      near: FP_NEAR,
+      far: FP_FAR,
+      position: [props.avatar.x, 1.65, props.avatar.z] as [number, number, number],
+    }),
+    [props.avatar.x, props.avatar.z],
+  );
+
   return (
     <div
-      className="world-canvas"
+      className={`world-canvas${firstPerson ? ' is-first-person' : ''}`}
+      onPointerDown={(event) => {
+        if (!firstPerson) return;
+        if (event.pointerType === 'touch' && event.clientX < window.innerWidth * 0.42) return;
+        drag.current = { x: event.clientX, y: event.clientY, moved: false };
+        const canvas = event.currentTarget.querySelector('canvas');
+        if (event.pointerType !== 'touch' && canvas && document.pointerLockElement !== canvas) {
+          void canvas.requestPointerLock?.();
+        }
+      }}
+      onPointerMove={(event) => {
+        if (!firstPerson || locked.current || !drag.current) return;
+        if (event.pointerType !== 'touch' && event.buttons === 0) return;
+        const dx = event.clientX - drag.current.x;
+        const dy = event.clientY - drag.current.y;
+        if (Math.hypot(dx, dy) > 2) drag.current.moved = true;
+        drag.current = { x: event.clientX, y: event.clientY, moved: drag.current.moved };
+        const yaw = lookRef.current.yaw - dx * FP_LOOK_SENS * 1.35;
+        const pitch = clampPitch(lookRef.current.pitch - dy * FP_LOOK_SENS * 1.35);
+        lookRef.current = { yaw, pitch };
+        props.onLook(yaw, pitch);
+      }}
+      onPointerUp={(event) => {
+        if (!firstPerson) return;
+        const wasDrag = drag.current?.moved;
+        drag.current = null;
+        if (locked.current) return;
+        if (event.pointerType === 'touch' && event.clientX < window.innerWidth * 0.42) return;
+        if (!wasDrag) props.onFpHarvest();
+      }}
       onTouchStart={(event) => {
+        if (firstPerson) return;
         if (event.touches.length === 2) {
           const dx = event.touches[0].clientX - event.touches[1].clientX;
           const dy = event.touches[0].clientY - event.touches[1].clientY;
@@ -115,6 +202,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         }
       }}
       onTouchMove={(event) => {
+        if (firstPerson) return;
         if (event.touches.length === 2 && pinch.current) {
           const dx = event.touches[0].clientX - event.touches[1].clientX;
           const dy = event.touches[0].clientY - event.touches[1].clientY;
@@ -128,17 +216,31 @@ export function WorldCanvas(props: WorldCanvasProps) {
       }}
     >
       <Canvas
-        orthographic
+        key={props.cameraMode}
+        orthographic={!firstPerson}
         dpr={[1, 1.5]}
         shadows={false}
-        camera={camera}
+        camera={firstPerson ? fpCamera : isoCamera}
         gl={{
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: PALETTE.exposure,
           antialias: true,
         }}
       >
-        <FollowCamera avatar={props.avatar} zoom={props.zoom} />
+        {firstPerson ? (
+          <>
+            <FirstPersonCamera avatar={props.avatar} lookYaw={props.lookYaw} lookPitch={props.lookPitch} />
+            <CrosshairProbe
+              avatar={props.avatar}
+              nodes={props.nodes}
+              revealed={props.revealedGeodes}
+              depleted={props.depleted}
+              onTarget={props.onFpTarget}
+            />
+          </>
+        ) : (
+          <FollowCamera avatar={props.avatar} zoom={props.zoom} />
+        )}
         <DrawCallProbe />
         <StonecrestEdgeScene {...props} />
       </Canvas>
