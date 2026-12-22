@@ -80,6 +80,15 @@ const STATIONS: Station[] = [
     unlockHint: 'Reach 25 imprint with any companion',
   },
   {
+    id: 'stonecrest_edge',
+    name: 'Stonecrest Edge',
+    description: 'Walk, scan, and harvest the ridge',
+    image: '/assets/Explore & Biomes/Stonecrest_Square.avif',
+    route: '/world',
+    locked: true,
+    unlockHint: 'Reach 25 imprint with any companion',
+  },
+  {
     id: 'overseer_shrine',
     name: 'Overseer Shrine',
     description: 'Commune with the Oracle',
@@ -128,7 +137,37 @@ export function MapView() {
       }
     };
 
+    const loadWorldStatus = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/world/state`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        if (!response.ok || cancelled) return;
+        const data = await response.json() as {
+          unlocked: boolean;
+          unlock?: { best_imprint?: number; threshold?: number };
+        };
+        const unlocked = Boolean(data.unlocked);
+        const best = data.unlock?.best_imprint ?? 0;
+        const threshold = data.unlock?.threshold ?? 25;
+        if (cancelled) return;
+        setStations((current) => current.map((station) => {
+          if (station.id !== 'stonecrest_edge') return station;
+          return {
+            ...station,
+            route: '/world',
+            locked: !unlocked,
+            unlockHint: unlocked ? undefined : 'Reach 25 imprint with any companion',
+            progressLabel: unlocked ? undefined : `Best: ${best}/${threshold}`,
+          };
+        }));
+      } catch {
+        // Keep Stonecrest Edge locked until status can be read.
+      }
+    };
+
     void loadMiningStatus();
+    void loadWorldStatus();
     return () => {
       cancelled = true;
     };

@@ -1,0 +1,87 @@
+export type ToolTier = 'stone' | 'metal' | 'tek';
+
+export type NodeType =
+  | 'stone_outcrop'
+  | 'copper_vein'
+  | 'stonecrest_crystal'
+  | 'mycelial_geode';
+
+export interface WorldTool {
+  tier: ToolTier;
+  glb: string;
+  unlocked: boolean;
+}
+
+export interface WorldNode {
+  node_id: string;
+  type: NodeType;
+  x: number;
+  z: number;
+  strikes_required: number;
+  min_tool: ToolTier;
+  respawn_in: number;
+}
+
+export interface WorldCompanion {
+  uuid: string;
+  species: string;
+  name: string | null;
+  has_3d: boolean;
+}
+
+export interface WorldDaily {
+  harvests_used: number;
+  harvests_cap: number;
+  reset_at: string;
+}
+
+export interface WorldState {
+  zone_id: string;
+  unlocked: boolean;
+  unlock: {
+    type: string;
+    threshold: number;
+    best_imprint: number;
+  };
+  tool_tier: ToolTier;
+  tools: WorldTool[];
+  active_companion: WorldCompanion | null;
+  active_guide: { guide_id: string; glb: string | null };
+  nodes: WorldNode[];
+  daily: WorldDaily;
+}
+
+export interface HarvestMaterial {
+  item_id: string;
+  name: string;
+  quantity: number;
+  rarity: string;
+}
+
+export interface HarvestResult {
+  success: boolean;
+  node_id: string;
+  dust_gained: number;
+  materials: HarvestMaterial[];
+  dust_balance: number;
+  respawn_in: number;
+  daily: WorldDaily;
+}
+
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+export const TOOL_RANK: Record<ToolTier, number> = {
+  stone: 1,
+  metal: 2,
+  tek: 3,
+};
+
+export const NODE_GLB: Record<NodeType, string> = {
+  stone_outcrop: '/assets/3d/nodes/stone_chip.glb',
+  copper_vein: '/assets/3d/nodes/copper_ore.glb',
+  stonecrest_crystal: '/assets/3d/nodes/stonecrest_crystal.glb',
+  mycelial_geode: '/assets/3d/nodes/mycelial_geode.glb',
+};

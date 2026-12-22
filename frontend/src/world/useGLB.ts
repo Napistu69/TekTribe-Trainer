@@ -1,0 +1,53 @@
+import { useEffect, useState } from 'react';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const cache = new Map<string, Promise<GLTF | null>>();
+
+function getLoader(): GLTFLoader {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  return loader;
+}
+
+export function loadGLB(url: string): Promise<GLTF | null> {
+  const existing = cache.get(url);
+  if (existing) return existing;
+
+  const pending = new Promise<GLTF | null>((resolve) => {
+    getLoader().load(
+      url,
+      (gltf) => resolve(gltf),
+      undefined,
+      () => resolve(null),
+    );
+  });
+  cache.set(url, pending);
+  return pending;
+}
+
+export function cloneGltfScene(gltf: GLTF): THREE.Group {
+  return gltf.scene.clone(true);
+}
+
+export function useGLB(url: string | null): GLTF | null {
+  const [gltf, setGltf] = useState<GLTF | null>(null);
+
+  useEffect(() => {
+    if (!url) {
+      setGltf(null);
+      return;
+    }
+    let cancelled = false;
+    void loadGLB(url).then((loaded) => {
+      if (!cancelled) setGltf(loaded);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+
+  return gltf;
+}

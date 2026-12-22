@@ -3509,3 +3509,127 @@ select {
   font-size: 0.75rem;
   color: var(--color-gold);
 }
+
+.world-view {
+  position: relative;
+  min-height: calc(100vh - 140px);
+  background: #c9ae86;
+  color: #2a2118;
+}
+
+.world-view h1 {
+  color: #3d2c1c;
+  font-size: 1.15rem;
+}
+
+.world-locked {
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.world-hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  background: rgba(42, 33, 24, 0.72);
+  color: #e9d3ae;
+}
+
+.world-hud h1,
+.world-kicker {
+  color: #e9d3ae;
+}
+
+.world-kicker {
+  font-size: 0.8rem;
+}
+
+.world-scan {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border: 0;
+  border-radius: 12px;
+  background: #7fc8c4;
+  color: #1d3332;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.world-canvas {
+  width: 100%;
+  height: calc(100vh - 210px);
+  min-height: 360px;
+  touch-action: none;
+}
+
+.world-stick-zone {
+  display: none;
+  position: absolute;
+  left: 12px;
+  bottom: 18px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: rgba(42, 33, 24, 0.28);
+  border: 2px solid rgba(233, 211, 174, 0.45);
+}
+
+@media (pointer: coarse) {
+  .world-stick-zone {
+    display: block;
+  }
+}
+
+.world-radial {
+  position: absolute;
+  left: 50%;
+  bottom: 28%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.4rem;
+  background: rgba(42, 33, 24, 0.86);
+  padding: 0.5rem;
+  border-radius: 14px;
+}
+
+.world-radial button {
+  min-height: 44px;
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: 10px;
+  background: #a0835c;
+  color: #2a2118;
+  font-weight: 700;
+}
+
+.world-hearts {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translateX(-50%);
+  color: #e36b7a;
+  font-size: 1.6rem;
+  pointer-events: none;
+}
+
+.world-toasts {
+  position: absolute;
+  left: 50%;
+  top: 72px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+
+.world-toast {
+  background: rgba(42, 33, 24, 0.88);
+  color: #e9d3ae;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  font-weight: 700;
+}
