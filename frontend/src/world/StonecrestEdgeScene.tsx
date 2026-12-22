@@ -441,6 +441,7 @@ export function StonecrestEdgeScene({
           strikesDone={nodeStrikes[node.node_id] ?? 0}
           depleted={depleted.has(node.node_id) || node.respawn_in > 0}
           scanning={scanning}
+          scanAge={scanAge}
           revealed={revealedGeodes.has(node.node_id)}
           onSelect={onNode}
         />

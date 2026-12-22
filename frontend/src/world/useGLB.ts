@@ -21,7 +21,10 @@ export function loadGLB(url: string): Promise<GLTF | null> {
       url,
       (gltf) => resolve(gltf),
       undefined,
-      () => resolve(null),
+      (error) => {
+        console.error('GLTFLoader', url, error);
+        resolve(null);
+      },
     );
   });
   cache.set(url, pending);

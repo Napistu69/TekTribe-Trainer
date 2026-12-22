@@ -1,17 +1,26 @@
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { NODE_LOOK } from './stonecrestPalette';
+import {
+  applyChunkVisibility,
+  chunksHiddenForStrikes,
+  cloneNodeInstance,
+  mergeBreakawayNode,
+  NODE_EMISSIVE_PEAK,
+  restingEmissive,
+  scanPulseIntensity,
+  type MergedNode,
+} from './nodeBreakaway';
 import { NODE_GLB, type NodeType, type WorldNode } from './types';
-import { cloneGltfScene, useGLB } from './useGLB';
-
-const CHUNK_NAMES = ['Chunk_01', 'Chunk_02', 'Chunk_03', 'Chunk_04'];
+import { useGLB } from './useGLB';
 
 interface NodeMeshProps {
   node: WorldNode;
   strikesDone: number;
   depleted: boolean;
   scanning: boolean;
+  scanAge: number;
   revealed: boolean;
   onSelect: (node: WorldNode) => void;
 }
@@ -51,27 +60,17 @@ function ProceduralNode({
 }
 
 function BreakawayNode({
-  gltfScene,
-  strikesDone,
-  depleted,
+  merged,
+  hiddenCount,
 }: {
-  gltfScene: THREE.Group;
-  strikesDone: number;
-  depleted: boolean;
+  merged: MergedNode;
+  hiddenCount: number;
 }) {
-  const cloned = useMemo(() => gltfScene.clone(true), [gltfScene]);
+  useLayoutEffect(() => {
+    applyChunkVisibility(merged, hiddenCount);
+  }, [hiddenCount, merged]);
 
-  cloned.traverse((child) => {
-    if (CHUNK_NAMES.includes(child.name)) {
-      const index = CHUNK_NAMES.indexOf(child.name);
-      child.visible = !depleted && index >= strikesDone;
-    }
-    if (child.name === 'Node_Base') {
-      child.visible = true;
-    }
-  });
-
-  return <primitive object={cloned} />;
+  return <primitive object={merged.mesh} />;
 }
 
 export function NodeMesh({
@@ -79,6 +78,7 @@ export function NodeMesh({
   strikesDone,
   depleted,
   scanning,
+  scanAge,
   revealed,
   onSelect,
 }: NodeMeshProps) {
@@ -88,31 +88,43 @@ export function NodeMesh({
   const group = useRef<THREE.Group>(null);
   const hiddenGeode = node.type === 'mycelial_geode' && !revealed && !scanning;
   const buried = node.type === 'mycelial_geode' && !revealed;
+  const rest = restingEmissive(node.type, revealed, depleted);
+  const peak = NODE_EMISSIVE_PEAK[node.type];
+  const hiddenCount = chunksHiddenForStrikes(strikesDone, node.strikes_required, depleted);
+
+  const merged = useMemo(() => {
+    if (!gltf) return null;
+    return mergeBreakawayNode(cloneNodeInstance(gltf), rest);
+  }, [gltf, rest]);
 
   useFrame((_, dt) => {
     pulse.current += dt;
-    if (!group.current) return;
-    const bob = node.type === 'stonecrest_crystal' ? Math.sin(pulse.current * 2) * 0.04 : 0;
-    group.current.position.y = (buried ? -0.18 : 0) + bob;
+    if (group.current) {
+      const bob = node.type === 'stonecrest_crystal' ? Math.sin(pulse.current * 2) * 0.04 : 0;
+      group.current.position.y = (buried ? -0.18 : 0) + bob;
+    }
+    const intensity = scanPulseIntensity(rest, peak, scanning && !depleted, scanAge);
+    if (merged) {
+      merged.material.emissiveIntensity = intensity;
+    }
+    const debug = (window as typeof window & {
+      __tektribeNodeDebug?: Record<string, {
+        hiddenChunks: number;
+        visibleChunks: string[];
+        emissiveIntensity: number;
+        loaded: boolean;
+      }>;
+    }).__tektribeNodeDebug ?? {};
+    debug[node.node_id] = {
+      hiddenChunks: hiddenCount,
+      visibleChunks: (merged?.mesh.userData.visibleChunks as string[] | undefined) ?? [],
+      emissiveIntensity: intensity,
+      loaded: Boolean(merged),
+    };
+    (window as typeof window & { __tektribeNodeDebug?: typeof debug }).__tektribeNodeDebug = debug;
   });
 
-  const active = scanning || strikesDone > 0;
-  const emissiveIntensity = depleted
-    ? look.emissiveIdle * 0.3
-    : active
-      ? look.emissiveActive
-      : look.emissiveIdle;
-
-  if (node.respawn_in > 0 || depleted) {
-    return (
-      <group position={[node.x, 0, node.z]}>
-        <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.55, 10]} />
-          <meshStandardMaterial color="#5A4634" roughness={1} />
-        </mesh>
-      </group>
-    );
-  }
+  const emissiveIntensity = scanPulseIntensity(rest, peak, scanning && !depleted, scanAge);
 
   return (
     <group
@@ -121,17 +133,17 @@ export function NodeMesh({
       visible={!hiddenGeode}
       onPointerDown={(event) => {
         event.stopPropagation();
-        onSelect(node);
+        if (!depleted) onSelect(node);
       }}
     >
-      {gltf ? (
-        <BreakawayNode
-          gltfScene={cloneGltfScene(gltf)}
-          strikesDone={strikesDone}
+      {merged ? (
+        <BreakawayNode merged={merged} hiddenCount={hiddenCount} />
+      ) : (
+        <ProceduralNode
+          type={node.type}
+          emissiveIntensity={depleted ? look.emissiveIdle * 0.3 : emissiveIntensity}
           depleted={depleted}
         />
-      ) : (
-        <ProceduralNode type={node.type} emissiveIntensity={emissiveIntensity} depleted={depleted} />
       )}
     </group>
   );
