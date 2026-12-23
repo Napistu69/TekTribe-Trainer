@@ -79,7 +79,7 @@ jobs:
         working-directory: frontend
         run: npm run build
 
-      - name: Guard initial bundle against Three.js/R3F
+      - name: Guard initial bundle against Phaser/Three.js/R3F
         working-directory: frontend
         run: |
           python3 - <<'PY'
@@ -89,32 +89,22 @@ jobs:
           if not files:
               raise SystemExit("No main bundle matching dist/assets/index-*.js")
 
-          def non_phaser_webgl_count(text: str) -> int:
-              # Phaser currently ships a WebGLRenderer export in the initial
-              # bundle. Ignore those hits so this guard only flags Three.js/R3F.
-              count = 0
-              start = 0
-              needle = "WebGLRenderer"
-              while True:
-                  idx = text.find(needle, start)
-                  if idx < 0:
-                      return count
-                  window = text[max(0, idx - 400) : idx + 400]
-                  if "phaser.io" not in window and "Phaser" not in window:
-                      count += 1
-                  start = idx + len(needle)
-
           failed = False
           for path in files:
               text = path.read_text(encoding="utf-8", errors="ignore")
-              webgl = non_phaser_webgl_count(text)
+              phaser = text.count("Phaser")
+              webgl = text.count("WebGLRenderer")
               instanced = text.count("InstancedMesh")
-              print(f"{path}: WebGLRenderer={webgl} InstancedMesh={instanced}")
-              if webgl != 0 or instanced != 0:
+              size = path.stat().st_size
+              print(
+                  f"{path}: Phaser={phaser} WebGLRenderer={webgl} "
+                  f"InstancedMesh={instanced} size={size}"
+              )
+              if phaser != 0 or webgl != 0 or instanced != 0:
                   failed = True
 
           if failed:
               raise SystemExit(
-                  "Three.js/R3F symbols leaked into the initial frontend bundle"
+                  "Phaser/Three.js/R3F symbols leaked into the initial frontend bundle"
               )
           PY

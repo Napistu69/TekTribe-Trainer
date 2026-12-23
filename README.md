@@ -9,8 +9,7 @@ A browser-based Progressive Web App (PWA) that fuses virtual pet companionship, 
 ```
 TekTribe-Trainer/
 ├── frontend/          React 18 + Vite + TypeScript PWA
-├── backend/           Python 3.11 + FastAPI
-└── shared/            Shared types and schemas
+└── backend/           Python 3.11 + FastAPI
 ```
 
 ## Quick Start
