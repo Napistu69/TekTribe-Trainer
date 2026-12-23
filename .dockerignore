@@ -21,9 +21,6 @@ shared/
 hermes-verify-scaffold.py
 tests/
 backend/tests/
-backend/start.sh
-start.sh
-backend/scripts/
 **/node_modules/
 **/dist/
 **/*.log

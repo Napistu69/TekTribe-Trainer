@@ -257,3 +257,5 @@ export function TrainingView() {
     </div>
   );
 }
+
+export default TrainingView;

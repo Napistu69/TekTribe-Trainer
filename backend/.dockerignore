@@ -24,9 +24,6 @@ htmlcov/
 *.log
 tests/
 pytest.ini
-# Render-only startup and ad hoc schema-fix scripts; Fly uses the release command instead.
-start.sh
-scripts/
 .dockerignore
 fly.toml
 .vscode/
