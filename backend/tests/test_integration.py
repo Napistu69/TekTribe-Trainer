@@ -96,8 +96,8 @@ async def test_hatch_egg(db_session, test_user):
     
     assert companion is not None
     assert companion.species == egg.species
-    assert companion.life_stage == 'hatchling'
-    assert companion.bond_level == 0
+    assert companion.life_stage == 'baby'
+    assert companion.imprint_level == 0
     
     care_state = await get_care_state(db_session, str(companion.uuid))
     assert care_state is not None
@@ -133,8 +133,20 @@ async def test_currency_system(test_user):
 
 
 @pytest.mark.asyncio
-async def test_lockdown_enforcement(test_user):
-    """Test account lockdown restrictions."""
+async def test_lockdown_enforcement(test_user, monkeypatch):
+    """Test account lockdown restrictions.
+
+    Current settings default lockdown_min_imprint, lockdown_min_care_actions,
+    and lockdown_min_days to 0, so a brand-new account graduates on the first
+    lockdown check. Raise the in-process service gates so this test still
+    exercises the enforcement path that blocks trade/breed during lockdown.
+    """
+    import app.services.lockdown_service as lockdown_service
+
+    monkeypatch.setattr(lockdown_service, "LOCKDOWN_MIN_IMPRINT", 100)
+    monkeypatch.setattr(lockdown_service, "LOCKDOWN_MIN_CARE_ACTIONS", 50)
+    monkeypatch.setattr(lockdown_service, "LOCKDOWN_MIN_DAYS", 7)
+
     lockdown = await is_in_lockdown(test_user.id)
     assert lockdown is True
     
@@ -166,7 +178,7 @@ async def test_expedition_system(db_session, test_user):
     companion = await hatch_egg(db_session, test_user.id, egg.uuid)
     
     expedition = await dispatch_expedition(
-        db_session, test_user.id, str(companion.uuid), "verdant_hollow", "2h"
+        db_session, test_user.id, [str(companion.uuid)], "verdant_hollow", "2h"
     )
     assert expedition is not None
     assert expedition.status == 'dispatched'
@@ -176,8 +188,9 @@ async def test_expedition_system(db_session, test_user):
     
     outcome = await resolve_expedition(db_session, str(expedition.uuid))
     assert outcome is not None
-    assert 'success' in outcome
-    assert 'dust_gained' in outcome
+    assert 'companion_results' in outcome
+    assert 'total_dust_gained' in outcome
+    assert 'rewards' in outcome
 
 
 @pytest.mark.asyncio
@@ -210,7 +223,7 @@ async def test_full_player_journey(db_session, test_user):
     assert len(companions) == 1
     
     expedition = await dispatch_expedition(
-        db_session, test_user.id, str(companion.uuid), "verdant_hollow", "2h"
+        db_session, test_user.id, [str(companion.uuid)], "verdant_hollow", "2h"
     )
     assert expedition is not None
     
