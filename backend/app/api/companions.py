@@ -114,6 +114,12 @@ async def release_companion(
     
     if companion.is_locked:
         raise HTTPException(status_code=400, detail="Companion is locked")
+
+    if companion.current_state in {"on_expedition", "expedition"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot release a companion that is currently on an expedition",
+        )
     
     # Calculate shards based on rarity
     shard_amounts = {

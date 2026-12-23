@@ -120,28 +120,42 @@ async def award_shards(user_id: str, amount: int, source: str) -> int:
         return balance
 
 
+async def award_cuboids_in_session(
+    db: AsyncSession,
+    user_id: str,
+    amount: int,
+    source: str,
+) -> int:
+    """Add Cuboids on the caller's session without committing."""
+    result = await db.execute(
+        select(CurrencyLedger)
+        .where(CurrencyLedger.user_id == user_id)
+        .with_for_update()
+    )
+    ledger = result.scalar_one_or_none()
+    if ledger is None:
+        ledger = _new_ledger(user_id)
+        db.add(ledger)
+        await db.flush()
+
+    ledger.cuboid_balance = (ledger.cuboid_balance or 0) + amount
+    ledger.updated_at = datetime.now(timezone.utc)
+    _append_transaction(ledger, {
+        "type": "award",
+        "currency": "cuboid",
+        "amount": amount,
+        "source": source,
+        "timestamp": str(datetime.now(timezone.utc)),
+    })
+    return ledger.cuboid_balance
+
+
 async def award_cuboids(user_id: str, amount: int, source: str) -> int:
     """Award Cuboids to a user. Returns new balance."""
     async with AsyncSessionLocal() as session:
-        result = await session.execute(
-            select(CurrencyLedger).where(CurrencyLedger.user_id == user_id)
-        )
-        ledger = result.scalar_one_or_none()
-        if not ledger:
-            ledger = _new_ledger(user_id)
-            session.add(ledger)
-        
-        ledger.cuboid_balance = (ledger.cuboid_balance or 0) + amount
-        ledger.updated_at = datetime.now(timezone.utc)
-        _append_transaction(ledger, {
-            "type": "award",
-            "currency": "cuboid",
-            "amount": amount,
-            "source": source,
-            "timestamp": str(datetime.now(timezone.utc)),
-        })
+        balance = await award_cuboids_in_session(session, user_id, amount, source)
         await session.commit()
-        return ledger.cuboid_balance
+        return balance
 
 
 async def spend_dust(

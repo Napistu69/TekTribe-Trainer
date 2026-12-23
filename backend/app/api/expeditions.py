@@ -49,7 +49,7 @@ async def dispatch_expedition(
     
     return ExpeditionResponse(
         uuid=str(expedition.uuid),
-        companion_uuids=expedition.result.get("companion_uuids", []) if expedition.result else [],
+        companion_uuids=expedition_service.companion_uuids_from_result(expedition.result),
         biome_zone=expedition.biome_zone,
         dispatched_at=expedition.dispatched_at,
         returns_at=expedition.returns_at,
@@ -70,7 +70,7 @@ async def get_active_expeditions(
     return [
         {
             "uuid": str(e.uuid),
-            "companion_uuids": e.result.get("companion_uuids", []) if e.result else [],
+            "companion_uuids": expedition_service.companion_uuids_from_result(e.result),
             "biome_zone": e.biome_zone,
             "dispatched_at": e.dispatched_at.isoformat(),
             "returns_at": e.returns_at.isoformat(),
@@ -93,12 +93,12 @@ async def get_expedition_history(
     return [
         {
             "uuid": str(e.uuid),
-            "companion_uuids": e.result.get("companion_uuids", []) if e.result else [],
+            "companion_uuids": expedition_service.companion_uuids_from_result(e.result),
             "biome_zone": e.biome_zone,
             "dispatched_at": e.dispatched_at.isoformat(),
             "returns_at": e.returns_at.isoformat(),
             "status": e.status,
-            "result": e.result,
+            "result": expedition_service.normalize_expedition_result(e.result),
         }
         for e in expeditions
     ]
