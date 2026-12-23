@@ -39,7 +39,8 @@ async def cancel_expedition(
         raise HTTPException(status_code=400, detail="Expedition is not active")
     
     # Set all companions back to resting
-    companion_uuids = expedition.result.get("companion_uuids", []) if expedition.result else []
+    from app.services.expedition_service import companion_uuids_from_result
+    companion_uuids = companion_uuids_from_result(expedition.result)
     for companion_uuid in companion_uuids:
         companion_result = await db.execute(
             select(Companion).where(Companion.uuid == companion_uuid)
@@ -99,6 +100,7 @@ async def cancel_all_expeditions(
     
     from sqlalchemy import select
     from app.models import Expedition, Companion
+    from app.services.expedition_service import companion_uuids_from_result
     
     result = await db.execute(
         select(Expedition).where(
@@ -110,7 +112,7 @@ async def cancel_all_expeditions(
     
     cancelled = []
     for expedition in expeditions:
-        companion_uuids = expedition.result.get("companion_uuids", []) if expedition.result else []
+        companion_uuids = companion_uuids_from_result(expedition.result)
         for companion_uuid in companion_uuids:
             companion_result = await db.execute(
                 select(Companion).where(Companion.uuid == companion_uuid)

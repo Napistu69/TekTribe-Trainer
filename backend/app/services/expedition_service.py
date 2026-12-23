@@ -1,15 +1,18 @@
 """Expedition service — dispatches and resolves idle expeditions with percentage-based rewards."""
 import json
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
 from app.models import Expedition, Companion, InventoryItem
+
+logger = logging.getLogger(__name__)
 
 # Load biome data
 BIOMES_PATH = Path(__file__).parent.parent / "data" / "biomes.json"
@@ -76,6 +79,41 @@ REWARD_TABLES = {
 DURATION_INDEX = {"2h": 0, "6h": 1, "12h": 2, "24h": 3}
 
 
+def normalize_expedition_result(raw: Any) -> dict:
+    """Return a dict from expeditions.result, tolerating empty/string/JSON values."""
+    if raw is None or raw == "":
+        return {}
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, (bytes, bytearray)):
+        try:
+            raw = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            logger.warning("Expedition result bytes could not be decoded; treating as empty")
+            return {}
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if not stripped:
+            return {}
+        try:
+            parsed = json.loads(stripped)
+        except json.JSONDecodeError:
+            logger.warning("Expedition result string is not valid JSON; treating as empty")
+            return {}
+        return parsed if isinstance(parsed, dict) else {}
+    logger.warning("Expedition result has unexpected type %s; treating as empty", type(raw).__name__)
+    return {}
+
+
+def companion_uuids_from_result(raw: Any) -> list[str]:
+    """Extract companion UUID strings from an expedition result payload."""
+    result = normalize_expedition_result(raw)
+    uuids = result.get("companion_uuids", [])
+    if not isinstance(uuids, list):
+        return []
+    return [str(uuid) for uuid in uuids if uuid]
+
+
 def _roll_reward(chance: float) -> bool:
     """Roll against a percentage chance."""
     return secrets.randbelow(10000) / 100 < chance
@@ -105,9 +143,6 @@ async def dispatch_expedition(
         raise ValueError(f"Unknown biome: {biome_zone}")
     
     biome = BIOME_MAP[biome_zone]
-    
-    if not biome.get("in_phase1", False):
-        raise ValueError(f"Biome {biome_zone} is not yet accessible")
     
     if duration_key not in BIOMES["durations"]:
         raise ValueError(f"Unknown duration: {duration_key}")
@@ -178,7 +213,7 @@ async def resolve_expedition(db: AsyncSession, expedition_uuid: str) -> dict:
         raise ValueError("Expedition has not returned yet")
     
     biome = BIOME_MAP[expedition.biome_zone]
-    companion_uuids = expedition.result.get("companion_uuids", []) if expedition.result else []
+    companion_uuids = companion_uuids_from_result(expedition.result)
     
     # Determine duration index
     duration_hours = (expedition.returns_at - expedition.dispatched_at).total_seconds() / 3600
@@ -207,7 +242,14 @@ async def resolve_expedition(db: AsyncSession, expedition_uuid: str) -> dict:
         companion_result = await db.execute(
             select(Companion).where(Companion.uuid == uuid)
         )
-        companion = companion_result.scalar_one()
+        companion = companion_result.scalar_one_or_none()
+        if companion is None:
+            logger.warning(
+                "Companion %s missing while resolving expedition %s; skipping",
+                uuid,
+                expedition_uuid,
+            )
+            continue
         
         # Roll each reward type
         for reward_type, entries in reward_table.items():
@@ -242,20 +284,20 @@ async def resolve_expedition(db: AsyncSession, expedition_uuid: str) -> dict:
     # Award dust
     total_dust = all_rewards.get("dust", 0)
     if total_dust > 0:
-        from app.services.currency_service import award_dust
-        await award_dust(expedition.user_id, total_dust, f"expedition_{expedition.biome_zone}")
+        from app.services.currency_service import award_dust_in_session
+        await award_dust_in_session(db, expedition.user_id, total_dust, f"expedition_{expedition.biome_zone}")
     
     # Award shards
     total_shards = all_rewards.get("shard", 0)
     if total_shards > 0:
-        from app.services.currency_service import award_shards
-        await award_shards(expedition.user_id, total_shards, f"expedition_{expedition.biome_zone}")
+        from app.services.currency_service import award_shards_in_session
+        await award_shards_in_session(db, expedition.user_id, total_shards, f"expedition_{expedition.biome_zone}")
     
     # Award cuboids
     total_cuboids = all_rewards.get("cuboid", 0)
     if total_cuboids > 0:
-        from app.services.currency_service import award_cuboids
-        await award_cuboids(expedition.user_id, total_cuboids, f"expedition_{expedition.biome_zone}")
+        from app.services.currency_service import award_cuboids_in_session
+        await award_cuboids_in_session(db, expedition.user_id, total_cuboids, f"expedition_{expedition.biome_zone}")
     
     # Award items to inventory
     item_rewards = ["meat", "jerky", "berries", "crops", "sponge", "imprint_elixir", "care_kit"]
@@ -307,7 +349,7 @@ async def _add_to_inventory(db: AsyncSession, user_id: str, item_id: str, quanti
             InventoryItem.item_id == item_id,
         )
     )
-    inv_item = result.scalar_one_or_none()
+    inv_item = result.scalars().first()
     
     if inv_item:
         inv_item.quantity += quantity
