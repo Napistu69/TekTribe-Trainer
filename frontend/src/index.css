@@ -3928,9 +3928,14 @@ select {
   color: #8a8178;
 }
 
-.forge-craft-btn {
+.forge-craft-btn,
+.forge-equip-btn {
   width: 100%;
   min-height: 44px;
+}
+
+.forge-equip-btn {
+  margin-top: 0.5rem;
 }
 
 .forge-banner {
@@ -3987,6 +3992,36 @@ select {
   font-weight: 700;
   max-width: 86%;
   text-align: center;
+}
+
+.world-yield-fx,
+.world-pickup-cue {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(42, 33, 24, 0.82);
+  color: #f3e2c4;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.world-yield-fx {
+  bottom: 28%;
+}
+
+.world-yield-fx.is-burst {
+  bottom: 32%;
+  color: #7fe7f2;
+  box-shadow: 0 0 18px rgba(127, 231, 242, 0.35);
+}
+
+.world-pickup-cue {
+  bottom: 23%;
+  color: #e8c46a;
 }
 
 .world-view.is-first-person .world-canvas {
