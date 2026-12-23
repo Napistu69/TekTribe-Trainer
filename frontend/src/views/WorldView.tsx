@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { WorldCanvas } from '../world/WorldCanvas';
+import { harvestImpactY, type HarvestBurst } from '../world/HarvestFx';
 import {
   TERRAIN_OBSTACLES,
   applyAxes,
@@ -45,6 +46,9 @@ const SONAR_COLLAR_RADIUS = 24;
 const SONAR_BASE_REVEAL = 12;
 const SONAR_COLLAR_REVEAL = 15;
 const SONAR_ANIM_S = 2.05;
+const COMPANION_SEND_LEASH_M = 8;
+const COMPANION_SEND_ARRIVE_M = 1.35;
+const COMPANION_SEND_DWELL_MS = 800;
 
 type RadialAction = 'pet' | 'feed' | 'send';
 
@@ -103,6 +107,7 @@ export default function WorldView() {
   const [swing, setSwing] = useState(0);
   const [hitstop, setHitstop] = useState(false);
   const [shatterNode, setShatterNode] = useState<string | null>(null);
+  const [harvestBurst, setHarvestBurst] = useState<HarvestBurst | null>(null);
   const [magnetFrom, setMagnetFrom] = useState<Vec2 | null>(null);
   const [pickupCue, setPickupCue] = useState<string | null>(null);
   const [yieldFx, setYieldFx] = useState<{ text: string; burst: boolean } | null>(null);
@@ -134,6 +139,14 @@ export default function WorldView() {
   const harvestLock = useRef(false);
   const strikeTimer = useRef<number | null>(null);
   const harvestStarted = useRef<number>(0);
+  const harvestBurstId = useRef(0);
+  const companionSend = useRef<{
+    nodeId: string;
+    x: number;
+    z: number;
+    arrivedAt: number | null;
+  } | null>(null);
+  const depletedRef = useRef(depleted);
   const toastId = useRef(1);
   const avatarRef = useRef(avatar);
   const assistingRef = useRef(false);
@@ -152,6 +165,7 @@ export default function WorldView() {
   const beginHarvestRef = useRef<(node: WorldNode) => void>(() => undefined);
   avatarRef.current = avatar;
   assistingRef.current = assisting;
+  depletedRef.current = depleted;
   lookYawRef.current = lookYaw;
   sprintingRef.current = sprinting;
   fpTargetRef.current = fpTarget;
@@ -313,6 +327,10 @@ export default function WorldView() {
       }
       setDepleted((current) => new Set(current).add(node.node_id));
       setShatterNode(node.node_id);
+      if (companionSend.current?.nodeId === node.node_id) {
+        companionSend.current = null;
+        setCompanionTarget(null);
+      }
       const pickupRadius = effectivePickupRadiusM(
         state.pickup_radius_bonus_m ?? 0,
         state.tek_magnet_m ?? 0,
@@ -446,6 +464,20 @@ export default function WorldView() {
         companionPrev.current = next;
         return next;
       });
+      const send = companionSend.current;
+      if (send) {
+        if (distance(companionPrev.current, send) <= COMPANION_SEND_ARRIVE_M && send.arrivedAt == null) {
+          send.arrivedAt = now;
+        }
+        const harvested = depletedRef.current.has(send.nodeId);
+        const dwelled = send.arrivedAt != null && now - send.arrivedAt >= COMPANION_SEND_DWELL_MS;
+        const playerAway = distance(avatarRef.current, send) > COMPANION_SEND_LEASH_M;
+        if (harvested || (dwelled && playerAway)) {
+          companionSend.current = null;
+          setCompanionTarget(null);
+          setAssisting(false);
+        }
+      }
       setScanAge((age) => (scanning ? age + dt : 0));
       setSonarAge((age) => (sonarActive ? age + dt : 0));
       setSonarCooldown((value) => (value > 0 ? Math.max(0, value - dt) : 0));
@@ -532,6 +564,16 @@ export default function WorldView() {
         if (tier === 'metal') worldAudio.play('pick_metal_strike');
         else if (tier === 'tek') worldAudio.play('pick_tek_pulse');
         else worldAudio.play('sfx_pickaxe_stone');
+        harvestBurstId.current += 1;
+        setHarvestBurst({
+          id: harvestBurstId.current,
+          x: node.x,
+          y: harvestImpactY(node.type),
+          z: node.z,
+          nodeType: node.type,
+          toolTier: tier,
+          shatter: finalHit,
+        });
         window.setTimeout(() => setHitstop(false), feel.hitstopMs);
         window.setTimeout(() => setSwing(0), Math.max(180, feel.swingMs * 0.45));
         if (expected) {
@@ -578,6 +620,11 @@ export default function WorldView() {
 
   const switchCompanion = useCallback(async (companion: FieldCompanion) => {
     if (!sessionToken) return;
+    if (companion !== (state?.active_field_companion ?? 'dodo')) {
+      companionSend.current = null;
+      setCompanionTarget(null);
+      setAssisting(false);
+    }
     try {
       const response = await fetch(apiUrl('/api/world/equip'), {
         method: 'POST',
@@ -595,7 +642,7 @@ export default function WorldView() {
     } catch {
       pushToast('Could not switch companion');
     }
-  }, [pushToast, refreshState, sessionToken]);
+  }, [pushToast, refreshState, sessionToken, state?.active_field_companion]);
 
   const startSonar = useCallback(async () => {
     if (!sessionToken || fieldCompanion !== 'parasaur') {
@@ -773,6 +820,12 @@ export default function WorldView() {
     worldAudio.unlock();
     if (awaitingSend && node.type === 'stone_outcrop') {
       setAwaitingSend(false);
+      companionSend.current = {
+        nodeId: node.node_id,
+        x: node.x,
+        z: node.z,
+        arrivedAt: null,
+      };
       setCompanionTarget({ x: node.x, z: node.z });
       setAssisting(true);
       setPendingNode(node);
@@ -880,6 +933,7 @@ export default function WorldView() {
         swing={swing}
         hitstop={hitstop}
         shatterNode={shatterNode}
+        harvestBurst={harvestBurst}
         magnetFrom={magnetFrom}
         pickupRadiusM={effectivePickupRadiusM(state.pickup_radius_bonus_m ?? 0, state.tek_magnet_m ?? 0)}
         satchelPull={(state.pickup_radius_bonus_m ?? 0) > 0}

@@ -89,6 +89,10 @@ export function NodeMesh({
   const gltf = useGLB(NODE_GLB[node.type]);
   const look = NODE_LOOK[node.type];
   const pulse = useRef(0);
+  const shatterElapsed = useRef(0);
+  const shatterActive = useRef(false);
+  const recoilLeft = useRef(0);
+  const lastStrikes = useRef(strikesDone);
   const group = useRef<THREE.Group>(null);
   const concealedBuried = Boolean(node.buried) && !revealed;
   const hiddenGeode = concealedBuried || (node.type === 'mycelial_geode' && !node.buried && !revealed && !scanning);
@@ -104,9 +108,31 @@ export function NodeMesh({
 
   useFrame((_, dt) => {
     pulse.current += dt;
+    if (strikesDone > lastStrikes.current && !shatter) {
+      recoilLeft.current = 0.16;
+    }
+    lastStrikes.current = strikesDone;
+    if (recoilLeft.current > 0) recoilLeft.current = Math.max(0, recoilLeft.current - dt);
+
+    if (shatter) {
+      if (!shatterActive.current) {
+        shatterElapsed.current = 0;
+        shatterActive.current = true;
+      } else {
+        shatterElapsed.current += dt;
+      }
+    } else {
+      shatterActive.current = false;
+      shatterElapsed.current = 0;
+    }
+
     if (group.current) {
       const bob = node.type === 'stonecrest_crystal' ? Math.sin(pulse.current * 2) * 0.04 : 0;
-      group.current.position.y = (buried ? -0.18 : 0) + bob;
+      const recoilT = recoilLeft.current > 0 ? 1 - recoilLeft.current / 0.16 : 1;
+      const jolt = recoilLeft.current > 0 ? Math.sin(recoilT * Math.PI) : 0;
+      group.current.position.y = (buried ? -0.18 : 0) + bob - jolt * 0.045;
+      group.current.rotation.z = jolt * 0.07;
+      group.current.rotation.x = jolt * -0.04;
     }
     const intensity = scanPulseIntensity(rest, peak, scanning && !depleted, scanAge);
     const payoff = shatter ? intensity + peak * 0.4 : intensity;
@@ -115,10 +141,12 @@ export function NodeMesh({
       if (tekFlash) merged.material.emissive.set('#7FE7F2');
     }
     if (group.current && shatter) {
-      const pop = 1 + 0.18 * Math.sin(Math.min(1, pulse.current * 8) * Math.PI);
+      const pop = 1 + 0.18 * Math.sin(Math.min(1, shatterElapsed.current * 8) * Math.PI);
       group.current.scale.setScalar(pop);
     } else if (group.current) {
-      group.current.scale.setScalar(1);
+      const recoilT = recoilLeft.current > 0 ? 1 - recoilLeft.current / 0.16 : 1;
+      const jolt = recoilLeft.current > 0 ? Math.sin(recoilT * Math.PI) : 0;
+      group.current.scale.setScalar(1 - jolt * 0.045);
     }
     const debug = (window as typeof window & {
       __tektribeNodeDebug?: Record<string, {

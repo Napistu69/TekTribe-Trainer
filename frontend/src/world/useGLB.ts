@@ -32,8 +32,12 @@ export function loadGLB(url: string): Promise<GLTF | null> {
   return pending;
 }
 
-export function cloneGltfScene(gltf: GLTF): THREE.Group {
-  return gltf.scene.clone(true);
+export function sceneHasSkinnedMesh(root: THREE.Object3D): boolean {
+  let found = false;
+  root.traverse((child) => {
+    if ((child as THREE.SkinnedMesh).isSkinnedMesh) found = true;
+  });
+  return found;
 }
 
 export function cloneSkinnedGltfScene(gltf: GLTF): THREE.Group {
@@ -46,6 +50,11 @@ export function cloneSkinnedGltfScene(gltf: GLTF): THREE.Group {
       : mesh.material.clone();
   });
   return cloned;
+}
+
+export function cloneGltfScene(gltf: GLTF): THREE.Group {
+  if (sceneHasSkinnedMesh(gltf.scene)) return cloneSkinnedGltfScene(gltf);
+  return gltf.scene.clone(true);
 }
 
 export function useGLB(url: string | null): GLTF | null {
