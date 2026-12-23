@@ -12,6 +12,7 @@ import {
   FP_NEAR,
   clampPitch,
 } from './cameraMode';
+import type { HarvestBurst } from './HarvestFx';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 
 interface WorldCanvasProps {
@@ -31,6 +32,7 @@ interface WorldCanvasProps {
   swing: number;
   hitstop: boolean;
   shatterNode: string | null;
+  harvestBurst: HarvestBurst | null;
   magnetFrom: Vec2 | null;
   pickupRadiusM: number;
   satchelPull: boolean;

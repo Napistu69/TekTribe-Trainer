@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { PALETTE } from './stonecrestPalette';
 import { NodeMesh } from './NodeMesh';
 import { StonecrestTerrain } from './StonecrestTerrain';
-import { cloneGltfScene, useGLB } from './useGLB';
+import { cloneGltfScene, cloneSkinnedGltfScene, useGLB } from './useGLB';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
 import { DistantMesaRing, PetraSkyDome } from './PetraHorizon';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
+import { HarvestFx, type HarvestBurst } from './HarvestFx';
 import { FP_FOG, FP_FOG_FAR, FP_FOG_NEAR } from './cameraMode';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
@@ -35,6 +36,7 @@ interface SceneProps {
   swing: number;
   hitstop: boolean;
   shatterNode: string | null;
+  harvestBurst: HarvestBurst | null;
   magnetFrom: Vec2 | null;
   pickupRadiusM: number;
   satchelPull: boolean;
@@ -83,16 +85,21 @@ function DodoActor({
   position,
   yaw,
   enabled,
+  walking,
   onCompanion,
 }: {
   position: Vec2;
   yaw: number;
   enabled: boolean;
+  walking: boolean;
   onCompanion: () => void;
 }) {
   const gltf = useGLB(enabled ? '/assets/3d/creatures/dodo_v01_animated.glb' : null);
   const mixer = useRef<THREE.AnimationMixer | null>(null);
-  const scene = useMemo(() => (gltf ? cloneGltfScene(gltf) : null), [gltf]);
+  const body = useRef<THREE.Group>(null);
+  const gait = useRef(0);
+  const walkBlend = useRef(0);
+  const scene = useMemo(() => (gltf ? cloneSkinnedGltfScene(gltf) : null), [gltf]);
 
   useLayoutEffect(() => {
     if (!gltf || !scene) {
@@ -110,6 +117,15 @@ function DodoActor({
 
   useFrame((_, dt) => {
     mixer.current?.update(dt);
+    const target = walking ? 1 : 0;
+    walkBlend.current += (target - walkBlend.current) * Math.min(1, dt * 7.5);
+    if (walkBlend.current > 0.012) gait.current += dt * (6.8 + walkBlend.current * 1.6);
+    const blend = walkBlend.current;
+    const step = gait.current;
+    if (!body.current) return;
+    body.current.position.y = Math.abs(Math.sin(step)) * 0.058 * blend;
+    body.current.rotation.z = Math.sin(step) * 0.12 * blend;
+    body.current.rotation.x = (0.035 + Math.sin(step * 2) * 0.03) * blend;
   });
 
   return (
@@ -121,7 +137,9 @@ function DodoActor({
         onCompanion();
       }}
     >
-      {scene ? <primitive object={scene} /> : <ProceduralDodo position={{ x: 0, z: 0 }} yaw={0} />}
+      <group ref={body}>
+        {scene ? <primitive object={scene} /> : <ProceduralDodo position={{ x: 0, z: 0 }} yaw={0} />}
+      </group>
     </group>
   );
 }
@@ -300,6 +318,7 @@ export function StonecrestEdgeScene({
   swing,
   hitstop,
   shatterNode,
+  harvestBurst,
   magnetFrom,
   pickupRadiusM,
   satchelPull,
@@ -381,6 +400,7 @@ export function StonecrestEdgeScene({
         );
       })}
 
+      <HarvestFx burst={harvestBurst} />
       <FirstPersonViewmodel tier={pickaxeTier} swing={swing} hitstop={hitstop} moving={moving} />
       {magnetFrom && (
         <MagnetPull
@@ -405,6 +425,7 @@ export function StonecrestEdgeScene({
           position={companion}
           yaw={companionYaw}
           enabled={companionIsDodo || fieldCompanion === 'dodo'}
+          walking={companionWalking}
           onCompanion={onCompanion}
         />
       )}
