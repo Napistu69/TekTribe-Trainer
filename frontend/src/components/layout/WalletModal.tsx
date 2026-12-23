@@ -372,7 +372,7 @@ export function WalletModal({ onClose, initialTab = 'currencies' }: WalletModalP
                 </div>
               )}
               {inventory.length === 0 ? (
-                <p className="empty-history">No items yet. Visit the Shop or the Mining Pit.</p>
+                <p className="empty-history">No items yet. Visit the Shop or Stonecrest Edge.</p>
               ) : (
                 <>
                   {(['supply', 'material'] as const).map((group) => {

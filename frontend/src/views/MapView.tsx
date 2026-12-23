@@ -71,15 +71,6 @@ const STATIONS: Station[] = [
     locked: false,
   },
   {
-    id: 'mining_pit',
-    name: 'Mining Pit',
-    description: 'Mine Dust with your pickaxe',
-    image: '/assets/Habitat & Camp/stn_mining_pit.png',
-    route: '/mining',
-    locked: true,
-    unlockHint: 'Reach 25 imprint with any companion',
-  },
-  {
     id: 'stonecrest_edge',
     name: 'Stonecrest Edge',
     description: 'Walk, scan, and harvest the ridge',
@@ -107,35 +98,6 @@ export function MapView() {
   useEffect(() => {
     if (!sessionToken) return;
     let cancelled = false;
-
-    const loadMiningStatus = async () => {
-      try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/mining/status`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (!response.ok || cancelled) return;
-        const data = await response.json() as {
-          unlocked: boolean;
-          unlock?: { best_imprint?: number; threshold?: number };
-        };
-        const unlocked = Boolean(data.unlocked);
-        const best = data.unlock?.best_imprint ?? 0;
-        const threshold = data.unlock?.threshold ?? 25;
-        if (cancelled) return;
-        setStations((current) => current.map((station) => {
-          if (station.id !== 'mining_pit') return station;
-          return {
-            ...station,
-            route: '/mining',
-            locked: !unlocked,
-            unlockHint: unlocked ? undefined : 'Reach 25 imprint with any companion',
-            progressLabel: unlocked ? undefined : `Best: ${best}/${threshold}`,
-          };
-        }));
-      } catch {
-        // Keep the pit locked until status can be read.
-      }
-    };
 
     const loadWorldStatus = async () => {
       try {
@@ -166,7 +128,6 @@ export function MapView() {
       }
     };
 
-    void loadMiningStatus();
     void loadWorldStatus();
     return () => {
       cancelled = true;

@@ -20,7 +20,6 @@
   
   /* Legacy mappings (for backward compatibility) */
   --color-teal-dark: var(--color-teal);
-  --color-purple: var(--color-emerald);
   
   /* Semantic */
   --color-text: var(--text);
@@ -32,65 +31,6 @@
   --color-success: var(--ok);
   --color-danger: var(--danger);
   --color-text-secondary: var(--text-dim);
-  
-  /* Region Palette — creature region colors */
-  --region-red: #FF0000;
-  --region-blue: #0000FF;
-  --region-green: #00FF00;
-  --region-yellow: #FFFF00;
-  --region-cyan: #00FFFF;
-  --region-magenta: #FF00FF;
-  --region-light-green: #C0FFBA;
-  --region-light-grey: #C8CACA;
-  --region-light-brown: #786759;
-  --region-light-orange: #FFB46C;
-  --region-light-yellow: #FFFA8A;
-  --region-light-red: #FF756C;
-  --region-dark-grey: #7B7B7B;
-  --region-black: #3B3B3B;
-  --region-brown: #593A2A;
-  --region-dark-green: #224900;
-  --region-dark-red: #812118;
-  --region-white: #FFFFFF;
-  --region-forest: #006C00;
-  --region-hunter: #006600;
-  --region-emerald: #00B200;
-  --region-spring: #00FF7F;
-  --region-turquoise: #00C5AB;
-  --region-teal: #14849C;
-  --region-cyan-full: #00FFFF;
-  --region-glacial: #ACEAFF;
-  --region-ocean: #54A5A5;
-  --region-sapphire: #0059B2;
-  --region-azures: #007EFF;
-  --region-baby-blue: #72B8FF;
-  --region-cotton-candy: #FFBEFF;
-  --region-orchid: #D88CD8;
-  --region-gold: #FFBF00;
-  --region-tangerine: #FFA328;
-  --region-peach: #FFA73A;
-  --region-cantaloupe: #FFB872;
-  --region-salmon: #FFBEBE;
-  --region-latte: #D8B28C;
-  --region-dirt: #A57B54;
-  --region-tan: #CBB166;
-  --region-sand: #E6C872;
-  --region-parchment: #FFEFBE;
-  --region-mud: #423726;
-  --region-bark: #594828;
-  --region-leather: #98813F;
-  --region-camel: #B29B59;
-  --region-cream: #F5F5DB;
-  --region-actual-black: #171717;
-  --region-shadow: #363636;
-  --region-charcoal: #4E4E4E;
-  --region-gunmetal: #666666;
-  --region-slate: #7F7F7F;
-  --region-steel: #989898;
-  --region-silver: #CBCBCB;
-  --region-wisp: #E6E6E6;
-  --region-near-white: #EDEDED;
-  --region-near-black: #515151;
 }
 
 @font-face {
@@ -1222,9 +1162,9 @@ body::before {
   margin-top: 1rem;
   padding: 0.85rem 1rem;
   border-radius: 12px;
-  background: rgba(26, 62, 42, 0.95);
-  border: 1px solid var(--color-patina);
-  color: var(--color-gold);
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  color: var(--action);
   font-weight: 600;
   text-align: center;
 }
@@ -1248,8 +1188,8 @@ body::before {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 28, 20, 0.82);
-  color: var(--color-gold);
+  background: var(--scrim);
+  color: var(--action);
   font-weight: 700;
   border-radius: 12px;
   z-index: 2;
@@ -1259,9 +1199,9 @@ body::before {
   margin-top: 1rem;
   padding: 0.85rem 1rem;
   border-radius: 12px;
-  background: rgba(26, 62, 42, 0.95);
-  border: 1px solid var(--color-patina);
-  color: var(--color-stone);
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  color: var(--text);
 }
 
 .minigame-submit-error p {
@@ -1481,7 +1421,7 @@ body::before {
 }
 
 .meter-fill.risk {
-  background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000);
+  background: linear-gradient(90deg, var(--ok), var(--warn), var(--danger));
 }
 
 .lock-overlay {
@@ -3033,7 +2973,7 @@ select {
 }
 
 .maturation-bar .meter-fill {
-  background: linear-gradient(90deg, #00c853, #64dd17);
+  background: linear-gradient(90deg, var(--accent-press), var(--accent-hover));
 }
 /* Sex Tag */
 .sex-tag {
@@ -3197,7 +3137,7 @@ select {
 }
 
 .reward-popup {
-  background: linear-gradient(135deg, #0a2a3a 0%, #0d1b2a 100%);
+  background: var(--panel-bg);
   border: 2px solid var(--color-cyan);
   border-radius: 16px;
   padding: 2rem;
@@ -3261,43 +3201,6 @@ select {
   color: var(--color-gold);
 }
 
-.mining-view {
-  padding: 1rem;
-}
-
-.mining-kicker {
-  color: var(--color-patina);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 0.8rem;
-  margin-bottom: 1rem;
-}
-
-.mining-locked {
-  background: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: 16px;
-  padding: 1.5rem;
-  text-align: center;
-}
-
-.mining-lock-title {
-  color: var(--color-stone);
-  font-size: 1.05rem;
-  margin-bottom: 0.5rem;
-}
-
-.mining-progress {
-  color: var(--color-gold);
-  font-weight: 700;
-  font-size: 1.25rem;
-}
-
-.mining-best-name {
-  color: var(--color-text-muted);
-  margin-top: 0.35rem;
-}
-
 .miner-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -3342,42 +3245,6 @@ select {
   color: var(--color-gold);
   font-size: 0.75rem;
   font-weight: 600;
-}
-
-.mining-cooldown {
-  text-align: center;
-  margin-bottom: 0.75rem;
-  color: var(--color-text-muted);
-}
-
-.mining-cooldown.active {
-  color: var(--color-gold);
-  font-weight: 700;
-}
-
-.mining-start {
-  display: block;
-  margin: 0 auto;
-}
-
-.mining-play {
-  text-align: center;
-}
-
-.mining-tier {
-  color: var(--color-stone);
-  margin-bottom: 0.75rem;
-}
-
-.mining-rarity {
-  color: var(--color-text-muted);
-  font-style: normal;
-  font-size: 0.8rem;
-  text-transform: capitalize;
-}
-
-.mining-rewards-panel .miner-bonus {
-  margin-bottom: 1rem;
 }
 
 .inventory-group {
