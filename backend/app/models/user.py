@@ -27,3 +27,4 @@ class User(Base):
     care_action_count: Mapped[int] = mapped_column(Integer, default=0)
     egg_pull_count_today: Mapped[int] = mapped_column(Integer, default=0)
     last_egg_pull_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    equipped_tool_tier: Mapped[str | None] = mapped_column(String(32), nullable=True)

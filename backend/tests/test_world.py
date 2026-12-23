@@ -1018,3 +1018,126 @@ async def test_buried_vein_respects_metal_tool_and_uncapped_daily_harvests(schem
     quantities = await _quantities(capped.id)
     assert quantities.get("tool_metal_pickaxe") == 1
     assert quantities.get("mycelial_geode", 0) >= 2
+
+
+async def _equipped_tier(user_id: str) -> str | None:
+    async with AsyncSessionLocal() as session:
+        user = await session.get(User, user_id)
+        return None if user is None else user.equipped_tool_tier
+
+
+async def _redis_delete(key: str) -> None:
+    client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+    try:
+        await client.delete(key)
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_equip_persists_tool_tier_in_postgres_when_redis_is_cleared(schema_ready):
+    user = await _create_user()
+    await _create_companion(user.id)
+    await _grant_items(user.id, {"tool_metal_pickaxe": 1, "tool_tek_pickaxe": 1})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        equipped = await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"tool_tier": "metal"},
+        )
+        assert await _equipped_tier(user.id) == "metal"
+        await _redis_delete(world_service.tool_tier_key(user.id))
+        state = await client.get("/api/world/state", headers=headers)
+        stone = await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"tool_tier": "stone"},
+        )
+        await _redis_delete(world_service.tool_tier_key(user.id))
+        after_stone = await client.get("/api/world/state", headers=headers)
+
+    assert equipped.status_code == 200, equipped.text
+    assert state.status_code == 200, state.text
+    assert state.json()["tool_tier"] == "metal"
+    assert stone.status_code == 200, stone.text
+    assert after_stone.json()["tool_tier"] == "stone"
+    assert await _equipped_tier(user.id) == "stone"
+    assert await _redis_get(world_service.tool_tier_key(user.id)) is None
+
+
+@pytest.mark.asyncio
+async def test_dodo_satchel_bonus_requires_dodo_companion_uuid(schema_ready, monkeypatch):
+    rolls = iter([0.05, 0.05])
+    monkeypatch.setattr(world_service.random, "random", lambda: next(rolls, 0.99))
+    monkeypatch.setattr(world_service.random, "randint", lambda a, _b: a)
+
+    user = await _create_user()
+    raptor = await _create_companion(user.id, species="raptor", name="Scout", imprint_level=40)
+    dodo = await _create_companion(user.id, species="dodo", name="Pip", imprint_level=30)
+    await _grant_items(user.id, {"gear_dodo_satchel": 1})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        switched = await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"companion": "dodo"},
+        )
+        state = await client.get("/api/world/state", headers=headers)
+        raptor_harvest = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(str(raptor.uuid), node_id="se_stone_02"),
+        )
+        dodo_harvest = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(str(dodo.uuid), node_id="se_stone_03"),
+        )
+        unowned = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(str(uuid4()), node_id="se_stone_04"),
+        )
+
+    assert switched.status_code == 200, switched.text
+    body = state.json()
+    assert body["active_field_companion"] == "dodo"
+    assert body["active_companion"]["uuid"] == str(dodo.uuid)
+    assert body["field_companions"]["dodo"]["uuid"] == str(dodo.uuid)
+    assert body["pickup_radius_bonus_m"] == 3
+    assert raptor_harvest.status_code == 200, raptor_harvest.text
+    assert raptor_harvest.json()["dust_gained"] == 0
+    assert raptor_harvest.json()["bonus_roll"] is None
+    assert dodo_harvest.status_code == 200, dodo_harvest.text
+    assert dodo_harvest.json()["dust_gained"] == 2
+    assert dodo_harvest.json()["bonus_roll"]["kind"] == "dodo_dust"
+    assert unowned.status_code == 403, unowned.text
+    assert "owned" in unowned.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_satchel_pickup_radius_follows_active_dodo_field_companion(schema_ready):
+    user = await _create_user()
+    await _create_companion(user.id, species="dodo", name="Pip")
+    await _create_companion(user.id, species="parasaur", name="Echo")
+    await _grant_items(user.id, {"gear_dodo_satchel": 1, "tool_tek_pickaxe": 1})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        dodo_state = await client.get("/api/world/state", headers=headers)
+        await client.post(
+            "/api/world/equip",
+            headers=headers,
+            json={"companion": "parasaur"},
+        )
+        parasaur_state = await client.get("/api/world/state", headers=headers)
+
+    assert dodo_state.json()["pickup_radius_bonus_m"] == 3
+    assert dodo_state.json()["tek_magnet_m"] == 2.75
+    assert parasaur_state.json()["active_field_companion"] == "parasaur"
+    assert parasaur_state.json()["pickup_radius_bonus_m"] == 0
+    assert parasaur_state.json()["tek_magnet_m"] == 2.75
+    assert parasaur_state.json()["field_companions"]["parasaur"]["species"] == "parasaur"

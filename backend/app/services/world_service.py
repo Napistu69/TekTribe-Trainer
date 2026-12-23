@@ -18,7 +18,8 @@ from app.models import Companion, CurrencyLedger, InventoryItem
 from app.services.currency_service import award_dust_in_session, award_shards_in_session
 from app.services.forge_service import (
     GEAR_ITEM_IDS,
-    highest_unlocked_tier,
+    persist_equipped_tool_tier,
+    resolve_equipped_tool_tier,
     tool_tier_key,
     unlocked_tool_tiers,
 )
@@ -237,6 +238,26 @@ def _pick_active_companion(
     )
 
 
+def _best_species_companion(
+    companions: list[Companion],
+    species: str,
+) -> Companion | None:
+    key = (species or "").strip().lower()
+    matches = [
+        companion
+        for companion in companions
+        if (companion.species or "").strip().lower() == key
+    ]
+    if not matches:
+        return None
+    idle = [companion for companion in matches if not _on_expedition(companion)]
+    pool = idle or matches
+    return max(
+        pool,
+        key=lambda companion: (companion.imprint_level or 0, str(companion.uuid)),
+    )
+
+
 def _companion_payload(companion: Companion | None) -> dict | None:
     if companion is None:
         return None
@@ -327,17 +348,12 @@ def tools_payload(owned: dict[str, int]) -> list[dict]:
     ]
 
 
-async def resolve_tool_tier(user_id: str, owned: dict[str, int]) -> str:
-    unlocked = unlocked_tool_tiers(owned)
-    fallback = highest_unlocked_tier(owned)
-    client = _redis()
-    try:
-        stored = await client.get(tool_tier_key(user_id))
-    finally:
-        await client.aclose()
-    if stored in unlocked:
-        return stored
-    return fallback
+async def resolve_tool_tier(
+    user_id: str,
+    owned: dict[str, int],
+    db: AsyncSession | None = None,
+) -> str:
+    return await resolve_equipped_tool_tier(user_id, owned, db)
 
 
 async def resolve_field_companion(user_id: str) -> str:
@@ -374,12 +390,16 @@ async def get_world_state(
     requested = None
     if companion_uuid:
         requested = await _find_owned_companion(db, user_id, str(companion_uuid))
-    active = _pick_active_companion(companions, requested)
 
     owned = await load_inventory_quantities(db, user_id)
-    tool_tier = await resolve_tool_tier(user_id, owned)
+    tool_tier = await resolve_tool_tier(user_id, owned, db)
     field_companion = await resolve_field_companion(user_id)
+    field_dodo = _best_species_companion(companions, "dodo")
+    field_parasaur = _best_species_companion(companions, "parasaur")
+    matched_field = field_dodo if field_companion == "dodo" else field_parasaur
+    active = requested or matched_field or _pick_active_companion(companions, None)
     gear = equipped_gear_ids(owned)
+    satchel_active = "gear_dodo_satchel" in gear and field_companion == "dodo"
 
     client = _redis()
     try:
@@ -420,10 +440,14 @@ async def get_world_state(
         "equipped_gear": gear,
         "parasaur_sonar": sonar,
         "sonar": sonar,
-        "pickup_radius_bonus_m": 3 if "gear_dodo_satchel" in gear else 0,
+        "pickup_radius_bonus_m": 3 if satchel_active else 0,
         "tek_magnet_m": 2.75 if tool_tier == "tek" else 0,
         "active_companion": _companion_payload(active),
         "active_field_companion": field_companion,
+        "field_companions": {
+            "dodo": _companion_payload(field_dodo),
+            "parasaur": _companion_payload(field_parasaur),
+        },
         "active_guide": {"guide_id": "overseer", "glb": None},
         "nodes": nodes,
         "daily": _daily_payload(used),
@@ -436,11 +460,7 @@ async def equip_tool(db: AsyncSession, user_id: str, tool_tier: str) -> dict:
     owned = await load_inventory_quantities(db, user_id)
     if tool_tier not in unlocked_tool_tiers(owned):
         raise WorldError(403, "That pickaxe tier is locked")
-    client = _redis()
-    try:
-        await client.set(tool_tier_key(user_id), tool_tier)
-    finally:
-        await client.aclose()
+    await persist_equipped_tool_tier(user_id, tool_tier, db)
     return {"success": True, "tool_tier": tool_tier}
 
 
@@ -645,7 +665,7 @@ async def harvest_node(
 
     node = NODE_MAP[node_id]
     owned = await load_inventory_quantities(db, user_id)
-    tool_tier = await resolve_tool_tier(user_id, owned)
+    tool_tier = await resolve_tool_tier(user_id, owned, db)
 
     client = _redis()
     try:
@@ -682,6 +702,8 @@ async def harvest_node(
         if not isinstance(companion_uuid, str):
             raise WorldError(400, "companion_uuid must be a string")
         companion = await _find_owned_companion(db, user_id, companion_uuid)
+        if companion is None:
+            raise WorldError(403, "Companion not owned")
 
     assist_credit = 0
     if companion_assisting:

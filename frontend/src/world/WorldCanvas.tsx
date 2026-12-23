@@ -32,6 +32,9 @@ interface WorldCanvasProps {
   hitstop: boolean;
   shatterNode: string | null;
   magnetFrom: Vec2 | null;
+  pickupRadiusM: number;
+  satchelPull: boolean;
+  tekMagnet: boolean;
   scanning: boolean;
   scanOrigin: Vec2;
   scanAge: number;

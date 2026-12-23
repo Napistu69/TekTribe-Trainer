@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal
-from app.models import CurrencyLedger, InventoryItem
+from app.models import CurrencyLedger, InventoryItem, User
 from app.services.currency_service import _append_transaction, _new_ledger
 
 BLUEPRINTS_PATH = os.path.join(os.path.dirname(__file__), "..", "data", "forge_blueprints.json")
@@ -250,24 +250,80 @@ async def _inventory_quantities(session, user_id: str) -> dict[str, int]:
     return {row.item_id: int(row.quantity or 0) for row in result.scalars().all()}
 
 
-async def _equipped_tool_tier(user_id: str, owned: dict[str, int]) -> str:
-    fallback = highest_unlocked_tier(owned)
+async def _postgres_tool_tier(user_id: str, session=None) -> str | None:
+    if session is not None:
+        user = await session.get(User, user_id)
+        stored = getattr(user, "equipped_tool_tier", None) if user is not None else None
+    else:
+        async with AsyncSessionLocal() as owned_session:
+            user = await owned_session.get(User, user_id)
+            stored = getattr(user, "equipped_tool_tier", None) if user is not None else None
+    if isinstance(stored, str) and stored in {"stone", "metal", "tek"}:
+        return stored
+    return None
+
+
+async def _redis_tool_tier(user_id: str) -> str | None:
     client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
     try:
         stored = await client.get(tool_tier_key(user_id))
     finally:
         await client.aclose()
-    if stored in unlocked_tool_tiers(owned):
+    if isinstance(stored, str) and stored:
         return stored
+    return None
+
+
+async def resolve_equipped_tool_tier(
+    user_id: str,
+    owned: dict[str, int],
+    session=None,
+) -> str:
+    """Read Postgres first, then Redis, then the best owned pickaxe."""
+    unlocked = unlocked_tool_tiers(owned)
+    fallback = highest_unlocked_tier(owned)
+    postgres_tier = await _postgres_tool_tier(user_id, session)
+    if postgres_tier in unlocked:
+        return postgres_tier
+    redis_tier = await _redis_tool_tier(user_id)
+    if redis_tier in unlocked:
+        return redis_tier
     return fallback
 
 
-async def _set_equipped_tool_tier(user_id: str, tier: str) -> None:
+async def persist_equipped_tool_tier(
+    user_id: str,
+    tier: str,
+    session=None,
+) -> None:
+    """Write the equipped pickaxe tier to Postgres and Redis."""
+    async def _write(owned_session, *, commit: bool) -> None:
+        user = await owned_session.get(User, user_id)
+        if user is None:
+            return
+        user.equipped_tool_tier = tier
+        if commit:
+            await owned_session.commit()
+
+    if session is not None:
+        await _write(session, commit=True)
+    else:
+        async with AsyncSessionLocal() as owned_session:
+            await _write(owned_session, commit=True)
+
     client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
     try:
         await client.set(tool_tier_key(user_id), tier)
     finally:
         await client.aclose()
+
+
+async def _equipped_tool_tier(user_id: str, owned: dict[str, int]) -> str:
+    return await resolve_equipped_tool_tier(user_id, owned)
+
+
+async def _set_equipped_tool_tier(user_id: str, tier: str) -> None:
+    await persist_equipped_tool_tier(user_id, tier)
 
 
 def _ingredient_owned(
@@ -286,6 +342,7 @@ async def get_blueprints(user_id: str) -> dict:
         owned = await _inventory_quantities(session, user_id)
         ledger = await session.get(CurrencyLedger, user_id)
         balances = _balances_payload(ledger)
+        equipped_tier = await resolve_equipped_tool_tier(user_id, owned, session)
 
     blueprints = []
     for blueprint in FORGE_BLUEPRINTS:
@@ -319,7 +376,7 @@ async def get_blueprints(user_id: str) -> dict:
     return {
         "blueprints": blueprints,
         "balances": balances,
-        "equipped_tool_tier": await _equipped_tool_tier(user_id, owned),
+        "equipped_tool_tier": equipped_tier,
     }
 
 
@@ -418,12 +475,21 @@ async def craft_blueprint(user_id: str, blueprint_id: str) -> dict:
             })
             balances = _balances_payload(ledger)
             equipped_tier = highest_unlocked_tier(owned)
+            if blueprint.get("category") == "pickaxe" and blueprint.get("tier"):
+                equipped_tier = blueprint["tier"]
+                user = await session.get(User, user_id)
+                if user is not None:
+                    user.equipped_tool_tier = equipped_tier
 
         # session.begin() commits here.
 
     if blueprint.get("category") == "pickaxe" and blueprint.get("tier"):
         equipped_tier = blueprint["tier"]
-        await _set_equipped_tool_tier(user_id, equipped_tier)
+        client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+        try:
+            await client.set(tool_tier_key(user_id), equipped_tier)
+        finally:
+            await client.aclose()
     else:
         equipped_tier = await _equipped_tool_tier(user_id, owned)
 

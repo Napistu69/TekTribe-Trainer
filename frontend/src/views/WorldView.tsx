@@ -21,9 +21,12 @@ import {
 } from '../world/cameraMode';
 import { pickOverseerScanLine, type OverseerScanBucket } from '../world/overseerScanLines';
 import {
+  EXPECTED_YIELD_MIN,
   TIER_FEEL,
   TIER_TOO_LOW,
   TOOL_RANK,
+  effectivePickupRadiusM,
+  harvestCompanionUuid,
   type FieldCompanion,
   type HarvestResult,
   type SonarResult,
@@ -101,6 +104,8 @@ export default function WorldView() {
   const [hitstop, setHitstop] = useState(false);
   const [shatterNode, setShatterNode] = useState<string | null>(null);
   const [magnetFrom, setMagnetFrom] = useState<Vec2 | null>(null);
+  const [pickupCue, setPickupCue] = useState<string | null>(null);
+  const [yieldFx, setYieldFx] = useState<{ text: string; burst: boolean } | null>(null);
   const [tierCallout, setTierCallout] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanOrigin, setScanOrigin] = useState<Vec2>({ x: 0, z: 0 });
@@ -262,7 +267,8 @@ export default function WorldView() {
   }, [showGuideLine, state]);
 
   const submitHarvest = useCallback(async (node: WorldNode, strikeCount: number, elapsed: number, dodoAssist: boolean) => {
-    if (!sessionToken || !state?.active_companion) return;
+    const companionUuid = state ? harvestCompanionUuid(state) : null;
+    if (!sessionToken || !state || !companionUuid) return;
     harvestLock.current = true;
     try {
       const response = await fetch(apiUrl('/api/world/harvest'), {
@@ -274,7 +280,7 @@ export default function WorldView() {
         body: JSON.stringify({
           zone_id: state.zone_id,
           node_id: node.node_id,
-          companion_uuid: state.active_companion.uuid,
+          companion_uuid: companionUuid,
           strikes: strikeCount,
           companion_assisting: dodoAssist,
           client_elapsed_ms: Math.round(elapsed),
@@ -307,16 +313,29 @@ export default function WorldView() {
       }
       setDepleted((current) => new Set(current).add(node.node_id));
       setShatterNode(node.node_id);
-      if ((result.tool_tier ?? state.tool_tier) === 'tek') {
+      const pickupRadius = effectivePickupRadiusM(
+        state.pickup_radius_bonus_m ?? 0,
+        state.tek_magnet_m ?? 0,
+      );
+      const nodeDistance = distance(avatarRef.current, node);
+      if (nodeDistance <= pickupRadius) {
         setMagnetFrom({ x: node.x, z: node.z });
+        const cues = [
+          (state.pickup_radius_bonus_m ?? 0) > 0 ? 'Satchel pull' : null,
+          (state.tek_magnet_m ?? 0) > 0 ? 'Tek magnet' : null,
+        ].filter(Boolean);
+        if (cues.length > 0) {
+          setPickupCue(cues.join(' · '));
+          window.setTimeout(() => setPickupCue(null), 900);
+        }
         window.setTimeout(() => setMagnetFrom(null), 700);
       }
-      window.setTimeout(() => setShatterNode(null), 420);
+      window.setTimeout(() => setShatterNode(null), 520);
       respawnUntil.current[node.node_id] = Date.now() + result.respawn_in * 1000;
       if (window.__tektribeWorld) window.__tektribeWorld.lastHarvest = result;
       if (dodoAssist) {
         showGuideLine('dodo');
-      } else if ((state.active_companion.species || '').toLowerCase() === 'ankylo') {
+      } else if ((state.active_companion?.species || '').toLowerCase() === 'ankylo') {
         showGuideLine('ankylo');
       }
       void refreshState();
@@ -485,10 +504,13 @@ export default function WorldView() {
 
       harvestStarted.current = performance.now();
       let done = 0;
-      const dodoAssist = assistingRef.current && Boolean(state?.active_companion?.has_3d);
+      const field = state?.active_field_companion ?? 'dodo';
+      const fieldDodo = state?.field_companions?.dodo;
+      const dodoAssist = assistingRef.current && field === 'dodo' && Boolean(fieldDodo || state?.active_companion?.has_3d);
       const needed = node.strikes_required;
 
       const feel = TIER_FEEL[state?.tool_tier ?? 'stone'];
+      const expected = EXPECTED_YIELD_MIN[state?.tool_tier ?? 'stone'][node.type];
 
       const finish = () => {
         const elapsed = performance.now() - harvestStarted.current;
@@ -512,6 +534,17 @@ export default function WorldView() {
         else worldAudio.play('sfx_pickaxe_stone');
         window.setTimeout(() => setHitstop(false), feel.hitstopMs);
         window.setTimeout(() => setSwing(0), Math.max(180, feel.swingMs * 0.45));
+        if (expected) {
+          const earlier = Math.max(1, needed - 1);
+          if (finalHit) {
+            const burst = Math.max(1, Math.round(expected.min * 0.4));
+            setYieldFx({ text: `Shatter · ~${burst} ${expected.name}`, burst: true });
+          } else {
+            const share = Math.max(1, Math.round((expected.min * 0.6) / earlier));
+            setYieldFx({ text: `~${share} ${expected.name}`, burst: false });
+          }
+          window.setTimeout(() => setYieldFx(null), finalHit ? 900 : 520);
+        }
         if (finalHit) {
           setShatterNode(node.node_id);
           finish();
@@ -848,6 +881,9 @@ export default function WorldView() {
         hitstop={hitstop}
         shatterNode={shatterNode}
         magnetFrom={magnetFrom}
+        pickupRadiusM={effectivePickupRadiusM(state.pickup_radius_bonus_m ?? 0, state.tek_magnet_m ?? 0)}
+        satchelPull={(state.pickup_radius_bonus_m ?? 0) > 0}
+        tekMagnet={(state.tek_magnet_m ?? 0) > 0}
         scanning={scanning}
         scanOrigin={scanOrigin}
         scanAge={scanAge}
@@ -942,6 +978,16 @@ export default function WorldView() {
 
       {tierCallout && (
         <div className="world-tier-callout" role="status">{tierCallout}</div>
+      )}
+
+      {yieldFx && (
+        <div className={`world-yield-fx${yieldFx.burst ? ' is-burst' : ''}`} role="status">
+          {yieldFx.text}
+        </div>
+      )}
+
+      {pickupCue && (
+        <div className="world-pickup-cue" role="status">{pickupCue}</div>
       )}
 
       <div className="world-toasts">

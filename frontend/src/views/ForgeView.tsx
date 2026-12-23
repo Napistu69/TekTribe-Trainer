@@ -30,6 +30,18 @@ interface BlueprintResponse {
   equipped_tool_tier: string;
 }
 
+const STONE_PICKAXE: Blueprint = {
+  id: 'tool_stone_pickaxe',
+  name: 'Stone Pickaxe',
+  category: 'pickaxe',
+  description: 'The starter pick every survivor carries onto Stonecrest Edge.',
+  effect_summary: 'Always owned. Breaks Stone Outcrops and Copper Veins on a 3-hit cadence.',
+  ingredients: [],
+  owned: true,
+  can_craft: false,
+  tier: 'stone',
+};
+
 function apiUrl(path: string): string {
   return `${import.meta.env.VITE_API_URL}${path}`;
 }
@@ -43,13 +55,17 @@ function BlueprintCard({
   equippedTier,
   busy,
   onCraft,
+  onEquip,
 }: {
   blueprint: Blueprint;
   equippedTier: string;
   busy: boolean;
   onCraft: (id: string) => void;
+  onEquip: (tier: string) => void;
 }) {
-  const equipped = blueprint.category === 'pickaxe' && blueprint.tier === equippedTier && blueprint.owned;
+  const isPickaxe = blueprint.category === 'pickaxe' && Boolean(blueprint.tier);
+  const equipped = isPickaxe && blueprint.tier === equippedTier && blueprint.owned;
+  const canEquip = isPickaxe && blueprint.owned && !equipped;
   return (
     <article className={`forge-blueprint-card ${blueprint.owned ? 'is-owned' : ''}`}>
       <header>
@@ -59,24 +75,38 @@ function BlueprintCard({
         )}
       </header>
       <p className="forge-effect">{blueprint.effect_summary}</p>
-      <ul className="forge-ingredient-pills">
-        {blueprint.ingredients.map((ingredient) => {
-          const ready = ingredient.owned >= ingredient.required;
-          return (
-            <li key={`${blueprint.id}-${ingredient.id}`} className={ready ? 'is-ready' : 'is-short'}>
-              {ingredient.name} {ingredient.owned}/{ingredient.required}
-            </li>
-          );
-        })}
-      </ul>
-      <button
-        type="button"
-        className="btn-primary forge-craft-btn"
-        disabled={blueprint.owned || !blueprint.can_craft || busy}
-        onClick={() => onCraft(blueprint.id)}
-      >
-        {blueprint.owned ? (equipped ? 'Equipped' : 'Owned') : 'Craft'}
-      </button>
+      {blueprint.ingredients.length > 0 && (
+        <ul className="forge-ingredient-pills">
+          {blueprint.ingredients.map((ingredient) => {
+            const ready = ingredient.owned >= ingredient.required;
+            return (
+              <li key={`${blueprint.id}-${ingredient.id}`} className={ready ? 'is-ready' : 'is-short'}>
+                {ingredient.name} {ingredient.owned}/{ingredient.required}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {blueprint.id !== 'tool_stone_pickaxe' && (
+        <button
+          type="button"
+          className="btn-primary forge-craft-btn"
+          disabled={blueprint.owned || !blueprint.can_craft || busy}
+          onClick={() => onCraft(blueprint.id)}
+        >
+          {blueprint.owned ? (equipped ? 'Equipped' : 'Owned') : 'Craft'}
+        </button>
+      )}
+      {canEquip && blueprint.tier && (
+        <button
+          type="button"
+          className="btn-primary forge-equip-btn"
+          disabled={busy}
+          onClick={() => onEquip(blueprint.tier as string)}
+        >
+          {busy ? 'Equipping…' : 'Equip'}
+        </button>
+      )}
     </article>
   );
 }
@@ -142,6 +172,11 @@ export function ForgeView() {
         worldAudio.play('forge_craft_gear');
       }
       if (body.balances) setBalance(body.balances);
+      if (typeof body.equipped_tool_tier === 'string') {
+        setData((current) => (
+          current ? { ...current, equipped_tool_tier: body.equipped_tool_tier } : current
+        ));
+      }
       await refresh();
     } catch {
       setBanner('Craft failed');
@@ -150,8 +185,41 @@ export function ForgeView() {
     }
   };
 
+  const equip = async (tier: string) => {
+    if (!sessionToken) return;
+    worldAudio.unlock();
+    setBusyId(`equip:${tier}`);
+    setBanner(null);
+    try {
+      const response = await fetch(apiUrl('/api/world/equip'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ tool_tier: tier }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof body.detail === 'string' ? body.detail : 'Could not equip that pickaxe';
+        setBanner(detail);
+        return;
+      }
+      worldAudio.play('tool_equip');
+      setData((current) => (
+        current ? { ...current, equipped_tool_tier: tier } : current
+      ));
+      setBanner(`Equipped ${tier} pickaxe`);
+      await refresh();
+    } catch {
+      setBanner('Could not equip that pickaxe');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const pickaxes = useMemo(
-    () => data?.blueprints.filter((item) => item.category === 'pickaxe') ?? [],
+    () => [STONE_PICKAXE, ...(data?.blueprints.filter((item) => item.category === 'pickaxe') ?? [])],
     [data],
   );
   const gear = useMemo(
@@ -187,6 +255,7 @@ export function ForgeView() {
                   equippedTier={data.equipped_tool_tier}
                   busy={busyId !== null}
                   onCraft={(id) => void craft(id)}
+                  onEquip={(tier) => void equip(tier)}
                 />
               ))}
             </div>
@@ -202,6 +271,7 @@ export function ForgeView() {
                   equippedTier={data.equipped_tool_tier}
                   busy={busyId !== null}
                   onCraft={(id) => void craft(id)}
+                  onEquip={(tier) => void equip(tier)}
                 />
               ))}
             </div>

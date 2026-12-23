@@ -80,6 +80,10 @@ export interface WorldState {
   tek_magnet_m?: number;
   active_companion: WorldCompanion | null;
   active_field_companion?: FieldCompanion;
+  field_companions?: {
+    dodo: WorldCompanion | null;
+    parasaur: WorldCompanion | null;
+  };
   active_guide: { guide_id: string; glb: string | null };
   nodes: WorldNode[];
   daily: WorldDaily;
@@ -133,6 +137,43 @@ export const TOOL_RANK: Record<ToolTier, number> = {
   metal: 2,
   tek: 3,
 };
+
+export const BASE_PICKUP_RADIUS_M = 2;
+
+export const EXPECTED_YIELD_MIN: Record<ToolTier, Partial<Record<NodeType, { name: string; min: number }>>> = {
+  stone: {
+    stone_outcrop: { name: 'Stone Chip', min: 4 },
+    copper_vein: { name: 'Copper Ore', min: 1 },
+  },
+  metal: {
+    stone_outcrop: { name: 'Stone Chip', min: 8 },
+    copper_vein: { name: 'Copper Ore', min: 5 },
+    stonecrest_crystal: { name: 'Stonecrest Crystal', min: 4 },
+    mycelial_geode: { name: 'Mycelial Geode', min: 2 },
+  },
+  tek: {
+    stone_outcrop: { name: 'Stone Chip', min: 12 },
+    copper_vein: { name: 'Copper Ore', min: 9 },
+    stonecrest_crystal: { name: 'Stonecrest Crystal', min: 8 },
+    mycelial_geode: { name: 'Mycelial Geode', min: 5 },
+  },
+};
+
+export function effectivePickupRadiusM(
+  pickupBonusM = 0,
+  tekMagnetM = 0,
+): number {
+  return BASE_PICKUP_RADIUS_M + Math.max(0, pickupBonusM) + Math.max(0, tekMagnetM);
+}
+
+export function harvestCompanionUuid(state: WorldState): string | null {
+  const field = state.active_field_companion ?? 'dodo';
+  const matched = state.field_companions?.[field];
+  if (matched?.uuid) return matched.uuid;
+  const active = state.active_companion;
+  if (active && (active.species || '').toLowerCase() === field) return active.uuid;
+  return active?.uuid ?? null;
+}
 
 export const NODE_GLB: Record<NodeType, string> = {
   stone_outcrop: '/assets/3d/nodes/node_stone_chip_v01.glb',

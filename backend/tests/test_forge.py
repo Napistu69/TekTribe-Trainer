@@ -560,3 +560,42 @@ async def test_craft_companion_gear_and_reject_unknown_or_unauth(schema_ready):
     ledger = await _ledger(user.id)
     assert ledger is not None
     assert ledger.dust_balance == 0
+
+
+async def _equipped_tier(user_id: str) -> str | None:
+    async with AsyncSessionLocal() as session:
+        user = await session.get(User, user_id)
+        return None if user is None else user.equipped_tool_tier
+
+
+async def _redis_delete(key: str) -> None:
+    client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+    try:
+        await client.delete(key)
+    finally:
+        await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_craft_pickaxe_persists_equipped_tier_in_postgres(schema_ready):
+    user = await _create_user(dust=20)
+    await _grant_items(user.id, {"stone_chip": 12, "copper_ore": 8})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        crafted = await client.post(
+            "/api/forge/craft",
+            headers=headers,
+            json={"blueprint_id": "tool_metal_pickaxe"},
+        )
+
+    assert crafted.status_code == 200, crafted.text
+    assert crafted.json()["equipped_tool_tier"] == "metal"
+    assert await _equipped_tier(user.id) == "metal"
+    assert await _redis_get(forge_service.tool_tier_key(user.id)) == "metal"
+
+    await _redis_delete(forge_service.tool_tier_key(user.id))
+    async with await _client() as client:
+        blueprints = await client.get("/api/forge/blueprints", headers=headers)
+    assert blueprints.status_code == 200, blueprints.text
+    assert blueprints.json()["equipped_tool_tier"] == "metal"

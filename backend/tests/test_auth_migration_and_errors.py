@@ -13,8 +13,10 @@ from app.core.database import get_db
 from app.main import app, global_exception_handler
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "c8e1f4a2b6d0"
-PARENT_REVISION = "b7c1d2e3f4a5"
+HEAD_REVISION = "d4e8a1c7b3f2"
+PARENT_REVISION = "c8e1f4a2b6d0"
+PASSPORT_REVISION = "c8e1f4a2b6d0"
+PASSPORT_PARENT = "b7c1d2e3f4a5"
 ALLOWED_ORIGIN = "https://tektribe-trainer.pages.dev"
 DISALLOWED_ORIGIN = "https://not-on-the-allowlist.example"
 LEAK = (
@@ -75,15 +77,28 @@ def test_alembic_has_single_head_widening_passport_id():
     upgrade_source = inspect.getsource(revision.module.upgrade)
     downgrade_source = inspect.getsource(revision.module.downgrade)
 
-    assert 'op.alter_column(' in upgrade_source
+    assert "op.add_column(" in upgrade_source
     assert '"users"' in upgrade_source
-    assert '"passport_id"' in upgrade_source
-    assert "existing_type=sa.String(length=255)" in upgrade_source
-    assert "type_=sa.Text()" in upgrade_source
-    assert "existing_nullable=False" in upgrade_source
-    assert "type_=sa.String(length=255)" in downgrade_source
-    assert "sa.Text()" in source
+    assert '"equipped_tool_tier"' in upgrade_source
+    assert "sa.String(length=32)" in upgrade_source
+    assert "nullable=True" in upgrade_source
+    assert "op.drop_column(" in downgrade_source
+    assert '"equipped_tool_tier"' in downgrade_source
     assert revision.module.down_revision == PARENT_REVISION
+
+    passport = script.get_revision(PASSPORT_REVISION)
+    assert passport.down_revision == PASSPORT_PARENT
+    passport_upgrade = inspect.getsource(passport.module.upgrade)
+    passport_downgrade = inspect.getsource(passport.module.downgrade)
+    passport_source = Path(passport.path).read_text(encoding="utf-8")
+    assert 'op.alter_column(' in passport_upgrade
+    assert '"users"' in passport_upgrade
+    assert '"passport_id"' in passport_upgrade
+    assert "existing_type=sa.String(length=255)" in passport_upgrade
+    assert "type_=sa.Text()" in passport_upgrade
+    assert "existing_nullable=False" in passport_upgrade
+    assert "type_=sa.String(length=255)" in passport_downgrade
+    assert "sa.Text()" in passport_source
 
 
 @pytest.fixture
