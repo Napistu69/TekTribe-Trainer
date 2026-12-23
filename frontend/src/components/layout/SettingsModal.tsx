@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
-import { SOUND_MUTE_EVENT, worldAudio } from '../../world/worldAudio';
+import { SOUND_MUTE_EVENT, SOUND_VOLUME_EVENT, worldAudio } from '../../world/worldAudio';
 import { applyTheme, readStoredTheme, THEME_PRESETS, type ThemeKey } from '../../theme/theme';
 
 interface SettingsModalProps {
@@ -12,14 +12,20 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
   const [soundOn, setSoundOn] = useState(() => !worldAudio.isMuted());
+  const [volumePct, setVolumePct] = useState(() => Math.round(worldAudio.getVolume() * 100));
   const [theme, setTheme] = useState<ThemeKey>(() => readStoredTheme());
 
   useEffect(() => {
-    const sync = () => setSoundOn(!worldAudio.isMuted());
+    const sync = () => {
+      setSoundOn(!worldAudio.isMuted());
+      setVolumePct(Math.round(worldAudio.getVolume() * 100));
+    };
     window.addEventListener(SOUND_MUTE_EVENT, sync);
+    window.addEventListener(SOUND_VOLUME_EVENT, sync);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener(SOUND_MUTE_EVENT, sync);
+      window.removeEventListener(SOUND_VOLUME_EVENT, sync);
       window.removeEventListener('storage', sync);
     };
   }, []);
@@ -98,6 +104,26 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
                 }}
               />
               <span className="toggle-slider" />
+            </label>
+          </div>
+          <div className="setting-row volume-row">
+            <span>Master Volume</span>
+            <label className="volume-slider-wrap">
+              <input
+                className="volume-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={volumePct}
+                aria-label="Master volume"
+                onChange={(event) => {
+                  const next = Number(event.target.value);
+                  setVolumePct(next);
+                  worldAudio.setVolume(next / 100);
+                }}
+              />
+              <span className="volume-slider-value">{volumePct}%</span>
             </label>
           </div>
           <div className="setting-row">

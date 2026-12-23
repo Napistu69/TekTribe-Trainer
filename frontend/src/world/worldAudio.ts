@@ -10,7 +10,9 @@ const PACKS = [
 ] as const;
 
 const MUTE_KEY = 'tektribe-sound-muted';
+const VOLUME_KEY = 'tektribe-sound-volume';
 export const SOUND_MUTE_EVENT = 'tektribe-sound-mute';
+export const SOUND_VOLUME_EVENT = 'tektribe-sound-volume';
 const OVERLAP_CUES = new Set(['parasaur_sonar_ping']);
 const AMBIENT_LOOP = 'amb_stonecrest_edge_loop';
 
@@ -46,6 +48,7 @@ export interface WorldAudioDebugState {
   activeSources: number;
   unlocked: boolean;
   muted: boolean;
+  volume: number;
 }
 
 function canPlay(mime: string): boolean {
@@ -77,10 +80,26 @@ function readMuted(): boolean {
   }
 }
 
+function clampVolume(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(1, Math.max(0, value));
+}
+
+function readVolume(): number {
+  try {
+    const raw = window.localStorage.getItem(VOLUME_KEY);
+    if (raw == null || raw === '') return 1;
+    return clampVolume(Number(raw));
+  } catch {
+    return 1;
+  }
+}
+
 class WorldAudio {
   private ctx: AudioContext | null = null;
   private unlocked = false;
   private muted = typeof window !== 'undefined' ? readMuted() : false;
+  private volume = typeof window !== 'undefined' ? readVolume() : 1;
   private manifest: AudioManifest | null = null;
   private buffers = new Map<string, AudioBuffer>();
   private cueDirs = new Map<string, string>();
@@ -89,16 +108,21 @@ class WorldAudio {
   private lastGroupPick = new Map<string, string>();
   private loops = new Map<string, AudioBufferSourceNode>();
   private sources = new Set<AudioBufferSourceNode>();
+  private hatchNodes: AudioScheduledSourceNode[] = [];
   private loading: Promise<void> | null = null;
   private worldActive = false;
   private generation = 0;
 
   constructor() {
     if (typeof window === 'undefined') return;
-    const sync = () => this.applyMuted(readMuted(), false);
+    const sync = () => {
+      this.volume = readVolume();
+      this.applyMuted(readMuted(), false);
+    };
     window.addEventListener(SOUND_MUTE_EVENT, sync);
+    window.addEventListener(SOUND_VOLUME_EVENT, sync);
     window.addEventListener('storage', (event) => {
-      if (event.key === MUTE_KEY || event.key === null) sync();
+      if (event.key === MUTE_KEY || event.key === VOLUME_KEY || event.key === null) sync();
     });
   }
 
@@ -142,6 +166,27 @@ class WorldAudio {
   isMuted(): boolean {
     this.muted = readMuted();
     return this.muted;
+  }
+
+  getVolume(): number {
+    this.volume = readVolume();
+    return this.volume;
+  }
+
+  setVolume(volume: number): void {
+    const next = clampVolume(volume);
+    this.volume = next;
+    try {
+      window.localStorage.setItem(VOLUME_KEY, String(next));
+    } catch {
+      // Ignore storage failures; volume still applies for this session.
+    }
+    this.applyOutputGain(true);
+    try {
+      window.dispatchEvent(new CustomEvent(SOUND_VOLUME_EVENT, { detail: { volume: next } }));
+    } catch {
+      // Event dispatch is best-effort.
+    }
   }
 
   setMuted(muted: boolean): void {
@@ -188,6 +233,100 @@ class WorldAudio {
     this.play('parasaur_sonar_ping');
   }
 
+  stopHatchSfx(): void {
+    this.hatchNodes.forEach((node) => {
+      try {
+        node.stop();
+      } catch {
+        // Already stopped.
+      }
+      try {
+        node.disconnect();
+      } catch {
+        // Already disconnected.
+      }
+    });
+    this.hatchNodes = [];
+  }
+
+  playHatchSfx(): void {
+    if (this.isMuted() || this.getVolume() <= 0) return;
+    if (!this.unlocked) this.unlock();
+    if (!this.ctx) return;
+    this.stopHatchSfx();
+    this.ensureMaster();
+    const ctx = this.ctx;
+    const dest = this.master ?? ctx.destination;
+    const now = ctx.currentTime;
+
+    const crack = ctx.createOscillator();
+    const crackGain = ctx.createGain();
+    crack.type = 'triangle';
+    crack.frequency.setValueAtTime(420, now);
+    crack.frequency.exponentialRampToValueAtTime(90, now + 0.09);
+    crackGain.gain.setValueAtTime(0.0001, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.22, now + 0.012);
+    crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    crack.connect(crackGain);
+    crackGain.connect(dest);
+    crack.start(now);
+    crack.stop(now + 0.12);
+    this.hatchNodes.push(crack);
+
+    const noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.7), ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1;
+
+    const rattle = ctx.createBufferSource();
+    rattle.buffer = noise;
+    const rattleFilter = ctx.createBiquadFilter();
+    rattleFilter.type = 'bandpass';
+    rattleFilter.frequency.value = 1800;
+    rattleFilter.Q.value = 0.8;
+    const rattleGain = ctx.createGain();
+    rattleGain.gain.setValueAtTime(0.0001, now);
+    rattleGain.gain.exponentialRampToValueAtTime(0.16, now + 0.04);
+    rattleGain.gain.exponentialRampToValueAtTime(0.05, now + 0.24);
+    rattleGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    rattle.connect(rattleFilter);
+    rattleFilter.connect(rattleGain);
+    rattleGain.connect(dest);
+    rattle.start(now);
+    rattle.stop(now + 0.32);
+    this.hatchNodes.push(rattle);
+
+    const shatter = ctx.createBufferSource();
+    shatter.buffer = noise;
+    const shatterFilter = ctx.createBiquadFilter();
+    shatterFilter.type = 'lowpass';
+    shatterFilter.frequency.setValueAtTime(3200, now + 0.26);
+    shatterFilter.frequency.exponentialRampToValueAtTime(280, now + 0.78);
+    const shatterGain = ctx.createGain();
+    shatterGain.gain.setValueAtTime(0.0001, now + 0.26);
+    shatterGain.gain.exponentialRampToValueAtTime(0.28, now + 0.29);
+    shatterGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.82);
+    shatter.connect(shatterFilter);
+    shatterFilter.connect(shatterGain);
+    shatterGain.connect(dest);
+    shatter.start(now + 0.26);
+    shatter.stop(now + 0.84);
+    this.hatchNodes.push(shatter);
+
+    const sparkle = ctx.createOscillator();
+    const sparkleGain = ctx.createGain();
+    sparkle.type = 'sine';
+    sparkle.frequency.setValueAtTime(880, now + 0.3);
+    sparkle.frequency.exponentialRampToValueAtTime(1480, now + 0.52);
+    sparkleGain.gain.setValueAtTime(0.0001, now + 0.3);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.08, now + 0.34);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+    sparkle.connect(sparkleGain);
+    sparkleGain.connect(dest);
+    sparkle.start(now + 0.3);
+    sparkle.stop(now + 0.72);
+    this.hatchNodes.push(sparkle);
+  }
+
   getDebugState(): WorldAudioDebugState {
     return {
       worldActive: this.worldActive,
@@ -195,20 +334,45 @@ class WorldAudio {
       activeSources: this.sources.size,
       unlocked: this.unlocked,
       muted: this.isMuted(),
+      volume: this.getVolume(),
     };
+  }
+
+  private outputGain(): number {
+    return this.isMuted() || this.getVolume() <= 0 ? 0 : this.getVolume();
+  }
+
+  private rampGain(param: AudioParam, value: number, smooth: boolean): void {
+    if (!this.ctx || !smooth) {
+      param.value = value;
+      return;
+    }
+    const now = this.ctx.currentTime;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(param.value, now);
+    param.linearRampToValueAtTime(value, now + 0.06);
+  }
+
+  private applyOutputGain(smooth: boolean): void {
+    const gain = this.outputGain();
+    if (this.master) this.rampGain(this.master.gain, gain, smooth);
+    this.buses.forEach((bus) => {
+      this.rampGain(bus.gain, this.isMuted() ? 0 : 1, smooth);
+    });
   }
 
   private applyMuted(muted: boolean, resumeAmbient: boolean): void {
     this.muted = muted;
-    if (this.master) this.master.gain.value = muted ? 0 : 1;
-    this.buses.forEach((gain) => {
-      gain.gain.value = muted ? 0 : 1;
-    });
+    this.applyOutputGain(true);
+    if (!muted && this.getVolume() <= 0) {
+      this.stopHatchSfx();
+    }
     if (muted) {
       this.loops.forEach((source) => this.stopSource(source));
       this.sources.forEach((source) => this.stopSource(source));
       this.loops.clear();
       this.sources.clear();
+      this.stopHatchSfx();
       return;
     }
     if (resumeAmbient && this.worldActive) {
@@ -294,7 +458,7 @@ class WorldAudio {
   private ensureMaster(): void {
     if (!this.ctx || this.master) return;
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.isMuted() ? 0 : 1;
+    this.master.gain.value = this.outputGain();
     this.master.connect(this.ctx.destination);
   }
 

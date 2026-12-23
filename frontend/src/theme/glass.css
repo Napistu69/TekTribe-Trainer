@@ -382,6 +382,11 @@ textarea:focus {
   color: var(--text);
 }
 
+.hatchery-view .egg-card.selected {
+  background: var(--select-bg);
+  color: var(--text);
+}
+
 .theme-picker {
   display: grid;
   grid-template-columns: 1fr 1fr;
