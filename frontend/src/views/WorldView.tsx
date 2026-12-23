@@ -117,6 +117,7 @@ export default function WorldView() {
   const [scanAge, setScanAge] = useState(0);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [companionWalking, setCompanionWalking] = useState(false);
+  const [tailSlamSeq, setTailSlamSeq] = useState(0);
   const [sonarActive, setSonarActive] = useState(false);
   const [sonarAge, setSonarAge] = useState(0);
   const [sonarOrigin, setSonarOrigin] = useState<Vec2>({ x: -1.2, z: 0.8 });
@@ -319,6 +320,9 @@ export default function WorldView() {
         (result.shards_gained ?? 0) > 0 ? `+${result.shards_gained} Shard` : null,
         ...result.materials.map((item) => `+${item.quantity} ${item.name}`),
         result.collar_bonus?.note ?? null,
+        result.harness_bonus
+          ? `${result.harness_bonus.note} (+${result.harness_bonus.amount})`
+          : null,
       ].filter(Boolean);
       pushToast(bits.join(' · ') || 'Harvested');
       worldAudio.play('ui_reward_pickup');
@@ -353,7 +357,7 @@ export default function WorldView() {
       if (window.__tektribeWorld) window.__tektribeWorld.lastHarvest = result;
       if (dodoAssist) {
         showGuideLine('dodo');
-      } else if ((state.active_companion?.species || '').toLowerCase() === 'ankylo') {
+      } else if ((state.active_field_companion ?? 'dodo') === 'ankylo') {
         showGuideLine('ankylo');
       }
       void refreshState();
@@ -449,10 +453,10 @@ export default function WorldView() {
         return next;
       });
       setCompanion((current) => {
-        const parasaur = (state?.active_field_companion ?? 'dodo') === 'parasaur';
+        const field = state?.active_field_companion ?? 'dodo';
         const yaw = lookYawRef.current;
-        const ahead = parasaur ? 2.6 : 1.8;
-        const side = parasaur ? 1.35 : 0.95;
+        const ahead = field === 'ankylo' ? 3.05 : field === 'parasaur' ? 2.6 : 1.8;
+        const side = field === 'ankylo' ? 1.55 : field === 'parasaur' ? 1.35 : 0.95;
         const follow = companionTarget ?? {
           x: avatarRef.current.x - Math.sin(yaw) * ahead - Math.cos(yaw) * side,
           z: avatarRef.current.z - Math.cos(yaw) * ahead + Math.sin(yaw) * side,
@@ -589,6 +593,12 @@ export default function WorldView() {
         }
         if (finalHit) {
           setShatterNode(node.node_id);
+          if (
+            field === 'ankylo'
+            && (node.type === 'copper_vein' || node.type === 'stonecrest_crystal' || node.type === 'mycelial_geode')
+          ) {
+            setTailSlamSeq((current) => current + 1);
+          }
           finish();
           return;
         }
@@ -616,7 +626,10 @@ export default function WorldView() {
   const sonarReveal = collarEquipped ? SONAR_COLLAR_REVEAL : SONAR_BASE_REVEAL;
   const gearBadge = fieldCompanion === 'parasaur'
     ? (collarEquipped ? 'Resonance Collar' : null)
-    : (state?.equipped_gear.includes('gear_dodo_satchel') ? 'Forage Satchel' : null);
+    : fieldCompanion === 'ankylo'
+      ? (state?.equipped_gear.includes('gear_ankylo_harness') ? 'Reinforced Harness' : null)
+      : (state?.equipped_gear.includes('gear_dodo_satchel') ? 'Forage Satchel' : null);
+  const ownsAnkylo = Boolean(state?.field_companions?.ankylo);
 
   const switchCompanion = useCallback(async (companion: FieldCompanion) => {
     if (!sessionToken) return;
@@ -893,6 +906,14 @@ export default function WorldView() {
             >
               Parasaur
             </button>
+            <button
+              type="button"
+              className={fieldCompanion === 'ankylo' ? 'is-active' : ''}
+              onClick={() => void switchCompanion('ankylo')}
+              disabled={!ownsAnkylo}
+            >
+              Ankylo
+            </button>
             {gearBadge && <span className="world-gear-badge">{gearBadge}</span>}
           </div>
           <button className="world-scan" type="button" onClick={startScan}>
@@ -924,6 +945,7 @@ export default function WorldView() {
         companionIsDodo={fieldCompanion === 'dodo'}
         fieldCompanion={fieldCompanion}
         companionWalking={companionWalking}
+        tailSlamSeq={tailSlamSeq}
         sonarActive={sonarActive}
         sonarAge={sonarAge}
         sonarRadius={sonarRadius}

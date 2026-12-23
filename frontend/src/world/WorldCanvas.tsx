@@ -23,6 +23,7 @@ interface WorldCanvasProps {
   companionIsDodo: boolean;
   fieldCompanion: FieldCompanion;
   companionWalking: boolean;
+  tailSlamSeq: number;
   sonarActive: boolean;
   sonarAge: number;
   sonarRadius: number;

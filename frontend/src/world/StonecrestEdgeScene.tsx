@@ -5,6 +5,7 @@ import { PALETTE } from './stonecrestPalette';
 import { NodeMesh } from './NodeMesh';
 import { StonecrestTerrain } from './StonecrestTerrain';
 import { cloneGltfScene, cloneSkinnedGltfScene, useGLB } from './useGLB';
+import { AnkyloActor } from './AnkyloActor';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
 import { DistantMesaRing, PetraSkyDome } from './PetraHorizon';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
@@ -27,6 +28,7 @@ interface SceneProps {
   companionIsDodo: boolean;
   fieldCompanion: FieldCompanion;
   companionWalking: boolean;
+  tailSlamSeq: number;
   sonarActive: boolean;
   sonarAge: number;
   sonarRadius: number;
@@ -53,10 +55,10 @@ interface SceneProps {
   onCompanion: () => void;
 }
 
-function BlobShadow({ x, z }: { x: number; z: number }) {
+function BlobShadow({ x, z, radius = 0.48 }: { x: number; z: number; radius?: number }) {
   return (
     <mesh position={[x, 0.1, z]} rotation={[-Math.PI / 2, 0, 0]}>
-      <circleGeometry args={[0.48, 12]} />
+      <circleGeometry args={[radius, 12]} />
       <meshBasicMaterial color={PALETTE.blobShadow} transparent opacity={0.45} />
     </mesh>
   );
@@ -309,6 +311,7 @@ export function StonecrestEdgeScene({
   companionIsDodo,
   fieldCompanion,
   companionWalking,
+  tailSlamSeq,
   sonarActive,
   sonarAge,
   sonarRadius,
@@ -420,6 +423,14 @@ export function StonecrestEdgeScene({
           pingAge={sonarAge}
           onCompanion={onCompanion}
         />
+      ) : fieldCompanion === 'ankylo' ? (
+        <AnkyloActor
+          position={companion}
+          yaw={companionYaw}
+          walking={companionWalking}
+          tailSlamSeq={tailSlamSeq}
+          onCompanion={onCompanion}
+        />
       ) : (
         <DodoActor
           position={companion}
@@ -429,7 +440,7 @@ export function StonecrestEdgeScene({
           onCompanion={onCompanion}
         />
       )}
-      <BlobShadow x={companion.x} z={companion.z} />
+      <BlobShadow x={companion.x} z={companion.z} radius={fieldCompanion === 'ankylo' ? 0.72 : 0.48} />
       <OverseerGuide avatar={avatar} />
       <ScanRings nodes={nodes.filter((node) => !node.buried)} scanning={scanning} toolTier={toolTier} />
       <ScanPulse origin={scanOrigin} age={scanAge} active={scanning} />

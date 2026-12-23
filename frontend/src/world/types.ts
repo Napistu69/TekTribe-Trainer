@@ -12,7 +12,7 @@ export interface WorldTool {
   unlocked: boolean;
 }
 
-export type FieldCompanion = 'dodo' | 'parasaur';
+export type FieldCompanion = 'dodo' | 'parasaur' | 'ankylo';
 
 export interface WorldNode {
   node_id: string;
@@ -83,6 +83,7 @@ export interface WorldState {
   field_companions?: {
     dodo: WorldCompanion | null;
     parasaur: WorldCompanion | null;
+    ankylo: WorldCompanion | null;
   };
   active_guide: { guide_id: string; glb: string | null };
   nodes: WorldNode[];
@@ -104,6 +105,12 @@ export interface CollarBonus {
   note: string;
 }
 
+export interface HarnessBonus {
+  item_id: string;
+  amount: number;
+  note: string;
+}
+
 export interface HarvestResult {
   success: boolean;
   node_id: string;
@@ -111,6 +118,7 @@ export interface HarvestResult {
   shards_gained?: number;
   bonus_roll?: { kind: string; amount: number; dodo_dust?: number; collar_bonus?: CollarBonus } | null;
   collar_bonus?: CollarBonus | null;
+  harness_bonus?: HarnessBonus | null;
   materials: HarvestMaterial[];
   dust_balance: number;
   shard_balance?: number;

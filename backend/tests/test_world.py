@@ -738,9 +738,17 @@ async def test_dodo_satchel_and_ankylo_harness_passives(schema_ready, monkeypatc
         )
 
     assert copper.status_code == 200, copper.text
-    ore = next(item for item in copper.json()["materials"] if item["item_id"] == "copper_ore")
+    copper_body = copper.json()
+    ore = next(item for item in copper_body["materials"] if item["item_id"] == "copper_ore")
     # Stone copper yield min is 1; +25% rounds up to +1.
+    # Legacy path: explicit Ankylo companion_uuid still awards the harness bonus
+    # even when the default field companion remains Dodo.
     assert ore["quantity"] == 2
+    assert copper_body["harness_bonus"] == {
+        "item_id": "copper_ore",
+        "amount": 1,
+        "note": "Reinforced Harness +25%",
+    }
 
 
 @pytest.mark.asyncio
@@ -1141,3 +1149,149 @@ async def test_satchel_pickup_radius_follows_active_dodo_field_companion(schema_
     assert parasaur_state.json()["pickup_radius_bonus_m"] == 0
     assert parasaur_state.json()["tek_magnet_m"] == 2.75
     assert parasaur_state.json()["field_companions"]["parasaur"]["species"] == "parasaur"
+
+
+def _node_strikes(state_body: dict, node_id: str) -> int:
+    node = next(item for item in state_body["nodes"] if item["node_id"] == node_id)
+    return int(node["strikes_required"])
+
+
+@pytest.mark.asyncio
+async def test_ankylo_field_companion_persists_and_reduces_heavy_node_strikes(schema_ready):
+    user = await _create_user()
+    ankylo = await _create_companion(user.id, species="ankylo", name="Club")
+    await _grant_items(user.id, {"tool_metal_pickaxe": 1})
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        switched = await _equip_companion(client, headers, "ankylo")
+        state = await client.get("/api/world/state", headers=headers)
+        persisted = await _redis_get(world_service.field_companion_key(user.id))
+        invalid = await _equip_companion(client, headers, "raptor")
+
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["active_field_companion"] == "ankylo"
+    body = state.json()
+    assert body["active_field_companion"] == "ankylo"
+    assert body["field_companions"]["ankylo"]["uuid"] == str(ankylo.uuid)
+    assert body["field_companions"]["ankylo"]["species"] == "ankylo"
+    assert persisted == "ankylo"
+    assert invalid.status_code == 400, invalid.text
+    assert "ankylo" in invalid.json()["detail"]
+    # Metal copper/crystal drop by 1; stone and geode stay on the tier baseline.
+    assert _node_strikes(body, COPPER_NODE) == 2
+    assert _node_strikes(body, CRYSTAL_NODE) == 3
+    assert _node_strikes(body, STONE_NODE) == 3
+    assert _node_strikes(body, GEODE_NODE) == 4
+
+
+@pytest.mark.asyncio
+async def test_ankylo_harness_binds_to_active_field_companion(schema_ready, no_bonus_drops):
+    user = await _create_user()
+    ankylo = await _create_companion(user.id, species="ankylo", name="Club")
+    dodo = await _create_companion(user.id, species="dodo", name="Pip")
+    parasaur = await _create_companion(user.id, species="parasaur", name="Echo")
+    await _grant_items(
+        user.id,
+        {"tool_metal_pickaxe": 1, "gear_ankylo_harness": 1},
+    )
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        await _equip_companion(client, headers, "ankylo")
+        copper = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json={
+                "zone_id": "stonecrest_edge",
+                "node_id": COPPER_NODE,
+                "strikes": 2,
+                "companion_assisting": False,
+                "client_elapsed_ms": 1200,
+            },
+        )
+        crystal = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json={
+                "zone_id": "stonecrest_edge",
+                "node_id": CRYSTAL_NODE,
+                "strikes": 3,
+                "companion_assisting": False,
+                "client_elapsed_ms": 1600,
+            },
+        )
+        geode = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json={
+                "zone_id": "stonecrest_edge",
+                "node_id": GEODE_NODE,
+                "strikes": 4,
+                "companion_assisting": False,
+                "client_elapsed_ms": 2000,
+            },
+        )
+
+        await _equip_companion(client, headers, "dodo")
+        dodo_copper = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                str(dodo.uuid),
+                node_id="se_copper_02",
+                strikes=3,
+                client_elapsed_ms=1600,
+            ),
+        )
+        await _equip_companion(client, headers, "parasaur")
+        parasaur_copper = await client.post(
+            "/api/world/harvest",
+            headers=headers,
+            json=_harvest_payload(
+                str(parasaur.uuid),
+                node_id="se_copper_03",
+                strikes=3,
+                client_elapsed_ms=1600,
+            ),
+        )
+
+    assert copper.status_code == 200, copper.text
+    copper_body = copper.json()
+    copper_ore = next(item for item in copper_body["materials"] if item["item_id"] == "copper_ore")
+    # Metal copper min is 5; +25% rounds up to +2.
+    assert copper_ore["quantity"] == 7
+    assert copper_body["harness_bonus"]["amount"] == 2
+    assert copper_body["harness_bonus"]["item_id"] == "copper_ore"
+    assert copper_body["harness_bonus"]["note"] == "Reinforced Harness +25%"
+
+    assert crystal.status_code == 200, crystal.text
+    crystal_body = crystal.json()
+    crystal_qty = next(
+        item for item in crystal_body["materials"] if item["item_id"] == "stonecrest_crystal"
+    )
+    # Metal crystal min is 4; +25% rounds up to +1.
+    assert crystal_qty["quantity"] == 5
+    assert crystal_body["harness_bonus"]["amount"] == 1
+    assert crystal_body["harness_bonus"]["item_id"] == "stonecrest_crystal"
+
+    assert geode.status_code == 200, geode.text
+    geode_body = geode.json()
+    geode_qty = next(item for item in geode_body["materials"] if item["item_id"] == "mycelial_geode")
+    # Metal geode min is 2; +25% rounds up to +1.
+    assert geode_qty["quantity"] == 3
+    assert geode_body["harness_bonus"]["amount"] == 1
+    assert geode_body["harness_bonus"]["item_id"] == "mycelial_geode"
+
+    assert dodo_copper.status_code == 200, dodo_copper.text
+    dodo_body = dodo_copper.json()
+    dodo_ore = next(item for item in dodo_body["materials"] if item["item_id"] == "copper_ore")
+    assert dodo_ore["quantity"] == 5
+    assert dodo_body["harness_bonus"] is None
+
+    assert parasaur_copper.status_code == 200, parasaur_copper.text
+    parasaur_body = parasaur_copper.json()
+    parasaur_ore = next(item for item in parasaur_body["materials"] if item["item_id"] == "copper_ore")
+    assert parasaur_ore["quantity"] == 5
+    assert parasaur_body["harness_bonus"] is None
+    assert ankylo.uuid
