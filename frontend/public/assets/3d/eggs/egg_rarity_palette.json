@@ -1,0 +1,136 @@
+{
+  "asset": "TekTribe Trainer master egg v02 (Master Egg)",
+  "status": "approved final v02",
+  "approvedBy": "the Weaver, Dec 21, 2026",
+  "masterGLB": {
+    "static": {
+      "file": "egg_master_v02_static.glb"
+    },
+    "animated": {
+      "file": "egg_master_v02_animated.glb"
+    }
+  },
+  "defaultRarity": "ascendant",
+  "materials": {
+    "EggStone": {
+      "role": "dark pitted charcoal volcanic stone body; never tinted per rarity",
+      "roughness": "baked in ORM green channel, about 0.82-0.94",
+      "metallic": 0.0,
+      "maps": [
+        "baseColor JPEG",
+        "normal JPEG",
+        "ORM JPEG (R=baked AO, G=roughness, B=0)"
+      ]
+    },
+    "EggInlay": {
+      "role": "thin offset shell (0.6 mm outside the body) carrying the carved inlay",
+      "alphaMode": "BLEND",
+      "roughness": 0.3,
+      "metallic": 0.0,
+      "texture": "one grayscale+alpha PNG (inlay level in RGB, coverage in alpha), shared by baseColorTexture and emissiveTexture",
+      "howTintingWorks": "Final color = texture level x color factor. Set material.color AND material.emissive to the rarity color; set material.emissiveIntensity to emissiveStrength. The grayscale level is brighter in the core diamonds, so the bright cores follow the tint automatically.",
+      "threejs": "const inlay = egg.getObjectByName('EggInlayShell').material; inlay.color.set(p.color); inlay.emissive.set(p.color); inlay.emissiveIntensity = p.emissiveStrength; inlay.roughness = p.roughness;",
+      "exportedDefault": {
+        "baseColorFactorLinear": [
+          0.0,
+          1.0,
+          1.0
+        ],
+        "emissiveFactorLinear": [
+          0.0,
+          1.0,
+          1.0
+        ],
+        "KHR_materials_emissive_strength_static": 2.0,
+        "note": "Ascendant tint #00FFFF (Weaver canonical palette, Dec 21 2026)."
+      }
+    }
+  },
+  "sampling": "Canonical rarity color codes set by the Weaver on Dec 21, 2026.",
+  "rarities": {
+    "common": {
+      "name": "Common",
+      "color": "#FFFFFF",
+      "colorLinear": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "emissiveStrength": 0.0,
+      "roughness": 0.38,
+      "description": "white unlit inlay (or subtle white glow if desired)"
+    },
+    "uncommon": {
+      "name": "Uncommon",
+      "color": "#00FF00",
+      "colorLinear": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "emissiveStrength": 2.0,
+      "roughness": 0.3,
+      "description": "pure green glow"
+    },
+    "rare": {
+      "name": "Rare",
+      "color": "#0000FF",
+      "colorLinear": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "emissiveStrength": 2.0,
+      "roughness": 0.3,
+      "description": "pure blue glow"
+    },
+    "epic": {
+      "name": "Epic",
+      "color": "#FF00FF",
+      "colorLinear": [
+        1.0,
+        0.0,
+        1.0
+      ],
+      "emissiveStrength": 2.0,
+      "roughness": 0.3,
+      "description": "pure magenta glow"
+    },
+    "legendary": {
+      "name": "Legendary",
+      "color": "#FFFF00",
+      "colorLinear": [
+        1.0,
+        1.0,
+        0.0
+      ],
+      "emissiveStrength": 2.0,
+      "roughness": 0.3,
+      "description": "pure yellow glow"
+    },
+    "mythic": {
+      "name": "Mythic",
+      "color": "#FF0000",
+      "colorLinear": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "emissiveStrength": 2.0,
+      "roughness": 0.3,
+      "description": "pure red glow"
+    },
+    "ascendant": {
+      "name": "Ascendant",
+      "color": "#00FFFF",
+      "colorLinear": [
+        0.0,
+        1.0,
+        1.0
+      ],
+      "emissiveStrength": 2.0,
+      "roughness": 0.3,
+      "description": "pure cyan glow"
+    }
+  }
+}

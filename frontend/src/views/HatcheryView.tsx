@@ -1,6 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
+import { eggRarityLook } from '../components/hatchery/eggRarityPalette';
+import { worldAudio } from '../world/worldAudio';
+
+const EggViewer3D = lazy(() => import('../components/hatchery/EggViewer3D'));
 
 const TUTORIAL_STEPS = [
   { title: 'Welcome to the Hatchery', text: 'Your journey begins with a single egg. Pull your first egg to start!' },
@@ -36,29 +40,31 @@ const COMPANION_IMAGES: Record<string, string> = {
   spino: '/assets/Creatures/spino_character.png',
 };
 
-const RARITY_COLORS: Record<string, string> = {
-  common: '#808080',      // grey
-  uncommon: '#00ff00',    // Natural green
-  rare: '#D9A441',
-  epic: '#E08A2E',
-  ascendant: '#4a9b8f',   // Tier 2 patina copper
-  legendary: '#d4a84b',   // Tier 2 gold
-  mythic: '#ff4444',      // Natural red (positive terminal)
-};
+interface HatchResult {
+  species: string;
+  rarity: string;
+}
 
 export function HatcheryView() {
   const [eggs, setEggs] = useState<any[]>([]);
   const [selectedEgg, setSelectedEgg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [hatchNotification, setHatchNotification] = useState<{species: string, rarity: string} | null>(null);
+  const [hatchNotification, setHatchNotification] = useState<HatchResult | null>(null);
+  const [hatchBurst, setHatchBurst] = useState(false);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-hatchery');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const mountedRef = useRef(true);
+  const pendingHatchRef = useRef<HatchResult | null>(null);
+  const hatchErrorRef = useRef<string | null>(null);
+  const hatchBurstDoneRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+      worldAudio.stopHatchSfx();
+    };
   }, []);
 
   // Auto-clear message after 3 seconds
@@ -123,10 +129,47 @@ export function HatcheryView() {
     }
   };
 
+  const finishHatchReveal = async () => {
+    if (!mountedRef.current || !hatchBurstDoneRef.current) return;
+    const companion = pendingHatchRef.current;
+    const error = hatchErrorRef.current;
+    if (!companion && !error) return;
+    pendingHatchRef.current = null;
+    hatchErrorRef.current = null;
+    hatchBurstDoneRef.current = false;
+    setHatchBurst(false);
+    setLoading(false);
+    if (companion) {
+      const speciesLabel = companion.species
+        ? companion.species.charAt(0).toUpperCase() + companion.species.slice(1)
+        : 'Companion';
+      setHatchNotification(companion);
+      setMessage(`A ${speciesLabel} has hatched!`);
+      await fetchEggs();
+      if (mountedRef.current) setSelectedEgg(null);
+      return;
+    }
+    if (error) setMessage(error);
+  };
+
+  const handleHatchBurstComplete = () => {
+    hatchBurstDoneRef.current = true;
+    void finishHatchReveal();
+  };
+
   const handleHatch = async (eggUuid: string) => {
     if (!sessionToken || loading) return;
     setLoading(true);
     setMessage(null);
+    pendingHatchRef.current = null;
+    hatchErrorRef.current = null;
+    hatchBurstDoneRef.current = false;
+    setHatchBurst(true);
+    worldAudio.unlock();
+    worldAudio.playHatchSfx();
+    window.setTimeout(() => {
+      if (!hatchBurstDoneRef.current) handleHatchBurstComplete();
+    }, 1100);
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/eggs/${eggUuid}/hatch`, {
         method: 'POST',
@@ -134,31 +177,36 @@ export function HatcheryView() {
       });
       if (!mountedRef.current) return;
       if (response.ok) {
-        try { 
-          const companion = await response.json(); 
-          if (mountedRef.current) { 
-            setHatchNotification({ species: companion.species, rarity: companion.rarity });
-            setMessage(`A ${companion.species.charAt(0).toUpperCase() + companion.species.slice(1)} has hatched!`); 
-            await fetchEggs(); 
-            setSelectedEgg(null); 
-          } 
-        } catch { 
-          if (mountedRef.current) { 
-            setMessage('Companion hatched!'); 
-            setSelectedEgg(null); 
-          } 
+        try {
+          const companion = await response.json();
+          const egg = eggs.find((item) => item.uuid === eggUuid);
+          pendingHatchRef.current = {
+            species: companion.species || 'companion',
+            rarity: companion.rarity || egg?.rarity || 'common',
+          };
+        } catch {
+          const egg = eggs.find((item) => item.uuid === eggUuid);
+          pendingHatchRef.current = { species: 'companion', rarity: egg?.rarity || 'common' };
         }
       } else {
-        try { const err = await response.json(); if (mountedRef.current) setMessage(err.detail || 'Failed to hatch egg'); } catch { if (mountedRef.current) setMessage('Failed to hatch egg'); }
+        try {
+          const err = await response.json();
+          hatchErrorRef.current = err.detail || 'Failed to hatch egg';
+        } catch {
+          hatchErrorRef.current = 'Failed to hatch egg';
+        }
       }
     } catch (err) {
-      if (mountedRef.current) setMessage('Network error');
-    } finally {
-      if (mountedRef.current) setLoading(false);
+      hatchErrorRef.current = 'Network error';
+    }
+    if (hatchBurstDoneRef.current) {
+      void finishHatchReveal();
     }
   };
 
   const selected = eggs.find(e => e.uuid === selectedEgg);
+  const selectedLook = selected ? eggRarityLook(selected.rarity) : null;
+  const hatchLook = hatchNotification ? eggRarityLook(hatchNotification.rarity) : null;
 
   return (
     <div className="hatchery-view">
@@ -170,16 +218,32 @@ export function HatcheryView() {
         </button>
       </div>
       {message && <div className="game-message">{message}</div>}
-      {hatchNotification && (
-        <div className="hatch-notification">
-          <img 
-            src={COMPANION_IMAGES[hatchNotification.species] || COMPANION_IMAGES.raptor} 
-            alt={hatchNotification.species} 
+      {hatchNotification && hatchLook && (
+        <div
+          className="hatch-notification"
+          style={{
+            borderColor: hatchLook.uiBorder,
+            boxShadow: `0 8px 32px rgba(0, 0, 0, 0.5), 0 0 24px ${hatchLook.uiGlow}`,
+          }}
+        >
+          <img
+            src={COMPANION_IMAGES[hatchNotification.species] || COMPANION_IMAGES.raptor}
+            alt={hatchNotification.species}
             className="hatch-companion-image"
           />
           <div className="hatch-info">
-            <span className="hatch-species">{hatchNotification.species.charAt(0).toUpperCase() + hatchNotification.species.slice(1)}</span>
-            <span className="hatch-rarity" style={{ color: RARITY_COLORS[hatchNotification.rarity] }}>{hatchNotification.rarity.charAt(0).toUpperCase() + hatchNotification.rarity.slice(1)}</span>
+            <span className="hatch-species">{(hatchNotification.species || 'companion').charAt(0).toUpperCase() + (hatchNotification.species || 'companion').slice(1)}</span>
+            <span
+              className="hatch-rarity hatchery-rarity-pill"
+              style={{
+                color: hatchLook.uiText,
+                borderColor: hatchLook.uiBorder,
+                background: hatchLook.uiPillBg,
+                boxShadow: `0 0 12px ${hatchLook.uiGlow}`,
+              }}
+            >
+              {hatchNotification.rarity.charAt(0).toUpperCase() + hatchNotification.rarity.slice(1)}
+            </span>
           </div>
         </div>
       )}
@@ -187,35 +251,79 @@ export function HatcheryView() {
         {eggs.length === 0 ? (
           <div className="empty-shelf"><p>No eggs yet. Pull your first egg to begin!</p></div>
         ) : (
-          eggs.map((egg) => (
-            <div
-              key={egg.uuid}
-              className={`egg-card ${selectedEgg === egg.uuid ? 'selected' : ''}`}
-              onClick={() => setSelectedEgg(egg.uuid)}
-              style={{ borderColor: selectedEgg === egg.uuid ? RARITY_COLORS[egg.rarity] : undefined }}
-            >
-              <img
-                src={RARITY_IMAGES[egg.rarity] || RARITY_IMAGES.common}
-                alt={egg.rarity}
-                className="egg-visual"
-                style={{ filter: `drop-shadow(0 0 10px ${RARITY_COLORS[egg.rarity]})` }}
-              />
-              <span className="egg-rarity" style={{ color: RARITY_COLORS[egg.rarity] }}>{egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)}</span>
-            </div>
-          ))
+          eggs.map((egg) => {
+            const look = eggRarityLook(egg.rarity);
+            const selectedCard = selectedEgg === egg.uuid;
+            return (
+              <div
+                key={egg.uuid}
+                className={`egg-card ${selectedCard ? 'selected' : ''}`}
+                onClick={() => setSelectedEgg(egg.uuid)}
+                style={{
+                  borderColor: look.uiBorder,
+                  boxShadow: selectedCard
+                    ? `0 0 0 1px ${look.uiBorder}, 0 0 18px ${look.uiGlow}`
+                    : `0 0 12px ${look.uiGlow}`,
+                }}
+              >
+                <img
+                  src={RARITY_IMAGES[egg.rarity] || RARITY_IMAGES.common}
+                  alt={egg.rarity}
+                  className="egg-visual"
+                  style={{ filter: `drop-shadow(0 0 10px ${look.uiGlow})` }}
+                />
+                <span
+                  className="egg-rarity hatchery-rarity-pill"
+                  style={{
+                    color: look.uiText,
+                    borderColor: look.uiBorder,
+                    background: look.uiPillBg,
+                  }}
+                >
+                  {egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)}
+                </span>
+              </div>
+            );
+          })
         )}
       </div>
-      {selected && (
-        <div id="incubator" className="incubator-panel">
+      {selected && selectedLook && (
+        <div
+          id="incubator"
+          className="incubator-panel"
+          style={{
+            borderColor: selectedLook.uiBorder,
+            boxShadow: `inset 0 1px 0 var(--top-hairline), 0 0 22px ${selectedLook.uiGlow}`,
+          }}
+        >
           <h3>Incubator</h3>
           <div className="incubator-egg">
-            <img
-              src={RARITY_IMAGES[selected.rarity] || RARITY_IMAGES.common}
-              alt="Egg"
-              className="egg-visual large"
-              style={{ filter: `drop-shadow(0 0 20px ${RARITY_COLORS[selected.rarity]})` }}
-            />
-            <p className="incubator-rarity" style={{ color: RARITY_COLORS[selected.rarity] }}>
+            <Suspense
+              fallback={(
+                <img
+                  src={RARITY_IMAGES[selected.rarity] || RARITY_IMAGES.common}
+                  alt="Egg"
+                  className="egg-visual large"
+                  style={{ filter: `drop-shadow(0 0 20px ${selectedLook.uiGlow})` }}
+                />
+              )}
+            >
+              <EggViewer3D
+                rarity={selected.rarity}
+                fallbackSrc={RARITY_IMAGES[selected.rarity] || RARITY_IMAGES.common}
+                hatchBurst={hatchBurst}
+                onHatchBurstComplete={handleHatchBurstComplete}
+              />
+            </Suspense>
+            <p
+              className="incubator-rarity hatchery-rarity-pill"
+              style={{
+                color: selectedLook.uiText,
+                borderColor: selectedLook.uiBorder,
+                background: selectedLook.uiPillBg,
+                boxShadow: `0 0 14px ${selectedLook.uiGlow}`,
+              }}
+            >
               {selected.rarity.charAt(0).toUpperCase() + selected.rarity.slice(1)}
             </p>
           </div>
