@@ -43,8 +43,12 @@ TOOL_RANK = {"stone": 1, "metal": 2, "tek": 3}
 TIER_TOO_LOW = "Tier too low — craft a Metal Pickaxe at the Forge"
 ET = ZoneInfo("America/New_York")
 EXPEDITION_STATES = {"on_expedition", "expedition"}
-FIELD_COMPANIONS = ("dodo", "parasaur")
+FIELD_COMPANIONS = ("dodo", "parasaur", "ankylo")
 DEFAULT_FIELD_COMPANION = "dodo"
+FIELD_COMPANION_ERROR = "companion must be dodo, parasaur, or ankylo"
+ANKYLO_STRIKE_NODES = frozenset({"copper_vein", "stonecrest_crystal"})
+HARNESS_NODE_TYPES = frozenset({"copper_vein", "stonecrest_crystal", "mycelial_geode"})
+HARNESS_BONUS_NOTE = "Reinforced Harness +25%"
 SONAR_RADIUS_M = 20.0
 SONAR_COOLDOWN_S = 10.0
 SONAR_REVEAL_S = 12.0
@@ -375,8 +379,45 @@ def parasaur_sonar_payload(owned: dict[str, int], cooldown_remaining_s: float = 
     }
 
 
-def strikes_for(node_type: str, tool_tier: str) -> int:
-    return STRIKES_BY_TIER.get(tool_tier, STRIKES_BY_TIER["stone"]).get(node_type, 3)
+def strikes_for(node_type: str, tool_tier: str, *, ankylo_active: bool = False) -> int:
+    needed = STRIKES_BY_TIER.get(tool_tier, STRIKES_BY_TIER["stone"]).get(node_type, 3)
+    if ankylo_active and node_type in ANKYLO_STRIKE_NODES:
+        return max(1, needed - 1)
+    return needed
+
+
+def ankylo_field_role_active(field_companion: str, companions: list[Companion]) -> bool:
+    return field_companion == "ankylo" and _best_species_companion(companions, "ankylo") is not None
+
+
+def harness_bonus_for(
+    node_type: str,
+    item_id: str,
+    base_quantity: int,
+    owned: dict[str, int],
+    *,
+    field_companion: str | None,
+    species: str | None,
+    ankylo_owned: bool = False,
+) -> dict | None:
+    """+25% yield (rounded up, at least +1) when the harness is bound to Ankylo."""
+    if owned.get("gear_ankylo_harness", 0) <= 0:
+        return None
+    if node_type not in HARNESS_NODE_TYPES:
+        return None
+    field_key = (field_companion or "").strip().lower()
+    species_key = (species or "").strip().lower()
+    field_bound = field_key == "ankylo" and ankylo_owned
+    # Server-side active field companion is authoritative; keep the legacy
+    # explicit Ankylo companion_uuid path for older harvest clients/tests.
+    if not field_bound and species_key != "ankylo":
+        return None
+    amount = max(1, math.ceil(base_quantity * 0.25))
+    return {
+        "item_id": item_id,
+        "amount": amount,
+        "note": HARNESS_BONUS_NOTE,
+    }
 
 
 async def get_world_state(
@@ -394,12 +435,15 @@ async def get_world_state(
     owned = await load_inventory_quantities(db, user_id)
     tool_tier = await resolve_tool_tier(user_id, owned, db)
     field_companion = await resolve_field_companion(user_id)
-    field_dodo = _best_species_companion(companions, "dodo")
-    field_parasaur = _best_species_companion(companions, "parasaur")
-    matched_field = field_dodo if field_companion == "dodo" else field_parasaur
+    field_by_species = {
+        species: _best_species_companion(companions, species)
+        for species in FIELD_COMPANIONS
+    }
+    matched_field = field_by_species.get(field_companion)
     active = requested or matched_field or _pick_active_companion(companions, None)
     gear = equipped_gear_ids(owned)
     satchel_active = "gear_dodo_satchel" in gear and field_companion == "dodo"
+    ankylo_active = ankylo_field_role_active(field_companion, companions)
 
     client = _redis()
     try:
@@ -417,7 +461,11 @@ async def get_world_state(
                     "type": node["type"],
                     "x": node["x"],
                     "z": node["z"],
-                    "strikes_required": strikes_for(node["type"], tool_tier),
+                    "strikes_required": strikes_for(
+                        node["type"],
+                        tool_tier,
+                        ankylo_active=ankylo_active,
+                    ),
                     "min_tool": node["min_tool"],
                     "respawn_in": await _ttl_or_zero(client, node_respawn_key(user_id, node["node_id"])),
                     "buried": buried,
@@ -445,8 +493,8 @@ async def get_world_state(
         "active_companion": _companion_payload(active),
         "active_field_companion": field_companion,
         "field_companions": {
-            "dodo": _companion_payload(field_dodo),
-            "parasaur": _companion_payload(field_parasaur),
+            species: _companion_payload(field_by_species[species])
+            for species in FIELD_COMPANIONS
         },
         "active_guide": {"guide_id": "overseer", "glb": None},
         "nodes": nodes,
@@ -467,7 +515,7 @@ async def equip_tool(db: AsyncSession, user_id: str, tool_tier: str) -> dict:
 async def equip_field_companion(user_id: str, companion: str) -> dict:
     key = (companion or "").strip().lower()
     if key not in FIELD_COMPANIONS:
-        raise WorldError(400, "companion must be dodo or parasaur")
+        raise WorldError(400, FIELD_COMPANION_ERROR)
     client = _redis()
     try:
         await client.set(field_companion_key(user_id), key)
@@ -552,8 +600,10 @@ def roll_node_rewards(
     tool_tier: str,
     species: str | None,
     owned: dict[str, int],
-) -> tuple[int, int, dict[str, int], dict | None]:
-    """Return Dust, Shards, material quantities, and an optional bonus roll."""
+    field_companion: str | None = None,
+    ankylo_owned: bool = False,
+) -> tuple[int, int, dict[str, int], dict | None, dict | None]:
+    """Return Dust, Shards, material quantities, bonus roll, and harness bonus."""
     yields = TIER_YIELDS.get(tool_tier, {})
     spec = yields.get(node_type)
     if spec is None:
@@ -583,15 +633,19 @@ def roll_node_rewards(
             else:
                 bonus_roll = {**bonus_roll, "dodo_dust": extra}
 
-    if (
-        owned.get("gear_ankylo_harness", 0) > 0
-        and species_key == "ankylo"
-        and node_type in {"copper_vein", "stonecrest_crystal"}
-    ):
-        bonus = max(1, math.ceil(quantities[item_id] * 0.25))
-        quantities[item_id] += bonus
+    harness_bonus = harness_bonus_for(
+        node_type,
+        item_id,
+        quantities[item_id],
+        owned,
+        field_companion=field_companion,
+        species=species,
+        ankylo_owned=ankylo_owned,
+    )
+    if harness_bonus is not None:
+        quantities[item_id] += int(harness_bonus["amount"])
 
-    return dust, shards, quantities, bonus_roll
+    return dust, shards, quantities, bonus_roll, harness_bonus
 
 
 async def _upsert_materials(
@@ -715,7 +769,9 @@ async def harvest_node(
             raise WorldError(400, "companion assist requires an owned Dodo that is not on expedition")
         assist_credit = min(MAX_ASSIST_CREDIT, client_elapsed_ms // ASSIST_STRIKE_MS)
 
-    needed = strikes_for(node["type"], tool_tier) - assist_credit
+    field_companion = await resolve_field_companion(user_id)
+    ankylo_active = ankylo_field_role_active(field_companion, companions)
+    needed = strikes_for(node["type"], tool_tier, ankylo_active=ankylo_active) - assist_credit
     if strikes < needed:
         raise WorldError(400, "not enough strikes")
 
@@ -726,11 +782,13 @@ async def harvest_node(
         raise WorldError(429, "Daily harvest cap reached")
 
     species = companion.species if companion is not None else None
-    dust_gained, shards_gained, quantities, bonus_roll = roll_node_rewards(
+    dust_gained, shards_gained, quantities, bonus_roll, harness_bonus = roll_node_rewards(
         node["type"],
         tool_tier,
         species,
         owned,
+        field_companion=field_companion,
+        ankylo_owned=_best_species_companion(companions, "ankylo") is not None,
     )
 
     collar_bonus = None
@@ -790,6 +848,7 @@ async def harvest_node(
         "shards_gained": shards_gained,
         "bonus_roll": bonus_roll,
         "collar_bonus": collar_bonus,
+        "harness_bonus": harness_bonus,
         "materials": materials,
         "dust_balance": dust_balance,
         "shard_balance": shard_balance,

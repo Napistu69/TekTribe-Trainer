@@ -3433,6 +3433,11 @@ select {
   color: #2a2118;
 }
 
+.world-companion-switch button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .world-gear-badge {
   font-size: 0.72rem;
   font-weight: 700;
@@ -3533,6 +3538,11 @@ select {
   flex-direction: column;
   gap: 0.35rem;
   pointer-events: none;
+  z-index: 4;
+}
+
+.world-view:has(.world-guide-callout) .world-toasts {
+  top: 148px;
 }
 
 .world-toast {

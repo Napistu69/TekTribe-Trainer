@@ -13,7 +13,7 @@ function getLoader(): GLTFLoader {
   return loader;
 }
 
-export function loadGLB(url: string): Promise<GLTF | null> {
+export function loadGLB(url: string, silent = false): Promise<GLTF | null> {
   const existing = cache.get(url);
   if (existing) return existing;
 
@@ -23,13 +23,25 @@ export function loadGLB(url: string): Promise<GLTF | null> {
       (gltf) => resolve(gltf),
       undefined,
       (error) => {
-        console.error('GLTFLoader', url, error);
+        if (!silent) console.error('GLTFLoader', url, error);
         resolve(null);
       },
     );
   });
   cache.set(url, pending);
   return pending;
+}
+
+export async function loadOptionalGLB(url: string): Promise<GLTF | null> {
+  try {
+    const probe = await fetch(url, { method: 'HEAD' });
+    const contentType = (probe.headers.get('content-type') || '').toLowerCase();
+    // Vite/SPA hosts often rewrite missing files to index.html with HTTP 200.
+    if (!probe.ok || contentType.includes('text/html')) return null;
+  } catch {
+    return null;
+  }
+  return loadGLB(url, true);
 }
 
 export function sceneHasSkinnedMesh(root: THREE.Object3D): boolean {
@@ -57,7 +69,7 @@ export function cloneGltfScene(gltf: GLTF): THREE.Group {
   return gltf.scene.clone(true);
 }
 
-export function useGLB(url: string | null): GLTF | null {
+export function useGLB(url: string | null, optional = false): GLTF | null {
   const [gltf, setGltf] = useState<GLTF | null>(null);
 
   useEffect(() => {
@@ -66,13 +78,14 @@ export function useGLB(url: string | null): GLTF | null {
       return;
     }
     let cancelled = false;
-    void loadGLB(url).then((loaded) => {
+    const pending = optional ? loadOptionalGLB(url) : loadGLB(url);
+    void pending.then((loaded) => {
       if (!cancelled) setGltf(loaded);
     });
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, optional]);
 
   return gltf;
 }

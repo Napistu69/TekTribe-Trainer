@@ -63,8 +63,8 @@
       "name": "Ankylo Reinforced Harness",
       "category": "companion_gear",
       "species": "ankylo",
-      "description": "A braced harness that lets an Ankylo haul richer ore loads.",
-      "effect_summary": "+25% ore/crystal harvest yield with Ankylo active and reduced ore encumbrance.",
+      "description": "A braced harness that lets an Ankylo haul richer copper, crystal, and Mycelial Geode loads.",
+      "effect_summary": "+25% copper, Stonecrest Crystal, and Mycelial Geode harvest yield with Ankylo active.",
       "ingredients": [
         { "type": "material", "id": "stone_chip", "name": "Stone Chip", "required": 10 },
         { "type": "material", "id": "copper_ore", "name": "Copper Ore", "required": 10 },

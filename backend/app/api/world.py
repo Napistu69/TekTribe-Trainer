@@ -87,7 +87,7 @@ async def world_equip(
         payload: dict = {"success": True}
         if companion is not None:
             if not isinstance(companion, str):
-                raise WorldError(400, "companion must be dodo or parasaur")
+                raise WorldError(400, "companion must be dodo, parasaur, or ankylo")
             payload.update(await equip_field_companion(user_id, companion))
         if tool_tier is not None:
             if not isinstance(tool_tier, str):

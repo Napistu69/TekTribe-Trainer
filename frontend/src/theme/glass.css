@@ -550,6 +550,11 @@ textarea:focus {
   color: var(--action-text);
 }
 
+.world-companion-switch button:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .world-scan,
 .world-sonar {
   background: linear-gradient(180deg, var(--action-hover), var(--action));
@@ -596,6 +601,10 @@ textarea:focus {
 
 .world-toasts {
   top: 84px;
+}
+
+.world-view:has(.world-guide-callout) .world-toasts {
+  top: 156px;
 }
 
 .world-locked {
