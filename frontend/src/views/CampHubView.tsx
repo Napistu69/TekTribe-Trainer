@@ -1,0 +1,41 @@
+import { lazy, Suspense } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { SegmentedTabs } from '../components/layout/SegmentedTabs';
+import {
+  CAMP_TABS,
+  hubTabPath,
+  resolveHubTab,
+  type CampTab,
+} from '../navigation/pillars';
+import { CampView } from './CampView';
+
+const TrainingView = lazy(() => import('./TrainingView'));
+
+const TABS = [
+  { id: 'roster' as const, label: 'Roster & Care' },
+  { id: 'training' as const, label: 'Training' },
+];
+
+export function CampHubView() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const tab = resolveHubTab<CampTab>(location.search, CAMP_TABS, 'roster');
+
+  return (
+    <div className="hub-view camp-hub">
+      <SegmentedTabs
+        tabs={TABS}
+        active={tab}
+        ariaLabel="Camp sections"
+        onChange={(next) => navigate(hubTabPath('/camp', next, 'roster'))}
+      />
+      {tab === 'training' ? (
+        <Suspense fallback={<div className="training-view is-embedded"><p className="bare-on-backdrop">Loading Training Grounds…</p></div>}>
+          <TrainingView embedded />
+        </Suspense>
+      ) : (
+        <CampView />
+      )}
+    </div>
+  );
+}

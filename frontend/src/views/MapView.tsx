@@ -1,75 +1,28 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
+import { useEconomyStore } from '../stores/economyStore';
 
 interface Station {
   id: string;
   name: string;
   description: string;
   image: string;
-  route?: string;
+  route: string;
   locked: boolean;
   unlockHint?: string;
   progressLabel?: string;
 }
 
+interface WorldHubState {
+  unlocked?: boolean;
+  unlock?: { best_imprint?: number; threshold?: number };
+  tool_tier?: string;
+  active_companion?: { name?: string | null; species?: string | null } | null;
+  active_field_companion?: string | null;
+}
+
 const STATIONS: Station[] = [
-  {
-    id: 'hatchery',
-    name: 'Hatchery',
-    description: 'Incubate eggs and hatch new companions',
-    image: '/assets/Habitat & Camp/hatchery.png',
-    route: '/hatchery',
-    locked: false,
-  },
-  {
-    id: 'nursery',
-    name: 'Nursery',
-    description: 'Care for babies, juveniles, and adolescents',
-    image: '/assets/Habitat & Camp/nursery.png',
-    route: '/nursery',
-    locked: false,
-  },
-  {
-    id: 'camp',
-    name: 'Camp',
-    description: 'Home for adult companions',
-    image: '/assets/Habitat & Camp/camp_bg.jpg',
-    route: '/camp',
-    locked: false,
-  },
-  {
-    id: 'forge',
-    name: 'Forge',
-    description: 'Craft tools and companion gear',
-    image: '/assets/Habitat & Camp/forge.png',
-    route: '/forge',
-    locked: false,
-  },
-  {
-    id: 'training_grounds',
-    name: 'Training Grounds',
-    description: 'Train your companion in mini-games',
-    image: '/assets/Habitat & Camp/training_grounds.png',
-    route: '/training',
-    locked: false,
-  },
-  {
-    id: 'expedition_gate',
-    name: 'Expedition Gate',
-    description: 'Dispatch companions to explore biomes',
-    image: '/assets/Habitat & Camp/expedition_gate.png',
-    route: '/explore',
-    locked: false,
-  },
-  {
-    id: 'trading_post',
-    name: 'Trading Post',
-    description: 'Spend Dust at the shop',
-    image: '/assets/Currency & Resource/ELE_Dust.png',
-    route: '/economy',
-    locked: false,
-  },
   {
     id: 'stonecrest_edge',
     name: 'Stonecrest Edge',
@@ -80,24 +33,90 @@ const STATIONS: Station[] = [
     unlockHint: 'Reach 25 imprint with any companion',
   },
   {
+    id: 'forge',
+    name: 'Forge',
+    description: 'Craft tools and companion gear',
+    image: '/assets/Habitat & Camp/forge.png',
+    route: '/economy?tab=forge',
+    locked: false,
+  },
+  {
+    id: 'hatchery',
+    name: 'Hatchery',
+    description: 'Incubate eggs and hatch new companions',
+    image: '/assets/Habitat & Camp/hatchery.png',
+    route: '/hatchery',
+    locked: false,
+  },
+  {
+    id: 'camp',
+    name: 'Camp',
+    description: 'Care for companions and train at the grounds',
+    image: '/assets/Habitat & Camp/camp_bg.jpg',
+    route: '/camp',
+    locked: false,
+  },
+  {
     id: 'overseer_shrine',
     name: 'Overseer Shrine',
     description: 'Commune with the Oracle',
     image: '/assets/Habitat & Camp/overseer_shrine.png',
-    locked: true,
-    unlockHint: 'Reach 50 imprint with any companion',
+    route: '/overseer',
+    locked: false,
   },
 ];
+
+function titleCase(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function companionLabel(state: WorldHubState | null, loading: boolean, signedIn: boolean): string {
+  if (!signedIn) return 'Sign in to see your companion';
+  if (loading) return 'Checking field companion…';
+  const named = state?.active_companion;
+  if (named?.name) {
+    return named.species ? `${named.name} · ${titleCase(named.species)}` : named.name;
+  }
+  if (named?.species) return titleCase(named.species);
+  if (state?.active_field_companion) return titleCase(state.active_field_companion);
+  return 'No field companion assigned';
+}
+
+function pickaxeLabel(state: WorldHubState | null, loading: boolean, signedIn: boolean): string {
+  if (!signedIn) return 'Pickaxe unavailable';
+  if (loading) return 'Checking pickaxe…';
+  const tier = state?.tool_tier;
+  return tier ? `${titleCase(tier)} pickaxe` : 'Stone pickaxe';
+}
+
+function eleLabel(ele: number, loading: boolean, signedIn: boolean, loaded: boolean): string {
+  if (!signedIn) return '$ELE —';
+  if (loading && !loaded) return '$ELE …';
+  return `$ELE ${ele.toLocaleString()}`;
+}
 
 export function MapView() {
   const navigate = useNavigate();
   const sessionToken = useAuthStore((s) => s.sessionToken);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const ele = useEconomyStore((s) => s.ele);
+  const setBalance = useEconomyStore((s) => s.setBalance);
   const [hoveredStation, setHoveredStation] = useState<string | null>(null);
   const [stations, setStations] = useState<Station[]>(STATIONS);
+  const [worldState, setWorldState] = useState<WorldHubState | null>(null);
+  const [worldLoading, setWorldLoading] = useState(Boolean(sessionToken));
+  const [balanceLoading, setBalanceLoading] = useState(Boolean(sessionToken));
+  const [balanceLoaded, setBalanceLoaded] = useState(false);
 
   useEffect(() => {
-    if (!sessionToken) return;
+    if (!sessionToken) {
+      setWorldLoading(false);
+      setBalanceLoading(false);
+      return;
+    }
     let cancelled = false;
+    setWorldLoading(true);
+    setBalanceLoading(true);
 
     const loadWorldStatus = async () => {
       try {
@@ -105,14 +124,12 @@ export function MapView() {
           headers: { Authorization: `Bearer ${sessionToken}` },
         });
         if (!response.ok || cancelled) return;
-        const data = await response.json() as {
-          unlocked: boolean;
-          unlock?: { best_imprint?: number; threshold?: number };
-        };
+        const data = await response.json() as WorldHubState;
+        if (cancelled) return;
+        setWorldState(data);
         const unlocked = Boolean(data.unlocked);
         const best = data.unlock?.best_imprint ?? 0;
         const threshold = data.unlock?.threshold ?? 25;
-        if (cancelled) return;
         setStations((current) => current.map((station) => {
           if (station.id !== 'stonecrest_edge') return station;
           return {
@@ -124,26 +141,77 @@ export function MapView() {
           };
         }));
       } catch {
-        // Keep Stonecrest Edge locked until status can be read.
+        // Keep Sanctuary fallbacks until world status can be read.
+      } finally {
+        if (!cancelled) setWorldLoading(false);
+      }
+    };
+
+    const loadBalance = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        if (!response.ok || cancelled) return;
+        const data = await response.json();
+        if (cancelled) return;
+        setBalance(data);
+        setBalanceLoaded(true);
+      } catch {
+        // Keep the $ELE fallback until the balance can be read.
+      } finally {
+        if (!cancelled) setBalanceLoading(false);
       }
     };
 
     void loadWorldStatus();
+    void loadBalance();
     return () => {
       cancelled = true;
     };
-  }, [sessionToken]);
+  }, [sessionToken, setBalance]);
 
   const handleStationClick = (station: Station) => {
-    if (station.locked || !station.route) return;
+    if (station.locked) return;
     navigate(station.route);
   };
 
+  const signedIn = Boolean(isAuthenticated && sessionToken);
+
   return (
-    <div className="map-view">
+    <div className="map-view sanctuary-hub">
+      <section className="sanctuary-hero glass-panel">
+        <p className="sanctuary-kicker">Sanctuary Hub</p>
+        <h1>Enter Stonecrest Edge</h1>
+        <p className="sanctuary-hero-copy">
+          Walk the ridge with your field companion. One tap drops you into Stonecrest Edge.
+        </p>
+        <dl className="sanctuary-live-state">
+          <div>
+            <dt>Field companion</dt>
+            <dd>{companionLabel(worldState, worldLoading, signedIn)}</dd>
+          </div>
+          <div>
+            <dt>Pickaxe</dt>
+            <dd>{pickaxeLabel(worldState, worldLoading, signedIn)}</dd>
+          </div>
+          <div>
+            <dt>Balance</dt>
+            <dd>{eleLabel(ele, balanceLoading, signedIn, balanceLoaded)}</dd>
+          </div>
+        </dl>
+        <button
+          type="button"
+          className="btn-primary sanctuary-launch-btn"
+          onClick={() => navigate('/world')}
+        >
+          Enter Stonecrest Edge
+        </button>
+      </section>
+
       <div className="map-header">
-        <h1>TekTribe Trainer</h1>
-        <p className="map-subtitle">Select a station to begin</p>
+        <h2>Sanctuary</h2>
+        <p className="map-subtitle">Choose a location</p>
       </div>
 
       <div className="map-grid">

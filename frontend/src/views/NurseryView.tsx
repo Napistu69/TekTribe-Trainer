@@ -117,7 +117,7 @@ function formatUseItemMessage(itemId: string, dustGained: number): string {
   }
 }
 
-export function NurseryView() {
+export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
   const [companion, setCompanion] = useState<Companion | null>(null);
   const [selectedCompanion, setSelectedCompanion] = useState<string | null>(null);
   const [companions, setCompanions] = useState<Companion[]>([]);
@@ -371,9 +371,9 @@ export function NurseryView() {
 
   if (!companion) {
     return (
-      <div className="nursery-view">
+      <div className={`nursery-view ${embedded ? 'is-embedded' : ''}`}>
         {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-nursery" onComplete={completeTutorial} />}
-        <h1>Nursery</h1>
+        {!embedded && <h1>Nursery</h1>}
         <div className="empty-nursery">
           <p>No babies, juveniles, or adolescents yet. Hatch an egg to get started!</p>
         </div>
@@ -389,9 +389,9 @@ export function NurseryView() {
   const onExpedition = companion.current_state === 'on_expedition' || companion.current_state === 'expedition';
 
   return (
-    <div className="nursery-view">
+    <div className={`nursery-view ${embedded ? 'is-embedded' : ''}`}>
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-nursery" onComplete={completeTutorial} />}
-      <h1>Nursery</h1>
+      {!embedded && <h1>Nursery</h1>}
       {message && <div className="game-message">{message}</div>}
       <div className="companion-selector">
         {companions.map(c => (

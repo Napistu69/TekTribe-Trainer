@@ -371,6 +371,7 @@ export function CampView() {
     return (
       <div className="camp-view">
         {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
+        <div className="camp-roster-viewport" data-camp-viewport="roster" hidden />
         <h1>Camp</h1>
         <div className="empty-camp">
           <p>No adult companions yet. Raise a companion to adulthood to unlock the Camp!</p>
@@ -389,6 +390,7 @@ export function CampView() {
   return (
     <div className="camp-view">
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
+      <div className="camp-roster-viewport" data-camp-viewport="roster" hidden />
       <h1>Camp</h1>
       {message && <div className="game-message">{message}</div>}
       <div className="companion-selector">

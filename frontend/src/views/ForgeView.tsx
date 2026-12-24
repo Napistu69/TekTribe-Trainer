@@ -111,7 +111,7 @@ function BlueprintCard({
   );
 }
 
-export function ForgeView() {
+export function ForgeView({ embedded = false }: { embedded?: boolean } = {}) {
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
   const [data, setData] = useState<BlueprintResponse | null>(null);
@@ -228,8 +228,8 @@ export function ForgeView() {
   );
 
   return (
-    <div className="forge-view forge-phase2">
-      <h1>Tool & Gear Forge</h1>
+    <div className={`forge-view forge-phase2 ${embedded ? 'is-embedded' : ''}`}>
+      {!embedded && <h1>Tool & Gear Forge</h1>}
       <p className="forge-phase">Phase 2 · Stone → Metal → Tek</p>
 
       <section className="forge-wallet-cta">
