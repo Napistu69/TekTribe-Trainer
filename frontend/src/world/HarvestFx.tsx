@@ -42,16 +42,23 @@ export function harvestImpactY(type: NodeType): number {
   return 0.4;
 }
 
+function isCrystalNode(nodeType: string): boolean {
+  return nodeType === 'stonecrest_crystal' || nodeType === 'crystal_spire';
+}
+
 export function harvestSparkColor(tier: ToolTier, nodeType: NodeType): string {
   if (tier === 'tek') return '#4EE6FF';
-  if (tier === 'metal' || nodeType === 'mycelial_geode') return '#E8C46A';
+  if (nodeType === 'copper_vein') return '#D9854B';
+  if (isCrystalNode(nodeType)) return '#5BE7E2';
+  if (nodeType === 'mycelial_geode') return '#E8C46A';
+  if (tier === 'metal') return '#E8C46A';
   return '#F4E6C4';
 }
 
 export function harvestChipColor(nodeType: NodeType): string {
-  if (nodeType === 'copper_vein') return NODE_LOOK.copper_vein.accent;
-  if (nodeType === 'stonecrest_crystal') return NODE_LOOK.stonecrest_crystal.emissive;
-  if (nodeType === 'mycelial_geode') return NODE_LOOK.mycelial_geode.emissive;
+  if (nodeType === 'copper_vein') return '#C66D3B';
+  if (isCrystalNode(nodeType)) return '#5BE7E2';
+  if (nodeType === 'mycelial_geode') return '#E8C46A';
   return NODE_LOOK.stone_outcrop.color;
 }
 
@@ -110,7 +117,11 @@ function spawnChip(
   const material = particle.material as THREE.MeshStandardMaterial;
   material.color.copy(color);
   material.emissive.copy(color);
-  material.emissiveIntensity = burst.nodeType === 'stonecrest_crystal' || burst.toolTier === 'tek' ? 0.55 : 0.18;
+  material.emissiveIntensity = isCrystalNode(burst.nodeType) || burst.nodeType === 'mycelial_geode' || burst.toolTier === 'tek'
+    ? 0.55
+    : burst.nodeType === 'copper_vein'
+      ? 0.22
+      : 0.04;
   material.opacity = 1;
 }
 
