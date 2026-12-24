@@ -22,8 +22,8 @@ const TUTORIAL_STEPS = [
 const RARITY_COLORS: Record<string, string> = {
   common: '#808080',
   uncommon: '#00ff00',
-  rare: '#D9A441',
-  epic: '#E08A2E',
+  rare: '#3D8BFF',
+  epic: '#E23CFF',
   ascendant: '#4a9b8f',
   legendary: '#d4a84b',
   mythic: '#ff4444',
