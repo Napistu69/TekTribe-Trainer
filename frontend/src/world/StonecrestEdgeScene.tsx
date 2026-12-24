@@ -4,12 +4,13 @@ import * as THREE from 'three';
 import { PALETTE } from './stonecrestPalette';
 import { NodeMesh } from './NodeMesh';
 import { StonecrestTerrain } from './StonecrestTerrain';
-import { cloneGltfScene, cloneSkinnedGltfScene, useGLB } from './useGLB';
+import { cloneSkinnedGltfScene, useGLB } from './useGLB';
 import { AnkyloActor } from './AnkyloActor';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
 import { DistantMesaRing, PetraSkyDome } from './PetraHorizon';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
 import { HarvestFx, type HarvestBurst } from './HarvestFx';
+import { OverseerGuide } from './OverseerGuide';
 import { FP_FOG, FP_FOG_FAR, FP_FOG_NEAR } from './cameraMode';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
@@ -17,8 +18,6 @@ import { worldAudio } from './worldAudio';
 export function playParasaurSonarPing(): void {
   worldAudio.playParasaurSonar();
 }
-
-export const USE_OVERSEER_PROOF_GLB = false;
 
 interface SceneProps {
   nodes: WorldNode[];
@@ -198,42 +197,6 @@ function MagnetPull({
             transparent
             opacity={0.38}
             side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-function OverseerGuide({ avatar }: { avatar: Vec2 }) {
-  const ring = useRef<THREE.Mesh>(null);
-  const proof = useGLB(USE_OVERSEER_PROOF_GLB ? '/assets/3d/guides/overseer_v01.glb' : null);
-  const scene = useMemo(() => (proof ? cloneGltfScene(proof) : null), [proof]);
-
-  useFrame(({ clock }) => {
-    if (!ring.current) return;
-    const breath = 1 + Math.sin(clock.elapsedTime * 2.1) * 0.08;
-    ring.current.scale.set(breath, breath, breath);
-    const material = ring.current.material as THREE.MeshBasicMaterial;
-    material.opacity = 0.45 + Math.sin(clock.elapsedTime * 2.1) * 0.18;
-  });
-
-  return (
-    <group position={[avatar.x - 1.4, 0, avatar.z - 1.1]}>
-      <mesh ref={ring} position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.42, 0.58, 20]} />
-        <meshBasicMaterial color={PALETTE.overseerRing} transparent opacity={0.55} side={THREE.DoubleSide} />
-      </mesh>
-      {scene ? (
-        <primitive object={scene} />
-      ) : (
-        <mesh position={[0, 1.35, 0]}>
-          <octahedronGeometry args={[0.28, 0]} />
-          <meshStandardMaterial
-            color="#9FE7C8"
-            emissive="#6FA36A"
-            emissiveIntensity={0.7}
-            roughness={0.3}
           />
         </mesh>
       )}
@@ -441,7 +404,7 @@ export function StonecrestEdgeScene({
         />
       )}
       <BlobShadow x={companion.x} z={companion.z} radius={fieldCompanion === 'ankylo' ? 0.72 : 0.48} />
-      <OverseerGuide avatar={avatar} />
+      <OverseerGuide scanning={scanning} scanAge={scanAge} avatar={avatar} />
       <ScanRings nodes={nodes.filter((node) => !node.buried)} scanning={scanning} toolTier={toolTier} />
       <ScanPulse origin={scanOrigin} age={scanAge} active={scanning} />
       <SonarRing origin={sonarOrigin} age={sonarAge} radius={sonarRadius} active={sonarActive} />
