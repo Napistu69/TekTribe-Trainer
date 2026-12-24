@@ -10,6 +10,7 @@ import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
 import { DistantMesaRing, PetraSkyDome } from './PetraHorizon';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
 import { HarvestFx, type HarvestBurst } from './HarvestFx';
+import { MagnetPull, nodeTypeForPickup } from './PickupDrop';
 import { OverseerGuide } from './OverseerGuide';
 import { FP_FOG, FP_FOG_FAR, FP_FOG_NEAR } from './cameraMode';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
@@ -142,65 +143,6 @@ function DodoActor({
       <group ref={body}>
         {scene ? <primitive object={scene} /> : <ProceduralDodo position={{ x: 0, z: 0 }} yaw={0} />}
       </group>
-    </group>
-  );
-}
-
-function MagnetPull({
-  from,
-  to,
-  radiusM,
-  satchelPull,
-  tekMagnet,
-}: {
-  from: Vec2;
-  to: Vec2;
-  radiusM: number;
-  satchelPull: boolean;
-  tekMagnet: boolean;
-}) {
-  const group = useRef<THREE.Group>(null);
-  const age = useRef(0);
-  const dist = Math.hypot(to.x - from.x, to.z - from.z);
-  const inRange = dist <= radiusM;
-  const pullSeconds = tekMagnet || satchelPull ? 0.48 : 0.62;
-  const color = tekMagnet ? '#7FE7F2' : satchelPull ? '#E8C46A' : '#E6D3AE';
-  const emissive = tekMagnet ? '#5FD3DC' : satchelPull ? '#C9A24A' : '#C4A574';
-  useFrame((_, dt) => {
-    age.current += dt;
-    if (!group.current || !inRange) return;
-    const t = Math.min(1, age.current / pullSeconds);
-    group.current.children.forEach((child, index) => {
-      const wobble = (index - 1) * 0.18;
-      child.position.set(
-        from.x + (to.x - from.x) * t + wobble * (1 - t),
-        0.25 + Math.sin(t * Math.PI) * (tekMagnet ? 0.48 : 0.35),
-        from.z + (to.z - from.z) * t,
-      );
-    });
-  });
-  if (!inRange) return null;
-  return (
-    <group>
-      <group ref={group}>
-        {[0, 1, 2, 3].map((index) => (
-          <mesh key={index} position={[from.x, 0.25, from.z]}>
-            <dodecahedronGeometry args={[tekMagnet ? 0.14 : 0.12, 0]} />
-            <meshStandardMaterial color={color} emissive={emissive} emissiveIntensity={tekMagnet || satchelPull ? 0.85 : 0.45} />
-          </mesh>
-        ))}
-      </group>
-      {(tekMagnet || satchelPull) && (
-        <mesh position={[to.x, 0.12, to.z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[Math.max(0.2, radiusM - 0.12), radiusM, 36]} />
-          <meshBasicMaterial
-            color={tekMagnet ? '#7FE7F2' : '#E8C46A'}
-            transparent
-            opacity={0.38}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      )}
     </group>
   );
 }
@@ -377,6 +319,7 @@ export function StonecrestEdgeScene({
           radiusM={pickupRadiusM}
           satchelPull={satchelPull}
           tekMagnet={tekMagnet}
+          nodeType={nodeTypeForPickup(nodes, magnetFrom)}
         />
       )}
       {fieldCompanion === 'parasaur' ? (
