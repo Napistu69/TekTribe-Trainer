@@ -53,6 +53,8 @@ interface WorldCanvasProps {
   onFpHarvest: () => void;
   onNode: (node: WorldNode) => void;
   onCompanion: () => void;
+  lookPaused?: boolean;
+  onFpSend?: () => void;
 }
 
 function DrawCallProbe() {
@@ -70,21 +72,32 @@ export function WorldCanvas(props: WorldCanvasProps) {
   const lookRef = useRef({ yaw: props.lookYaw, pitch: props.lookPitch });
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const locked = useRef(false);
+  const lookPaused = useRef(Boolean(props.lookPaused));
+  const sendRef = useRef(props.onFpSend);
   lookRef.current = { yaw: props.lookYaw, pitch: props.lookPitch };
+  lookPaused.current = Boolean(props.lookPaused);
+  sendRef.current = props.onFpSend;
 
   useEffect(() => {
     const onLockChange = () => {
       locked.current = document.pointerLockElement === document.querySelector('.world-canvas canvas');
     };
     const onMove = (event: MouseEvent) => {
-      if (!locked.current) return;
+      if (!locked.current || lookPaused.current) return;
       const yaw = lookRef.current.yaw - event.movementX * FP_LOOK_SENS;
       const pitch = clampPitch(lookRef.current.pitch - event.movementY * FP_LOOK_SENS);
       lookRef.current = { yaw, pitch };
       props.onLook(yaw, pitch);
     };
     const onMouseDown = (event: MouseEvent) => {
-      if (!locked.current || event.button !== 0) return;
+      const canvas = document.querySelector('.world-canvas canvas');
+      const onCanvas = event.target === canvas;
+      if (event.button === 2 && (locked.current || onCanvas)) {
+        event.preventDefault();
+        sendRef.current?.();
+        return;
+      }
+      if (!locked.current || event.button !== 0 || lookPaused.current) return;
       props.onFpHarvest();
     };
     document.addEventListener('pointerlockchange', onLockChange);
@@ -110,8 +123,15 @@ export function WorldCanvas(props: WorldCanvasProps) {
   return (
     <div
       className="world-canvas is-first-person"
+      onContextMenu={(event) => {
+        event.preventDefault();
+      }}
       onPointerDown={(event) => {
         if (event.pointerType === 'touch' && event.clientX < window.innerWidth * 0.42) return;
+        if (event.button === 2) {
+          event.preventDefault();
+          return;
+        }
         drag.current = { x: event.clientX, y: event.clientY, moved: false };
         const canvas = event.currentTarget.querySelector('canvas');
         if (event.pointerType !== 'touch' && canvas && document.pointerLockElement !== canvas) {
@@ -134,6 +154,7 @@ export function WorldCanvas(props: WorldCanvasProps) {
         const wasDrag = drag.current?.moved;
         drag.current = null;
         if (locked.current) return;
+        if (event.button !== 0 && event.pointerType !== 'touch') return;
         if (event.pointerType === 'touch' && event.clientX < window.innerWidth * 0.42) return;
         if (!wasDrag) props.onFpHarvest();
       }}

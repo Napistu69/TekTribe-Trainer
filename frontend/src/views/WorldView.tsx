@@ -37,6 +37,13 @@ import {
   type WorldState,
 } from '../world/types';
 import { worldAudio } from '../world/worldAudio';
+import { WorldHotbar } from '../world/WorldHotbar';
+import {
+  WorldRadialWheel,
+  clampRadialCursor,
+  pickRadialSlice,
+  type RadialSliceId,
+} from '../world/WorldRadialWheel';
 
 const SCAN_MS = 8000;
 const SCAN_RADIUS = 6;
@@ -50,7 +57,9 @@ const COMPANION_SEND_LEASH_M = 8;
 const COMPANION_SEND_ARRIVE_M = 1.35;
 const COMPANION_SEND_DWELL_MS = 800;
 
-type RadialAction = 'pet' | 'feed' | 'send';
+const FIELD_CYCLE: FieldCompanion[] = ['dodo', 'parasaur', 'ankylo'];
+const TOOL_HOTKEYS: Record<string, ToolTier> = { '1': 'stone', '2': 'metal', '3': 'tek' };
+const COMPANION_HOTKEYS: Record<string, FieldCompanion> = { '4': 'dodo', '5': 'parasaur', '6': 'ankylo' };
 
 interface Toast {
   id: number;
@@ -83,6 +92,9 @@ declare global {
       audio?: () => { worldActive: boolean; loops: string[]; activeSources: number; unlocked: boolean; muted: boolean };
       companion?: Vec2;
       fpTarget?: string | null;
+      sendCompanion?: () => void;
+      radialOpen?: boolean;
+      lookPaused?: boolean;
     };
   }
 }
@@ -124,10 +136,11 @@ export default function WorldView() {
   const [sonarCooldown, setSonarCooldown] = useState(0);
   const companionPrev = useRef<Vec2>({ x: -1.2, z: 0.8 });
   const startSonarRef = useRef<() => void>(() => undefined);
-  const [radial, setRadial] = useState(false);
-  const [awaitingSend, setAwaitingSend] = useState(false);
   const [assisting, setAssisting] = useState(false);
-  const [hearts, setHearts] = useState(false);
+  const [radialOpen, setRadialOpen] = useState(false);
+  const [radialInteractive, setRadialInteractive] = useState(false);
+  const [radialCursor, setRadialCursor] = useState({ x: 0, y: 0 });
+  const [radialSlice, setRadialSlice] = useState<RadialSliceId | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [guideLine, setGuideLine] = useState<string | null>(null);
   const [keys, setKeys] = useState({ x: 0, z: 0 });
@@ -163,13 +176,22 @@ export default function WorldView() {
   const lookYawRef = useRef(lookYaw);
   const sprintingRef = useRef(sprinting);
   const fpTargetRef = useRef(fpTarget);
-  const beginHarvestRef = useRef<(node: WorldNode) => void>(() => undefined);
+  const beginHarvestRef = useRef<(node: WorldNode) => boolean>(() => false);
+  const sendCompanionToTargetRef = useRef<() => void>(() => undefined);
+  const executeRadialSliceRef = useRef<(slice: RadialSliceId | null) => void>(() => undefined);
+  const radialOpenRef = useRef(false);
+  const radialHeldRef = useRef(false);
+  const radialCursorRef = useRef({ x: 0, y: 0 });
+  const radialSliceRef = useRef<RadialSliceId | null>(null);
   avatarRef.current = avatar;
   assistingRef.current = assisting;
   depletedRef.current = depleted;
   lookYawRef.current = lookYaw;
   sprintingRef.current = sprinting;
   fpTargetRef.current = fpTarget;
+  radialOpenRef.current = radialOpen;
+  radialCursorRef.current = radialCursor;
+  radialSliceRef.current = radialSlice;
 
   const obstacles = useMemo(() => {
     if (!state) return TERRAIN_OBSTACLES;
@@ -371,31 +393,64 @@ export default function WorldView() {
   }, [pushToast, refreshState, sessionToken, setBalance, showGuideLine, state]);
 
   const beginHarvest = useCallback((node: WorldNode) => {
-    if (!state || harvestLock.current) return;
+    if (!state || harvestLock.current) return false;
     if (node.respawn_in > 0 || depleted.has(node.node_id)) {
       pushToast('This node is still recovering');
-      return;
+      return false;
     }
     if (node.buried && !revealed.has(node.node_id) && !node.revealed) {
       pushToast('This buried vein is concealed — ping with Parasaur Sonar');
-      return;
+      return false;
     }
     if (TOOL_RANK[state.tool_tier] < TOOL_RANK[node.min_tool]) {
       worldAudio.play('pick_clink_blocked');
       setTierCallout(TIER_TOO_LOW);
       if (window.__tektribeWorld) window.__tektribeWorld.lastTierCallout = TIER_TOO_LOW;
       window.setTimeout(() => setTierCallout(null), 2600);
-      return;
+      return false;
     }
     setPendingNode(node);
+    return true;
   }, [depleted, pushToast, revealed, state]);
   beginHarvestRef.current = beginHarvest;
+
+  const sendCompanionToTarget = useCallback(() => {
+    const node = fpTargetRef.current;
+    if (!node) {
+      pushToast('Aim at a node to send companion');
+      return;
+    }
+    if (!beginHarvestRef.current(node)) return;
+    companionSend.current = {
+      nodeId: node.node_id,
+      x: node.x,
+      z: node.z,
+      arrivedAt: null,
+    };
+    setCompanionTarget({ x: node.x, z: node.z });
+    setAssisting(true);
+  }, [pushToast]);
+  sendCompanionToTargetRef.current = sendCompanionToTarget;
+
+  const recallCompanion = useCallback(() => {
+    companionSend.current = null;
+    setCompanionTarget(null);
+    setAssisting(false);
+    pushToast('Companion recalled');
+  }, [pushToast]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent, down: boolean) => {
       const key = event.key.toLowerCase();
+      if (key === 'tab') {
+        event.preventDefault();
+        return;
+      }
       if (key === 'shift') {
         setSprinting(down);
+        return;
+      }
+      if (radialOpenRef.current && key !== 'c') {
         return;
       }
       if (key === 'e' && down) {
@@ -413,6 +468,10 @@ export default function WorldView() {
         } else {
           startScan();
         }
+        return;
+      }
+      if (key === 'r' && down && !event.repeat) {
+        sendCompanionToTargetRef.current();
         return;
       }
       setKeys((current) => {
@@ -633,6 +692,10 @@ export default function WorldView() {
 
   const switchCompanion = useCallback(async (companion: FieldCompanion) => {
     if (!sessionToken) return;
+    if (companion === 'ankylo' && !state?.field_companions?.ankylo) {
+      pushToast('Ankylo is not yet in your field roster');
+      return;
+    }
     if (companion !== (state?.active_field_companion ?? 'dodo')) {
       companionSend.current = null;
       setCompanionTarget(null);
@@ -655,7 +718,7 @@ export default function WorldView() {
     } catch {
       pushToast('Could not switch companion');
     }
-  }, [pushToast, refreshState, sessionToken, state?.active_field_companion]);
+  }, [pushToast, refreshState, sessionToken, state?.active_field_companion, state?.field_companions?.ankylo]);
 
   const startSonar = useCallback(async () => {
     if (!sessionToken || fieldCompanion !== 'parasaur') {
@@ -713,6 +776,15 @@ export default function WorldView() {
 
   const equipTier = useCallback(async (tier: ToolTier) => {
     if (!sessionToken || !state) return;
+    const tool = state.tools.find((item) => item.tier === tier);
+    if (tool && !tool.unlocked) {
+      pushToast(
+        tier === 'tek'
+          ? 'Tek Pick is locked — craft it at the Forge'
+          : 'Metal Pick is locked — craft it at the Forge',
+      );
+      return;
+    }
     try {
       const response = await fetch(apiUrl('/api/world/equip'), {
         method: 'POST',
@@ -773,77 +845,143 @@ export default function WorldView() {
       },
       audio: () => worldAudio.getDebugState(),
       fpTarget: fpTarget?.node_id ?? null,
+      sendCompanion: () => sendCompanionToTargetRef.current(),
+      radialOpen,
+      lookPaused: radialOpen,
     };
-  }, [avatar, beginHarvest, companion, equipTier, fieldCompanion, fpTarget, scanning, sonarActive, startScan, startSonar, state, switchCompanion]);
+  }, [avatar, beginHarvest, companion, equipTier, fieldCompanion, fpTarget, radialOpen, scanning, sonarActive, startScan, startSonar, state, switchCompanion]);
 
-  const handleFeed = async () => {
-    setRadial(false);
-    if (!sessionToken || !state?.active_companion) return;
-    try {
-      const inventory = await fetch(apiUrl('/api/inventory/'), {
-        headers: { Authorization: `Bearer ${sessionToken}` },
-      });
-      const data = await inventory.json() as { items?: Array<{ item_id: string; quantity: number }> };
-      const berries = data.items?.find((item) => item.item_id === 'berries');
-      if (!berries || berries.quantity <= 0) {
-        pushToast('No berries to feed');
-        return;
-      }
-      const used = await fetch(apiUrl('/api/inventory/use'), {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${sessionToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          companion_uuid: state.active_companion.uuid,
-          item_id: 'berries',
-        }),
-      });
-      if (!used.ok) {
-        pushToast('Could not feed berries');
-        return;
-      }
-      worldAudio.play('sfx_dodo_feed');
-      pushToast('Fed berries');
-    } catch {
-      pushToast('Could not feed berries');
-    }
-  };
+  const closeRadial = useCallback(() => {
+    radialHeldRef.current = false;
+    radialOpenRef.current = false;
+    setRadialOpen(false);
+    setRadialInteractive(false);
+    setRadialCursor({ x: 0, y: 0 });
+    setRadialSlice(null);
+  }, []);
 
-  const handleRadial = (action: RadialAction) => {
-    if (action === 'pet') {
-      setRadial(false);
-      setHearts(true);
-      worldAudio.play('sfx_dodo_happy_pet');
-      window.setTimeout(() => setHearts(false), 900);
-      pushToast('Pet');
+  const executeRadialSlice = useCallback((slice: RadialSliceId | null) => {
+    closeRadial();
+    if (!slice) return;
+    if (slice === 'attack') {
+      sendCompanionToTargetRef.current();
       return;
     }
-    if (action === 'feed') {
-      void handleFeed();
+    if (slice === 'dodo' || slice === 'parasaur' || slice === 'ankylo') {
+      void switchCompanion(slice);
       return;
     }
-    setRadial(false);
-    setAwaitingSend(true);
-    pushToast('Tap a stone outcrop');
-  };
+    if (slice === 'recall') {
+      recallCompanion();
+      return;
+    }
+    if (fieldCompanion === 'parasaur') {
+      startSonarRef.current();
+    } else {
+      startScan();
+    }
+  }, [closeRadial, fieldCompanion, recallCompanion, startScan, switchCompanion]);
+  executeRadialSliceRef.current = executeRadialSlice;
+
+  const cycleCompanion = useCallback(() => {
+    const owned = FIELD_CYCLE.filter((companion) => (
+      companion !== 'ankylo' || Boolean(state?.field_companions?.ankylo)
+    ));
+    const current = state?.active_field_companion ?? 'dodo';
+    const index = Math.max(0, owned.indexOf(current));
+    const next = owned[(index + 1) % owned.length] ?? 'dodo';
+    void switchCompanion(next);
+  }, [state?.active_field_companion, state?.field_companions?.ankylo, switchCompanion]);
+
+  useEffect(() => {
+    const onHotbarKey = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      const key = event.key.toLowerCase();
+      if (key === 'tab') {
+        event.preventDefault();
+        if (!radialOpenRef.current) cycleCompanion();
+        return;
+      }
+      if (radialOpenRef.current) return;
+      const tier = TOOL_HOTKEYS[key];
+      if (tier) {
+        void equipTier(tier);
+        return;
+      }
+      const companion = COMPANION_HOTKEYS[key];
+      if (companion) {
+        void switchCompanion(companion);
+      }
+    };
+    window.addEventListener('keydown', onHotbarKey);
+    return () => window.removeEventListener('keydown', onHotbarKey);
+  }, [cycleCompanion, equipTier, switchCompanion]);
+
+  useEffect(() => {
+    const openHoldRadial = () => {
+      radialHeldRef.current = true;
+      radialOpenRef.current = true;
+      radialCursorRef.current = { x: 0, y: 0 };
+      radialSliceRef.current = null;
+      setRadialOpen(true);
+      setRadialInteractive(false);
+      setRadialCursor({ x: 0, y: 0 });
+      setRadialSlice(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'c' || event.repeat) return;
+      event.preventDefault();
+      openHoldRadial();
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'c') return;
+      if (!radialHeldRef.current) return;
+      executeRadialSliceRef.current(radialSliceRef.current);
+    };
+    const onMove = (event: MouseEvent) => {
+      if (!radialOpenRef.current) return;
+      event.stopImmediatePropagation();
+      const next = clampRadialCursor(
+        radialCursorRef.current.x + event.movementX,
+        radialCursorRef.current.y + event.movementY,
+      );
+      radialCursorRef.current = next;
+      const slice = pickRadialSlice(next.x, next.y);
+      radialSliceRef.current = slice;
+      setRadialCursor(next);
+      setRadialSlice(slice);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    document.addEventListener('mousemove', onMove, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      document.removeEventListener('mousemove', onMove, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    const canvasSelector = '.world-canvas canvas';
+    const isWorldCanvasEvent = (event: Event) => {
+      const canvas = document.querySelector(canvasSelector);
+      if (!canvas) return false;
+      if (document.pointerLockElement === canvas) return true;
+      const target = event.target;
+      return target instanceof Node && (target === canvas || canvas.contains(target) || Boolean((target as Element).closest?.('.world-canvas')));
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      if (!isWorldCanvasEvent(event) && !(event.target instanceof Element && event.target.closest('.world-view'))) return;
+      event.preventDefault();
+    };
+    document.addEventListener('contextmenu', onContextMenu);
+    return () => {
+      document.removeEventListener('contextmenu', onContextMenu);
+    };
+  }, []);
 
   const onNode = (node: WorldNode) => {
     worldAudio.unlock();
-    if (awaitingSend && node.type === 'stone_outcrop') {
-      setAwaitingSend(false);
-      companionSend.current = {
-        nodeId: node.node_id,
-        x: node.x,
-        z: node.z,
-        arrivedAt: null,
-      };
-      setCompanionTarget({ x: node.x, z: node.z });
-      setAssisting(true);
-      setPendingNode(node);
-      return;
-    }
     beginHarvest(node);
   };
 
@@ -877,45 +1015,20 @@ export default function WorldView() {
           </p>
         </div>
         <div className="world-hud-actions">
-          {state.tools.filter((tool) => tool.unlocked).length > 1 && (
-            <div className="world-tier-pills" role="group" aria-label="Pickaxe tier">
-              {state.tools.filter((tool) => tool.unlocked).map((tool) => (
-                <button
-                  key={tool.tier}
-                  type="button"
-                  className={tool.tier === state.tool_tier ? 'is-active' : ''}
-                  onClick={() => void equipTier(tool.tier)}
-                >
-                  {tool.tier}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="world-companion-switch" role="group" aria-label="Field companion">
-            <button
-              type="button"
-              className={fieldCompanion === 'dodo' ? 'is-active' : ''}
-              onClick={() => void switchCompanion('dodo')}
-            >
-              Dodo
-            </button>
-            <button
-              type="button"
-              className={fieldCompanion === 'parasaur' ? 'is-active' : ''}
-              onClick={() => void switchCompanion('parasaur')}
-            >
-              Parasaur
-            </button>
-            <button
-              type="button"
-              className={fieldCompanion === 'ankylo' ? 'is-active' : ''}
-              onClick={() => void switchCompanion('ankylo')}
-              disabled={!ownsAnkylo}
-            >
-              Ankylo
-            </button>
-            {gearBadge && <span className="world-gear-badge">{gearBadge}</span>}
-          </div>
+          {gearBadge && <span className="world-gear-badge">{gearBadge}</span>}
+          <button
+            className="world-radial-toggle"
+            type="button"
+            onClick={() => {
+              worldAudio.unlock();
+              setRadialInteractive(true);
+              setRadialOpen(true);
+              setRadialCursor({ x: 0, y: 0 });
+              setRadialSlice(null);
+            }}
+          >
+            Wheel
+          </button>
           <button className="world-scan" type="button" onClick={startScan}>
             Scan (6m)
           </button>
@@ -983,7 +1096,11 @@ export default function WorldView() {
         onNode={onNode}
         onCompanion={() => {
           worldAudio.unlock();
-          setRadial(true);
+        }}
+        lookPaused={radialOpen}
+        onFpSend={() => {
+          worldAudio.unlock();
+          sendCompanionToTarget();
         }}
       />
 
@@ -1035,15 +1152,33 @@ export default function WorldView() {
         onPointerLeave={() => setStick({ x: 0, z: 0 })}
       />
 
-      {radial && (
-        <div className="world-radial" role="menu">
-          <button type="button" onClick={() => handleRadial('pet')}>Pet</button>
-          <button type="button" onClick={() => handleRadial('feed')}>Feed</button>
-          <button type="button" onClick={() => handleRadial('send')}>Send to node</button>
-        </div>
-      )}
+      <WorldRadialWheel
+        open={radialOpen}
+        cursor={radialCursor}
+        activeSlice={radialSlice}
+        interactive={radialInteractive}
+        onHoverSlice={setRadialSlice}
+        onChooseSlice={(slice) => executeRadialSlice(slice)}
+        onCancel={closeRadial}
+      />
 
-      {hearts && <div className="world-hearts" aria-hidden>♥ ♥ ♥</div>}
+      <WorldHotbar
+        tools={state.tools}
+        toolTier={state.tool_tier}
+        fieldCompanion={fieldCompanion}
+        ownedCompanions={{
+          dodo: true,
+          parasaur: Boolean(state.field_companions?.parasaur ?? true),
+          ankylo: ownsAnkylo,
+        }}
+        equippedGear={state.equipped_gear}
+        onEquip={(tier) => {
+          void equipTier(tier);
+        }}
+        onSwitch={(companion) => {
+          void switchCompanion(companion);
+        }}
+      />
 
       {guideLine && (
         <div className="world-guide-callout" role="status">
