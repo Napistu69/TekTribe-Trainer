@@ -1,0 +1,422 @@
+.camp-view h1,
+.nursery-view h1,
+.companion-collectible-name,
+.companion-inspect-top h2 {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: 0;
+}
+
+.camp-view h1,
+.nursery-view h1 {
+  font-size: 1.45rem;
+  margin: 0.15rem 0 0.35rem;
+}
+
+.companion-card-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.camp-roster-viewport {
+  min-height: 0;
+}
+
+.camp-roster-section,
+.nursery-roster-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.companion-collectible {
+  --card-rarity: #C8C2B4;
+  --card-glow: rgba(232, 228, 218, 0.42);
+  --card-ink: #F4F1EA;
+  --card-metal: linear-gradient(145deg, #F4F1EA 0%, #B7B1A4 42%, #8E887C 100%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 0.7rem 0.7rem 0.8rem;
+  border-radius: 18px;
+  color: var(--text);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--card-bg) 88%, transparent), var(--panel-bg));
+  border: 1px solid color-mix(in srgb, var(--card-rarity) 55%, var(--border));
+  box-shadow:
+    inset 0 1px 0 var(--top-hairline),
+    0 10px 28px rgba(0, 0, 0, 0.28),
+    0 0 0 1px color-mix(in srgb, var(--card-rarity) 28%, transparent);
+  overflow: hidden;
+  isolation: isolate;
+  cursor: pointer;
+  transform: translateZ(0);
+}
+
+.companion-collectible::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: var(--card-metal);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.companion-collectible.is-selected,
+.companion-collectible:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 var(--top-hairline),
+    0 0 0 1px var(--card-rarity),
+    0 0 22px var(--card-glow);
+}
+
+.companion-collectible-foil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  background:
+    linear-gradient(
+      115deg,
+      transparent 18%,
+      color-mix(in srgb, var(--card-rarity) 28%, transparent) 36%,
+      rgba(255, 255, 255, 0.22) 48%,
+      color-mix(in srgb, var(--accent) 24%, transparent) 58%,
+      transparent 74%
+    );
+  mix-blend-mode: screen;
+  transform: translateX(-18%);
+}
+
+.companion-collectible:hover .companion-collectible-foil,
+.companion-collectible:focus-visible .companion-collectible-foil,
+.companion-collectible.is-showcase .companion-collectible-foil {
+  opacity: 0.85;
+  animation: companion-foil-sheen 1.8s ease-in-out infinite;
+}
+
+.companion-collectible-header,
+.companion-collectible-portrait,
+.companion-collectible-swatches,
+.companion-collectible-pills,
+.companion-collectible-actions,
+.companion-collectible-name {
+  position: relative;
+  z-index: 4;
+}
+
+.companion-collectible-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.55rem;
+}
+
+.companion-edition-pill,
+.companion-rarity-badge,
+.companion-active-pill,
+.companion-stat-pill,
+.companion-stage-chip,
+.companion-level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 999px;
+  padding: 0.16rem 0.5rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--card-rarity) 45%, var(--border));
+  background: color-mix(in srgb, var(--card-rarity) 14%, var(--field-bg));
+  color: var(--card-ink);
+}
+
+.companion-edition-pill {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.companion-active-pill {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.companion-collectible-name {
+  margin: 0 0 0.45rem;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.companion-collectible-portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 168px;
+  margin-bottom: 0.6rem;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 42%, var(--card-glow), transparent 62%),
+    color-mix(in srgb, var(--bg-base) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--card-rarity) 30%, var(--border));
+}
+
+.companion-collectible-portrait img {
+  width: 132px;
+  height: 132px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+}
+
+.companion-portrait-chips {
+  position: absolute;
+  left: 0.45rem;
+  right: 0.45rem;
+  bottom: 0.45rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.companion-collectible-swatches {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.3rem;
+  margin-bottom: 0.55rem;
+}
+
+.companion-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.companion-swatch.is-unused {
+  opacity: 0.45;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent,
+    transparent 3px,
+    rgba(255, 255, 255, 0.12) 3px,
+    rgba(255, 255, 255, 0.12) 4px
+  );
+}
+
+.companion-collectible-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.65rem;
+}
+
+.companion-stat-pill {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.companion-collectible-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-top: auto;
+}
+
+.companion-collectible-actions button {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--field-bg);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.38rem 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.companion-collectible-actions button:hover:not(:disabled),
+.companion-collectible-actions button:focus-visible {
+  border-color: var(--border-hot);
+  background: var(--hover-bg);
+}
+
+.companion-collectible-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.companion-collectible.is-showcase {
+  width: min(320px, 100%);
+  margin: 0 auto;
+  cursor: default;
+  transform: perspective(900px) rotateX(4deg) rotateY(-6deg);
+}
+
+.companion-inspect-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1rem 1rem 6rem;
+  background: var(--scrim);
+  backdrop-filter: blur(10px);
+}
+
+.companion-inspect-modal {
+  width: min(920px, 100%);
+  max-height: min(88vh, 860px);
+  overflow: auto;
+  padding: 1.1rem;
+  border-radius: 20px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 var(--top-hairline), 0 24px 60px rgba(0, 0, 0, 0.4);
+}
+
+.companion-inspect-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.companion-inspect-top h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.companion-inspect-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  gap: 1rem;
+}
+
+.companion-inspect-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.companion-inspect-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  font-size: 0.8rem;
+}
+
+.companion-inspect-regions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+}
+
+.companion-inspect-region {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.companion-provenance {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card-bg) 80%, transparent);
+}
+
+.companion-provenance strong {
+  display: block;
+  color: var(--accent-fg);
+  margin-bottom: 0.3rem;
+}
+
+.companion-provenance p {
+  margin: 0.15rem 0;
+  color: var(--text-dim);
+  font-size: 0.8rem;
+}
+
+.companion-inspect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+}
+
+.companion-care-panel {
+  margin-top: 0.5rem;
+}
+
+@keyframes companion-foil-sheen {
+  0% { transform: translateX(-28%); }
+  50% { transform: translateX(18%); }
+  100% { transform: translateX(-28%); }
+}
+
+@media (max-width: 760px) {
+  .companion-card-deck {
+    grid-template-columns: 1fr;
+  }
+
+  .companion-inspect-layout,
+  .companion-inspect-grid,
+  .companion-inspect-regions {
+    grid-template-columns: 1fr;
+  }
+
+  .companion-collectible.is-showcase {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .companion-collectible,
+  .companion-collectible.is-showcase,
+  .companion-collectible-foil {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .companion-collectible:hover .companion-collectible-foil,
+  .companion-collectible:focus-visible .companion-collectible-foil,
+  .companion-collectible.is-showcase .companion-collectible-foil {
+    opacity: 0.35;
+    animation: none !important;
+  }
+}
+
+[data-theme="contrast"] .companion-collectible {
+  border-color: var(--border-hot);
+}
+
+[data-theme="jungle"] .companion-collectible,
+[data-theme="ember"] .companion-collectible {
+  box-shadow:
+    inset 0 1px 0 var(--top-hairline),
+    0 0 0 1px color-mix(in srgb, var(--card-rarity) 40%, transparent),
+    0 0 16px color-mix(in srgb, var(--card-glow) 70%, transparent);
+}
