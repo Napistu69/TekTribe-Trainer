@@ -31,7 +31,7 @@ function formatStatGain(value: number): string {
   return `+${value.toFixed(1)}`;
 }
 
-export function TrainingView() {
+export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) {
   const [selectedGame, setSelectedGame] = useState<{id: string; name: string; icon: string; difficulty: string} | null>(null);
   const [companionUuid, setCompanionUuid] = useState<string | null>(null);
   const [training, setTraining] = useState(false);
@@ -177,9 +177,9 @@ export function TrainingView() {
   ];
 
   return (
-    <div className="training-view">
+    <div className={`training-view ${embedded ? 'is-embedded' : ''}`}>
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-training" onComplete={completeTutorial} />}
-      <h1>Training</h1>
+      {!embedded && <h1>Training</h1>}
       {message && <div className="game-message">{message}</div>}
 
       {result && (

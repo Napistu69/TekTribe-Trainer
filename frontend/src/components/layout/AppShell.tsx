@@ -3,6 +3,7 @@ import { SettingsModal } from './SettingsModal';
 import { WalletModal, type WalletTab } from './WalletModal';
 import { useEffect, useState } from 'react';
 import { useEconomyStore } from '../../stores/economyStore';
+import { PILLAR_TABS, isPillarActive } from '../../navigation/pillars';
 
 const WALLET_TABS: WalletTab[] = ['currencies', 'inventory', 'history'];
 
@@ -27,16 +28,6 @@ export function AppShell() {
     window.addEventListener('tektribe-open-wallet', onOpenWallet);
     return () => window.removeEventListener('tektribe-open-wallet', onOpenWallet);
   }, []);
-
-  const tabs = [
-    { id: 'map', label: 'Map', image: '/assets/Habitat & Camp/habitat.png', path: '/' },
-    { id: 'hatchery', label: 'Hatchery', image: '/assets/Habitat & Camp/hatchery.png', path: '/hatchery' },
-    { id: 'nursery', label: 'Nursery', image: '/assets/Habitat & Camp/nursery.png', path: '/nursery' },
-    { id: 'camp', label: 'Camp', image: '/assets/Habitat & Camp/camp_bg.jpg', path: '/camp' },
-    { id: 'training', label: 'Training', image: '/assets/Habitat & Camp/training_grounds.png', path: '/training' },
-    { id: 'explore', label: 'Explore', image: '/assets/Habitat & Camp/expedition_gate.png', path: '/explore' },
-    { id: 'shop', label: 'Shop', image: '/assets/Currency & Resource/ELE_Dust.png', path: '/economy' },
-  ];
 
   return (
     <div className="app-shell">
@@ -74,17 +65,21 @@ export function AppShell() {
         <Outlet />
       </main>
 
-      <nav className="bottom-nav">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            className={`nav-tab ${location.pathname === tab.path ? 'active' : ''}`}
-            onClick={() => navigate(tab.path)}
-          >
-            <img src={tab.image} alt="" className="nav-image" />
-            <span className="nav-label">{tab.label}</span>
-          </button>
-        ))}
+      <nav className="bottom-nav" aria-label="TekTribe pillars">
+        {PILLAR_TABS.map((tab) => {
+          const active = isPillarActive(tab.id, location.pathname);
+          return (
+            <button
+              key={tab.id}
+              className={`nav-tab ${active ? 'active' : ''}`}
+              onClick={() => navigate(tab.path)}
+              aria-current={active ? 'page' : undefined}
+            >
+              <img src={tab.image} alt="" className="nav-image" />
+              <span className="nav-label">{tab.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}

@@ -4,16 +4,13 @@ import { AppShell } from './components/layout/AppShell';
 import { initPassport } from './lib/passport';
 import { registerServiceWorker } from './service-worker-registration';
 import { OverseerDialog } from './components/overseer/OverseerDialog';
-import { HatcheryView } from './views/HatcheryView';
-import { CampView } from './views/CampView';
-import { NurseryView } from './views/NurseryView';
-import { ExploreView } from './views/ExploreView';
-import { EconomyView } from './views/EconomyView';
+import { HatcheryHubView } from './views/HatcheryHubView';
+import { CampHubView } from './views/CampHubView';
+import { EconomyHubView } from './views/EconomyHubView';
 import { OverseerView } from './views/OverseerView';
-import { ForgeView } from './views/ForgeView';
 import { MapView } from './views/MapView';
+import { LEGACY_REDIRECTS } from './navigation/pillars';
 
-const TrainingView = lazy(() => import('./views/TrainingView'));
 const WorldView = lazy(() => import('./views/WorldView'));
 import { LoginScreen } from './components/auth/LoginScreen';
 import { AuthGuard } from './components/auth/AuthGuard';
@@ -49,21 +46,14 @@ function App() {
           }
         >
           <Route index element={<MapView />} />
-          <Route path="hatchery" element={<HatcheryView />} />
-          <Route path="camp" element={<CampView />} />
-          <Route path="nursery" element={<NurseryView />} />
-          <Route
-            path="training"
-            element={(
-              <Suspense fallback={<div className="training-view"><p className="bare-on-backdrop">Loading Training Grounds…</p></div>}>
-                <TrainingView />
-              </Suspense>
-            )}
-          />
-          <Route path="explore" element={<ExploreView />} />
-          <Route path="economy" element={<EconomyView />} />
-          <Route path="forge" element={<ForgeView />} />
-          <Route path="mining" element={<Navigate to="/world" replace />} />
+          <Route path="hatchery" element={<HatcheryHubView />} />
+          <Route path="camp" element={<CampHubView />} />
+          <Route path="nursery" element={<Navigate to={LEGACY_REDIRECTS['/nursery']} replace />} />
+          <Route path="training" element={<Navigate to={LEGACY_REDIRECTS['/training']} replace />} />
+          <Route path="explore" element={<Navigate to={LEGACY_REDIRECTS['/explore']} replace />} />
+          <Route path="economy" element={<EconomyHubView />} />
+          <Route path="forge" element={<Navigate to={LEGACY_REDIRECTS['/forge']} replace />} />
+          <Route path="mining" element={<Navigate to={LEGACY_REDIRECTS['/mining']} replace />} />
           <Route
             path="world"
             element={(

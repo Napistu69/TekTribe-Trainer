@@ -4456,3 +4456,184 @@ select {
     min-height: 44px;
   }
 }
+
+/* Sanctuary Hub + 5-pillar navigation */
+.bottom-nav {
+  padding: 0.2rem 0.15rem calc(0.2rem + env(safe-area-inset-bottom, 0px));
+}
+
+.nav-tab {
+  min-width: 0;
+  padding: 0.4rem 0.15rem;
+}
+
+.nav-label {
+  font-size: 0.68rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sanctuary-hub {
+  padding: 1rem 1rem 1.5rem;
+}
+
+.sanctuary-hero {
+  padding: 1.15rem 1.1rem 1.25rem;
+  margin-bottom: 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.sanctuary-kicker {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sanctuary-hero h1 {
+  margin: 0;
+  font-size: 1.7rem;
+  color: var(--accent-fg);
+}
+
+.sanctuary-hero-copy {
+  margin: 0;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.sanctuary-live-state {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+  margin: 0.15rem 0 0.2rem;
+}
+
+.sanctuary-live-state div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 12px;
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+}
+
+.sanctuary-live-state dt {
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+
+.sanctuary-live-state dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+}
+
+.sanctuary-launch-btn {
+  width: 100%;
+  min-height: 44px;
+}
+
+.sanctuary-hub .map-header {
+  margin-bottom: 1rem;
+}
+
+.sanctuary-hub .map-header h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.15rem;
+}
+
+.hub-view {
+  padding: 0.85rem 1rem 1.25rem;
+}
+
+.hub-view .game-message {
+  top: 132px;
+}
+
+.segmented-tabs {
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.3rem;
+  margin-bottom: 0.9rem;
+  border-radius: 9999px;
+}
+
+.segmented-tab {
+  flex: 1;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--text-dim);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segmented-tab.active {
+  background: var(--select-bg);
+  border-color: var(--border-hot);
+  color: var(--accent-fg);
+}
+
+.hatchery-hub .hatchery-view,
+.nursery-view.is-embedded,
+.training-view.is-embedded,
+.forge-view.is-embedded,
+.economy-hub .economy-view {
+  padding-left: 0;
+  padding-right: 0;
+  padding-top: 0;
+}
+
+.wallet-hub-panel {
+  padding: 0.2rem 0 1rem;
+}
+
+.wallet-panel-embedded .wallet-header {
+  margin-bottom: 0.75rem;
+}
+
+.camp-roster-viewport[hidden] {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .sanctuary-hero {
+    padding: 1.4rem 1.5rem 1.5rem;
+  }
+
+  .sanctuary-hero h1 {
+    font-size: 2rem;
+  }
+
+  .sanctuary-live-state {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .sanctuary-live-state div {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .sanctuary-live-state dd {
+    text-align: left;
+  }
+
+  .sanctuary-launch-btn {
+    width: auto;
+    align-self: flex-start;
+    padding-left: 1.4rem;
+    padding-right: 1.4rem;
+  }
+
+  .nav-label {
+    font-size: 0.78rem;
+  }
+}
