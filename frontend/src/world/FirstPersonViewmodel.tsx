@@ -5,8 +5,10 @@ import { cloneGltfScene, useGLB } from './useGLB';
 import { TIER_FEEL, type ToolTier } from './types';
 
 const REST_POS = { x: 0.28, y: -0.56, z: -0.64 };
-const REST_ROT = { x: 0.36, y: 0.12, z: -0.4 };
+const REST_ROT = { x: 0.36, y: 0, z: -0.4 };
 const REST_SCALE = 0.74;
+// GLB heads span local X. Clockwise 90° around the handle (Y) aims a pick at -Z.
+const HEAD_YAW = -Math.PI / 2;
 
 const WINDUP_END = 0.22;
 const STRIKE_END = 0.56;
@@ -159,26 +161,28 @@ export function FirstPersonViewmodel({
   return (
     <group ref={root} frustumCulled={false}>
       <group ref={hold} frustumCulled={false}>
-        {scene ? (
-          <primitive object={scene} />
-        ) : (
-          <group>
-            <mesh position={[0, 0.28, 0]}>
-              <cylinderGeometry args={[0.035, 0.04, 0.7, 6]} />
-              <meshStandardMaterial color="#6B4A2A" roughness={0.8} />
-            </mesh>
-            <mesh position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
-              <boxGeometry args={[0.08, 0.38, 0.12]} />
-              <meshStandardMaterial
-                color={tier === 'tek' ? '#7FE7F2' : tier === 'metal' ? '#C47A3A' : '#8A8178'}
-                roughness={0.55}
-                metalness={0.2}
-                emissive={glow ? '#5FD3DC' : '#000000'}
-                emissiveIntensity={glow ? 0.8 : 0}
-              />
-            </mesh>
-          </group>
-        )}
+        <group rotation={[0, HEAD_YAW, 0]}>
+          {scene ? (
+            <primitive object={scene} />
+          ) : (
+            <group>
+              <mesh position={[0, 0.28, 0]}>
+                <cylinderGeometry args={[0.035, 0.04, 0.7, 6]} />
+                <meshStandardMaterial color="#6B4A2A" roughness={0.8} />
+              </mesh>
+              <mesh position={[0, 0.62, 0]} rotation={[0, 0, Math.PI / 2]}>
+                <boxGeometry args={[0.08, 0.38, 0.12]} />
+                <meshStandardMaterial
+                  color={tier === 'tek' ? '#7FE7F2' : tier === 'metal' ? '#C47A3A' : '#8A8178'}
+                  roughness={0.55}
+                  metalness={0.2}
+                  emissive={glow ? '#5FD3DC' : '#000000'}
+                  emissiveIntensity={glow ? 0.8 : 0}
+                />
+              </mesh>
+            </group>
+          )}
+        </group>
       </group>
     </group>
   );

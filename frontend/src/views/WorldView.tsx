@@ -110,7 +110,7 @@ export default function WorldView() {
   const [state, setState] = useState<WorldState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<Vec2>({ x: 0, z: 0 });
-  const [companion, setCompanion] = useState<Vec2>({ x: -1.2, z: 0.8 });
+  const [companion, setCompanion] = useState<Vec2>({ x: 2.4, z: 1.35 });
   const [companionYaw, setCompanionYaw] = useState(0);
   const [pendingNode, setPendingNode] = useState<WorldNode | null>(null);
   const [companionTarget, setCompanionTarget] = useState<Vec2 | null>(null);
@@ -132,9 +132,9 @@ export default function WorldView() {
   const [tailSlamSeq, setTailSlamSeq] = useState(0);
   const [sonarActive, setSonarActive] = useState(false);
   const [sonarAge, setSonarAge] = useState(0);
-  const [sonarOrigin, setSonarOrigin] = useState<Vec2>({ x: -1.2, z: 0.8 });
+  const [sonarOrigin, setSonarOrigin] = useState<Vec2>({ x: 2.4, z: 1.35 });
   const [sonarCooldown, setSonarCooldown] = useState(0);
-  const companionPrev = useRef<Vec2>({ x: -1.2, z: 0.8 });
+  const companionPrev = useRef<Vec2>({ x: 2.4, z: 1.35 });
   const startSonarRef = useRef<() => void>(() => undefined);
   const [assisting, setAssisting] = useState(false);
   const [radialOpen, setRadialOpen] = useState(false);
@@ -218,7 +218,7 @@ export default function WorldView() {
     guideTimer.current = window.setTimeout(() => {
       setGuideLine(null);
       guideTimer.current = null;
-    }, 4200);
+    }, 2400);
   }, []);
 
   const refreshState = useCallback(async () => {
@@ -399,7 +399,7 @@ export default function WorldView() {
       return false;
     }
     if (node.buried && !revealed.has(node.node_id) && !node.revealed) {
-      pushToast('This buried vein is concealed — ping with Parasaur Sonar');
+      pushToast('Buried vein—use Sonar.');
       return false;
     }
     if (TOOL_RANK[state.tool_tier] < TOOL_RANK[node.min_tool]) {
@@ -514,8 +514,8 @@ export default function WorldView() {
       setCompanion((current) => {
         const field = state?.active_field_companion ?? 'dodo';
         const yaw = lookYawRef.current;
-        const ahead = field === 'ankylo' ? 3.05 : field === 'parasaur' ? 2.6 : 1.8;
-        const side = field === 'ankylo' ? 1.55 : field === 'parasaur' ? 1.35 : 0.95;
+        const ahead = field === 'ankylo' ? 2.55 : field === 'parasaur' ? 2.15 : 1.35;
+        const side = field === 'ankylo' ? 2.8 : field === 'parasaur' ? 2.6 : 2.4;
         const follow = companionTarget ?? {
           x: avatarRef.current.x - Math.sin(yaw) * ahead - Math.cos(yaw) * side,
           z: avatarRef.current.z - Math.cos(yaw) * ahead + Math.sin(yaw) * side,
@@ -841,7 +841,7 @@ export default function WorldView() {
       },
       teleport: (x, z) => {
         setAvatar({ x, z });
-        setCompanion({ x: x - 2.1, z: z + 1.15 });
+        setCompanion({ x: x + 2.4, z: z + 1.35 });
       },
       audio: () => worldAudio.getDebugState(),
       fpTarget: fpTarget?.node_id ?? null,
@@ -1113,7 +1113,7 @@ export default function WorldView() {
             {' · '}
             {TOOL_RANK[state.tool_tier] < TOOL_RANK[fpTarget.min_tool]
               ? `Tier too low · Needs ${fpTarget.min_tool === 'tek' ? 'Tek Pickaxe' : 'Metal Pickaxe'}`
-              : 'Click to Harvest'}
+              : 'LMB / F · Harvest · RMB / R · Send'}
           </p>
         )}
       </div>

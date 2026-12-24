@@ -8,10 +8,13 @@ import type { Vec2 } from './types';
 
 export const AE_RELIC_GLB = '/assets/3d/guides/ae-relic_v02.glb';
 
-const IDLE_HEIGHT_M = 0.18;
+const IDLE_HEIGHT_M = 0.15;
 const ACTIVE_HEIGHT_M = 0.28;
-const IDLE_LOCAL = new THREE.Vector3(-0.62, 0.34, -1.25);
+const IDLE_DISTANCE = 1.25;
+const IDLE_Z = -IDLE_DISTANCE;
 const ACTIVE_LOCAL = new THREE.Vector3(-0.34, 0.02, -1.1);
+const CORNER_LEFT_FRAC = 0.09;
+const CORNER_TOP_FRAC = 0.11;
 const PIN_DAMP = 28;
 const GLIDE_DAMP = 5.4;
 const BOB_IDLE_M = 0.012;
@@ -23,7 +26,7 @@ const SCAN_PULSE_S = 0.7;
 const TEK_CYAN = PALETTE.scanPulse;
 const SPEAK_WARMTH = '#C9A36A';
 const LOCAL_Y = new THREE.Vector3(0, 1, 0);
-const HUD_CLEARANCE_PX = 86;
+const HUD_CLEARANCE_PX = 64;
 
 interface PreparedRelic {
   root: THREE.Group;
@@ -88,8 +91,52 @@ function cameraHalfExtents(
   const perspective = camera as THREE.PerspectiveCamera;
   const fov = perspective.isPerspectiveCamera ? perspective.fov : FP_FOV;
   const halfH = Math.tan(THREE.MathUtils.degToRad(fov) * 0.5) * distance;
-  const aspect = width / Math.max(1, height);
+  const aspect = perspective.isPerspectiveCamera && perspective.aspect > 0
+    ? perspective.aspect
+    : width / Math.max(1, height);
   return { halfW: halfH * aspect, halfH };
+}
+
+function cornerLimits(
+  camera: THREE.Camera,
+  width: number,
+  height: number,
+  distance: number,
+  relicHeight: number,
+): { halfW: number; halfH: number; leftLimit: number; rightLimit: number; topLimit: number; bottomLimit: number } {
+  const { halfW, halfH } = cameraHalfExtents(camera, width, height, distance);
+  const relicHalf = relicHeight * 0.56;
+  const pad = 0.028;
+  const hudFrac = Math.min(0.32, HUD_CLEARANCE_PX / Math.max(1, height));
+  return {
+    halfW,
+    halfH,
+    leftLimit: -halfW + relicHalf + pad,
+    rightLimit: halfW - relicHalf - pad,
+    topLimit: halfH * (1 - 2 * hudFrac) - relicHalf - pad,
+    bottomLimit: -halfH + relicHalf + pad,
+  };
+}
+
+function pinIdleCorner(
+  out: THREE.Vector3,
+  camera: THREE.Camera,
+  width: number,
+  height: number,
+  relicHeight: number,
+): THREE.Vector3 {
+  const { halfW, halfH, leftLimit, rightLimit, topLimit, bottomLimit } = cornerLimits(
+    camera,
+    width,
+    height,
+    IDLE_DISTANCE,
+    relicHeight,
+  );
+  const desiredX = -halfW * (1 - 2 * CORNER_LEFT_FRAC);
+  const desiredY = halfH * (1 - 2 * CORNER_TOP_FRAC);
+  const x = THREE.MathUtils.clamp(desiredX, leftLimit, Math.min(-0.12, rightLimit));
+  const y = THREE.MathUtils.clamp(desiredY, bottomLimit, Math.max(bottomLimit, topLimit));
+  return out.set(x, y, IDLE_Z);
 }
 
 function fitLocalOffset(
@@ -102,14 +149,13 @@ function fitLocalOffset(
   keepUpperLeft: boolean,
 ): THREE.Vector3 {
   const distance = Math.abs(desired.z);
-  const { halfW, halfH } = cameraHalfExtents(camera, width, height, distance);
-  const relicHalf = relicHeight * 0.56;
-  const pad = 0.028;
-  const hudFrac = Math.min(0.32, HUD_CLEARANCE_PX / Math.max(1, height));
-  const topLimit = halfH * (1 - 2 * hudFrac) - relicHalf - pad;
-  const leftLimit = -halfW + relicHalf + pad;
-  const rightLimit = halfW - relicHalf - pad;
-  const bottomLimit = -halfH + relicHalf + pad;
+  const { leftLimit, rightLimit, topLimit, bottomLimit } = cornerLimits(
+    camera,
+    width,
+    height,
+    distance,
+    relicHeight,
+  );
   const x = THREE.MathUtils.clamp(desired.x, leftLimit, keepUpperLeft ? Math.min(-0.16, rightLimit) : rightLimit);
   const y = THREE.MathUtils.clamp(desired.y, bottomLimit, Math.max(bottomLimit, topLimit));
   return out.set(x, y, desired.z);
@@ -191,7 +237,7 @@ export function OverseerGuide({
     const height = THREE.MathUtils.lerp(IDLE_HEIGHT_M, ACTIVE_HEIGHT_M, blend);
     prepared.root.scale.setScalar(height / prepared.nativeHeight);
 
-    fitLocalOffset(idleFit, IDLE_LOCAL, camera, size.width, size.height, IDLE_HEIGHT_M, true);
+    pinIdleCorner(idleFit, camera, size.width, size.height, IDLE_HEIGHT_M);
     fitLocalOffset(activeFit, ACTIVE_LOCAL, camera, size.width, size.height, ACTIVE_HEIGHT_M, false);
     local.lerpVectors(idleFit, activeFit, blend);
     local.applyQuaternion(camera.quaternion);

@@ -52,7 +52,7 @@ export function WorldHotbar({
             <button
               key={item.slot}
               type="button"
-              className={`world-hotbar-slot${active ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
+              className={`world-hotbar-slot slot-${item.slot}${active ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
               aria-label={`${item.slot} ${item.label}${locked ? ' locked' : ''}`}
               aria-pressed={active}
               onClick={() => onEquip(item.tier)}
@@ -72,7 +72,7 @@ export function WorldHotbar({
             <button
               key={item.slot}
               type="button"
-              className={`world-hotbar-slot${active ? ' is-active' : ''}${owned ? '' : ' is-locked'}${geared ? ' has-gear' : ''}`}
+              className={`world-hotbar-slot slot-${item.slot}${active ? ' is-active' : ''}${owned ? '' : ' is-locked'}${geared ? ' has-gear' : ''}`}
               aria-label={`${item.slot} ${item.label}${owned ? '' : ' locked'}`}
               aria-pressed={active}
               onClick={() => onSwitch(item.companion)}
