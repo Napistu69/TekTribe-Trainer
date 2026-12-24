@@ -19,6 +19,8 @@ build/
 .fly_token
 *.token
 .fly/
+# Cron scratch logs — canonical trail lives in .hermes/audits/
+GAME_BUILD_AUDIT.md
 
 # IDE
 .vscode/
