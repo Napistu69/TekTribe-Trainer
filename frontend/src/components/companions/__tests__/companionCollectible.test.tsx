@@ -52,6 +52,20 @@ describe('collectible serial and rarity helpers', () => {
     expect(resolveCollectibleRarity('unknown', 'adult').key).toBe('uncommon');
     expect(resolveCollectibleRarity('', 'baby').key).toBe('common');
   });
+
+  it('uses a crisp blue Rare look and a vivid magenta Epic look', () => {
+    const rare = resolveCollectibleRarity('rare');
+    const epic = resolveCollectibleRarity('epic');
+    expect(rare.frame).toBe('#3D8BFF');
+    expect(rare.glow).toContain('61, 139, 255');
+    expect(rare.ink).toBe('#D7E8FF');
+    expect(epic.frame).toBe('#E23CFF');
+    expect(epic.glow).toContain('226, 60, 255');
+    expect(epic.ink).toBe('#FFD4FF');
+    expect(rare.frame).not.toBe(epic.frame);
+    expect(resolveCollectibleRarity('legendary').frame).not.toBe(rare.frame);
+    expect(resolveCollectibleRarity('mythic').frame).not.toBe(epic.frame);
+  });
 });
 
 describe('color region swatches', () => {
@@ -87,6 +101,17 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Inspect');
     expect(html).toContain('Care / Feed');
     expect(html).toContain('Gear / Equip');
+    expect(html).toContain('data-rarity="rare"');
+    expect(html).toContain('--card-rarity:#3D8BFF');
+  });
+
+  it('paints Epic cards with the magenta rarity tokens', () => {
+    const html = renderToStaticMarkup(
+      <CompanionCollectibleCard companion={{ ...sample, rarity: 'epic', name: 'Vexa' }} rosterIndex={1} />,
+    );
+    expect(html).toContain('Epic');
+    expect(html).toContain('data-rarity="epic"');
+    expect(html).toContain('--card-rarity:#E23CFF');
   });
 });
 
@@ -112,6 +137,8 @@ describe('inspect modal open and close', () => {
     expect(opened).toContain(PROVENANCE_LABEL);
     expect(opened).toContain(formatEditionSerial(sample.uuid));
     expect(opened).toContain('R0 Body');
+    expect(opened).toContain('data-rarity="rare"');
+    expect(opened).toContain('--card-rarity:#3D8BFF');
     expect(opened).not.toMatch(/0x[a-fA-F0-9]{8,}/);
     expect(opened.toLowerCase()).not.toContain('transaction');
     expect(opened.toLowerCase()).not.toContain('minted');

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { CompanionCollectibleCard } from './CompanionCollectibleCard';
 import {
   PROVENANCE_LABEL,
@@ -53,6 +53,12 @@ export function CompanionInspectModal({
   const stats = companionStatEntries(companion);
   const swatches = colorRegionSwatches(companion);
   const canField = isFieldCompanionSpecies(companion.species);
+  const rarityStyle = {
+    '--card-rarity': rarity.frame,
+    '--card-glow': rarity.glow,
+    '--card-ink': rarity.ink,
+    '--card-metal': rarity.metal,
+  } as CSSProperties;
 
   return (
     <div
@@ -65,6 +71,8 @@ export function CompanionInspectModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="companion-inspect-title"
+        data-rarity={rarity.key}
+        style={rarityStyle}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="companion-inspect-top">
