@@ -41,6 +41,7 @@ interface WorldCanvasProps {
   scanning: boolean;
   scanOrigin: Vec2;
   scanAge: number;
+  guideSpeaking?: boolean;
   revealedGeodes: Set<string>;
   nodeStrikes: Record<string, number>;
   depleted: Set<string>;

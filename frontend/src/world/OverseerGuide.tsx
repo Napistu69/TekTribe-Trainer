@@ -1,25 +1,34 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { FP_FOV } from './cameraMode';
 import { PALETTE } from './stonecrestPalette';
 import { cloneGltfScene, useGLB } from './useGLB';
 import type { Vec2 } from './types';
 
 export const AE_RELIC_GLB = '/assets/3d/guides/ae-relic_v02.glb';
 
-const RELIC_HEIGHT_M = 0.3;
-const HOVER_LOCAL = new THREE.Vector3(-0.36, -0.2, -1.15);
-const FOLLOW_DAMP = 5;
-const BOB_AMP_M = 0.025;
+const IDLE_HEIGHT_M = 0.18;
+const ACTIVE_HEIGHT_M = 0.28;
+const IDLE_LOCAL = new THREE.Vector3(-0.62, 0.34, -1.25);
+const ACTIVE_LOCAL = new THREE.Vector3(-0.34, 0.02, -1.1);
+const PIN_DAMP = 28;
+const GLIDE_DAMP = 5.4;
+const BOB_IDLE_M = 0.012;
+const BOB_ACTIVE_M = 0.028;
 const THREE_QUARTER_YAW = THREE.MathUtils.degToRad(18);
+const MICRO_SWAY_RAD = 0.028;
+const SPEAK_NOD_RAD = 0.022;
 const SCAN_PULSE_S = 0.7;
-const SCAN_LIFT_M = 0.055;
 const TEK_CYAN = PALETTE.scanPulse;
-const PLUS_Z = new THREE.Vector3(0, 0, 1);
+const SPEAK_WARMTH = '#C9A36A';
+const LOCAL_Y = new THREE.Vector3(0, 1, 0);
+const HUD_CLEARANCE_PX = 86;
 
 interface PreparedRelic {
   root: THREE.Group;
   materials: THREE.MeshStandardMaterial[];
+  nativeHeight: number;
 }
 
 function cloneRelicMaterials(root: THREE.Object3D): THREE.MeshStandardMaterial[] {
@@ -59,13 +68,51 @@ function prepareRelic(gltfScene: THREE.Group): PreparedRelic {
   const root = new THREE.Group();
   root.add(cloned);
   const nativeHeight = Math.max(size.y, 1e-6);
-  root.scale.setScalar(RELIC_HEIGHT_M / nativeHeight);
-  return { root, materials };
+  root.scale.setScalar(IDLE_HEIGHT_M / nativeHeight);
+  return { root, materials, nativeHeight };
 }
 
 function scanPulseAmount(scanning: boolean, scanAge: number): number {
-  if (!scanning || scanAge < 0 || scanAge > SCAN_PULSE_S) return 0;
-  return Math.sin((scanAge / SCAN_PULSE_S) * Math.PI);
+  if (!scanning || scanAge < 0) return 0;
+  const intro = scanAge <= SCAN_PULSE_S ? Math.sin((scanAge / SCAN_PULSE_S) * Math.PI) : 0;
+  const sustain = 0.42 + 0.38 * (0.5 + 0.5 * Math.sin(scanAge * 7.4));
+  return Math.max(intro, sustain);
+}
+
+function cameraHalfExtents(
+  camera: THREE.Camera,
+  width: number,
+  height: number,
+  distance: number,
+): { halfW: number; halfH: number } {
+  const perspective = camera as THREE.PerspectiveCamera;
+  const fov = perspective.isPerspectiveCamera ? perspective.fov : FP_FOV;
+  const halfH = Math.tan(THREE.MathUtils.degToRad(fov) * 0.5) * distance;
+  const aspect = width / Math.max(1, height);
+  return { halfW: halfH * aspect, halfH };
+}
+
+function fitLocalOffset(
+  out: THREE.Vector3,
+  desired: THREE.Vector3,
+  camera: THREE.Camera,
+  width: number,
+  height: number,
+  relicHeight: number,
+  keepUpperLeft: boolean,
+): THREE.Vector3 {
+  const distance = Math.abs(desired.z);
+  const { halfW, halfH } = cameraHalfExtents(camera, width, height, distance);
+  const relicHalf = relicHeight * 0.56;
+  const pad = 0.028;
+  const hudFrac = Math.min(0.32, HUD_CLEARANCE_PX / Math.max(1, height));
+  const topLimit = halfH * (1 - 2 * hudFrac) - relicHalf - pad;
+  const leftLimit = -halfW + relicHalf + pad;
+  const rightLimit = halfW - relicHalf - pad;
+  const bottomLimit = -halfH + relicHalf + pad;
+  const x = THREE.MathUtils.clamp(desired.x, leftLimit, keepUpperLeft ? Math.min(-0.16, rightLimit) : rightLimit);
+  const y = THREE.MathUtils.clamp(desired.y, bottomLimit, Math.max(bottomLimit, topLimit));
+  return out.set(x, y, desired.z);
 }
 
 function FallbackOverseer({ avatar }: { avatar: Vec2 }) {
@@ -106,63 +153,92 @@ function FallbackOverseer({ avatar }: { avatar: Vec2 }) {
 export function OverseerGuide({
   scanning,
   scanAge,
+  speaking = false,
   avatar,
 }: {
   scanning: boolean;
   scanAge: number;
+  speaking?: boolean;
   avatar: Vec2;
 }) {
   const gltf = useGLB(AE_RELIC_GLB);
   const prepared = useMemo(() => (gltf ? prepareRelic(cloneGltfScene(gltf)) : null), [gltf]);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const anchor = useRef<THREE.Group>(null);
   const idle = useRef<THREE.Group>(null);
   const snapped = useRef(false);
+  const present = useRef(0);
   const target = useMemo(() => new THREE.Vector3(), []);
   const local = useMemo(() => new THREE.Vector3(), []);
-  const toCamera = useMemo(() => new THREE.Vector3(), []);
-  const faceQuat = useMemo(() => new THREE.Quaternion(), []);
+  const idleFit = useMemo(() => new THREE.Vector3(), []);
+  const activeFit = useMemo(() => new THREE.Vector3(), []);
   const yawQuat = useMemo(() => new THREE.Quaternion(), []);
+  const swayQuat = useMemo(() => new THREE.Quaternion(), []);
+  const swayEuler = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
+  const cyan = useMemo(() => new THREE.Color(TEK_CYAN), []);
+  const warmth = useMemo(() => new THREE.Color(SPEAK_WARMTH), []);
 
   useFrame(({ clock }, dt) => {
     const group = anchor.current;
     const body = idle.current;
     if (!group || !body || !prepared) return;
 
-    local.copy(HOVER_LOCAL).applyQuaternion(camera.quaternion);
+    const active = scanning || speaking;
+    const presentTarget = active ? 1 : 0;
+    present.current += (presentTarget - present.current) * (1 - Math.exp(-GLIDE_DAMP * dt));
+    if (Math.abs(present.current - presentTarget) < 0.001) present.current = presentTarget;
+    const blend = present.current;
+    const height = THREE.MathUtils.lerp(IDLE_HEIGHT_M, ACTIVE_HEIGHT_M, blend);
+    prepared.root.scale.setScalar(height / prepared.nativeHeight);
+
+    fitLocalOffset(idleFit, IDLE_LOCAL, camera, size.width, size.height, IDLE_HEIGHT_M, true);
+    fitLocalOffset(activeFit, ACTIVE_LOCAL, camera, size.width, size.height, ACTIVE_HEIGHT_M, false);
+    local.lerpVectors(idleFit, activeFit, blend);
+    local.applyQuaternion(camera.quaternion);
     target.copy(camera.position).add(local);
 
     if (!snapped.current) {
       group.position.copy(target);
       snapped.current = true;
     } else {
-      const alpha = 1 - Math.exp(-FOLLOW_DAMP * dt);
+      const damp = blend < 0.08 && !active ? PIN_DAMP : Math.max(PIN_DAMP * 0.55, GLIDE_DAMP + 8);
+      const alpha = 1 - Math.exp(-damp * dt);
       group.position.lerp(target, alpha);
     }
 
     const t = clock.elapsedTime;
     const pulse = scanPulseAmount(scanning, scanAge);
+    const bobAmp = THREE.MathUtils.lerp(BOB_IDLE_M, BOB_ACTIVE_M, blend);
     body.position.set(
-      Math.sin(t * 0.55) * 0.012,
-      Math.sin(t * 1.35) * BOB_AMP_M + pulse * SCAN_LIFT_M,
-      Math.cos(t * 0.42) * 0.008,
-    );
-    body.rotation.set(
-      Math.sin(t * 0.62) * 0.035,
-      Math.sin(t * 0.48) * 0.04,
-      Math.sin(t * 0.7) * 0.03,
+      Math.sin(t * 0.55) * 0.006,
+      Math.sin(t * (scanning ? 2.1 : 1.35)) * bobAmp,
+      Math.cos(t * 0.42) * 0.004,
     );
 
-    toCamera.copy(camera.position).sub(group.position);
-    if (toCamera.lengthSq() > 1e-8) {
-      toCamera.normalize();
-      faceQuat.setFromUnitVectors(PLUS_Z, toCamera);
-      yawQuat.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, THREE_QUARTER_YAW);
-      group.quaternion.copy(faceQuat).multiply(yawQuat);
-    }
+    const sway = Math.min(MICRO_SWAY_RAD, 0.03);
+    const nod = speaking && !scanning ? Math.sin(t * 2.35) * SPEAK_NOD_RAD : 0;
+    swayEuler.set(
+      Math.sin(t * 0.62) * sway * 0.55 + nod,
+      Math.sin(t * 0.48) * sway,
+      0,
+    );
+    swayQuat.setFromEuler(swayEuler);
 
+    yawQuat.setFromAxisAngle(LOCAL_Y, THREE_QUARTER_YAW);
+    group.quaternion.copy(camera.quaternion).multiply(yawQuat).multiply(swayQuat);
+
+    const speakGlow = speaking ? 0.22 + 0.08 * (0.5 + 0.5 * Math.sin(t * 2.4)) : 0;
     prepared.materials.forEach((material) => {
-      material.emissiveIntensity = pulse * 1.25;
+      if (scanning) {
+        material.emissive.copy(cyan);
+        material.emissiveIntensity = pulse * 1.25;
+      } else if (speaking) {
+        material.emissive.copy(warmth);
+        material.emissiveIntensity = speakGlow;
+      } else {
+        material.emissive.copy(cyan);
+        material.emissiveIntensity = 0;
+      }
     });
   });
 
