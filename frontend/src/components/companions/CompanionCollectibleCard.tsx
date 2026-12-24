@@ -1,0 +1,164 @@
+import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
+import {
+  carePercent,
+  colorRegionSwatches,
+  companionDisplayName,
+  companionImage,
+  companionLevel,
+  companionStage,
+  equippedGearLabel,
+  formatEditionSerial,
+  isFieldCompanionSpecies,
+  resolveCollectibleRarity,
+  titleCase,
+  type CollectibleCompanion,
+} from './companionCollectible';
+import './companionCollectible.css';
+
+export interface CompanionCollectibleCardProps {
+  companion: CollectibleCompanion;
+  rosterIndex?: number;
+  selected?: boolean;
+  active?: boolean;
+  equippedGear?: string[];
+  showcase?: boolean;
+  careDisabled?: boolean;
+  onInspect?: (companion: CollectibleCompanion) => void;
+  onSetActive?: (companion: CollectibleCompanion) => void;
+  onCare?: (companion: CollectibleCompanion) => void;
+  onGear?: (companion: CollectibleCompanion) => void;
+}
+
+export function CompanionCollectibleCard({
+  companion,
+  rosterIndex = 0,
+  selected = false,
+  active = false,
+  equippedGear,
+  showcase = false,
+  careDisabled = false,
+  onInspect,
+  onSetActive,
+  onCare,
+  onGear,
+}: CompanionCollectibleCardProps) {
+  const rarity = resolveCollectibleRarity(companion.rarity, companion.life_stage);
+  const serial = formatEditionSerial(companion.uuid, rosterIndex);
+  const swatches = colorRegionSwatches(companion);
+  const gear = equippedGearLabel(companion.species, equippedGear);
+  const canField = isFieldCompanionSpecies(companion.species);
+  const style = {
+    '--card-rarity': rarity.frame,
+    '--card-glow': rarity.glow,
+    '--card-ink': rarity.ink,
+    '--card-metal': rarity.metal,
+  } as CSSProperties;
+
+  const inspect = () => onInspect?.(companion);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (showcase) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      inspect();
+    }
+  };
+
+  const stop = (event: MouseEvent) => {
+    event.stopPropagation();
+  };
+
+  return (
+    <article
+      className={[
+        'companion-collectible',
+        selected ? 'is-selected' : '',
+        showcase ? 'is-showcase' : '',
+      ].filter(Boolean).join(' ')}
+      style={style}
+      data-rarity={rarity.key}
+      data-serial={serial}
+      tabIndex={showcase ? -1 : 0}
+      aria-label={`${companionDisplayName(companion)} collectible card ${serial}`}
+      onClick={showcase ? undefined : inspect}
+      onKeyDown={onKeyDown}
+    >
+      <div className="companion-collectible-foil" aria-hidden="true" />
+      <header className="companion-collectible-header">
+        <span className="companion-edition-pill">{serial}</span>
+        <span className="companion-rarity-badge">{rarity.label}</span>
+        {active && <span className="companion-active-pill">Active</span>}
+      </header>
+      <h3 className="companion-collectible-name">{companionDisplayName(companion)}</h3>
+      <div className="companion-collectible-portrait">
+        <img src={companionImage(companion.species)} alt={companionDisplayName(companion)} />
+        <div className="companion-portrait-chips">
+          <span className="companion-level-chip">Lv {companionLevel(companion)}</span>
+          <span className="companion-stage-chip">{companionStage(companion)}</span>
+        </div>
+      </div>
+      <div className="companion-collectible-swatches" aria-label="Color regions 0 through 5">
+        {swatches.map((swatch) => (
+          <span
+            key={swatch.id}
+            className={`companion-swatch ${swatch.unused ? 'is-unused' : ''}`}
+            style={{ background: swatch.hex }}
+            title={swatch.tooltip}
+            aria-label={swatch.tooltip}
+            role="img"
+          />
+        ))}
+      </div>
+      <div className="companion-collectible-pills">
+        <span className="companion-stat-pill">{titleCase(companion.species)}</span>
+        {companion.diet && <span className="companion-stat-pill">{titleCase(companion.diet)}</span>}
+        <span className="companion-stat-pill">Bond {companion.imprint_level}</span>
+        <span className="companion-stat-pill">Energy {carePercent(companion.care_state?.energy)}%</span>
+        <span className="companion-stat-pill">Joy {carePercent(companion.care_state?.morale)}%</span>
+        <span className="companion-stat-pill">{gear || 'No gear'}</span>
+      </div>
+      {!showcase && (
+        <div className="companion-collectible-actions">
+          <button
+            type="button"
+            onClick={(event) => {
+              stop(event);
+              onSetActive?.(companion);
+            }}
+            disabled={!canField || active}
+          >
+            {active ? 'Active' : 'Set Active'}
+          </button>
+          <button
+            type="button"
+            onClick={(event) => {
+              stop(event);
+              onCare?.(companion);
+            }}
+            disabled={careDisabled}
+          >
+            Care / Feed
+          </button>
+          <button
+            type="button"
+            onClick={(event) => {
+              stop(event);
+              onGear?.(companion);
+            }}
+          >
+            Gear / Equip
+          </button>
+          <button
+            type="button"
+            onClick={(event) => {
+              stop(event);
+              inspect();
+            }}
+          >
+            Inspect
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}

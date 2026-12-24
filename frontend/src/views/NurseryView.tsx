@@ -3,29 +3,21 @@ import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
 import { useNavigate } from 'react-router-dom';
+import { CompanionCollectibleCard } from '../components/companions/CompanionCollectibleCard';
+import { CompanionInspectModal } from '../components/companions/CompanionInspectModal';
+import {
+  CLOSED_INSPECT_MODAL,
+  isFieldCompanionSpecies,
+  reduceInspectModal,
+  type CollectibleCompanion,
+} from '../components/companions/companionCollectible';
+import { useFieldLoadout } from '../components/companions/useFieldLoadout';
 
 const TUTORIAL_STEPS = [
   { title: 'Welcome to the Nursery', text: 'This is where babies, juveniles, and adolescents are cared for. Feed, clean, imprint, and rest your young companions.' },
   { title: 'Care Actions', text: 'Use items from your inventory to care for companions. Imprint and Rest are always free.' },
   { title: 'Growth', text: 'As your companion grows, they will eventually become adults and move to the Camp!' },
 ];
-
-const COMPANION_IMAGES: Record<string, string> = {
-  parasaur: '/assets/Creatures/parasaur_character.png',
-  dilo: '/assets/Creatures/dilo_character.png',
-  dodo: '/assets/Creatures/dodo_character.png',
-  trike: '/assets/Creatures/trike_character.png',
-  ptera: '/assets/Creatures/ptera_character.png',
-  raptor: '/assets/Creatures/raptor_character.png',
-  stego: '/assets/Creatures/stego_character.png',
-  carno: '/assets/Creatures/carno_character.png',
-  ankylo: '/assets/Creatures/ankylo_character.png',
-  argent: '/assets/Creatures/argent_character.png',
-  allo: '/assets/Creatures/allo_character.png',
-  mantis: '/assets/Creatures/mantis_character.png',
-  rex: '/assets/Creatures/rex_character.png',
-  spino: '/assets/Creatures/spino_character.png',
-};
 
 const RARITY_COLORS: Record<string, string> = {
   common: '#808080',
@@ -55,6 +47,7 @@ interface Companion {
   imprint_level: number;
   is_locked: boolean;
   current_state: string;
+  origin_type?: string;
   origin_metadata?: Record<string, unknown>;
   biological_sex: string;
   maturation_progress: number;
@@ -67,6 +60,11 @@ interface Companion {
     morale: number;
     cleanliness: number;
   };
+  personality_type?: string;
+  generation?: number;
+  parent_a_uuid?: string | null;
+  parent_b_uuid?: string | null;
+  creation_timestamp?: string;
 }
 
 interface InventoryItem {
@@ -126,10 +124,13 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [showFeedMenu, setShowFeedMenu] = useState(false);
   const [confirmElixir, setConfirmElixir] = useState(false);
+  const [inspect, setInspect] = useState(CLOSED_INSPECT_MODAL);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-nursery');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
+  const { loadout, setActiveFieldCompanion } = useFieldLoadout(sessionToken);
   const mountedRef = useRef(true);
+  const carePanelRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -369,6 +370,41 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
     }
   };
 
+  const inspectCompanion = companions.find((item) => item.uuid === inspect.uuid) || null;
+  const inspectIndex = inspectCompanion
+    ? companions.findIndex((item) => item.uuid === inspectCompanion.uuid)
+    : 0;
+
+  const openInspect = (target: CollectibleCompanion) => {
+    setSelectedCompanion(target.uuid);
+    setInspect(reduceInspectModal(inspect, { type: 'open', uuid: target.uuid }));
+  };
+
+  const closeInspect = () => {
+    setInspect(reduceInspectModal(inspect, { type: 'close' }));
+  };
+
+  const handleSetActive = async (target: CollectibleCompanion) => {
+    setSelectedCompanion(target.uuid);
+    if (!isFieldCompanionSpecies(target.species)) {
+      setMessage('Only Dodo, Parasaur, and Ankylo can take the field.');
+      return;
+    }
+    const ok = await setActiveFieldCompanion(target.species);
+    setMessage(ok ? `${target.species.charAt(0).toUpperCase() + target.species.slice(1)} is now the field companion.` : 'Could not set field companion');
+  };
+
+  const handleCare = (target: CollectibleCompanion) => {
+    setSelectedCompanion(target.uuid);
+    setShowFeedMenu(true);
+    setInspect(CLOSED_INSPECT_MODAL);
+    window.setTimeout(() => carePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
+
+  const handleGear = () => {
+    navigate('/economy?tab=forge');
+  };
+
   if (!companion) {
     return (
       <div className={`nursery-view ${embedded ? 'is-embedded' : ''}`}>
@@ -393,16 +429,27 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-nursery" onComplete={completeTutorial} />}
       {!embedded && <h1>Nursery</h1>}
       {message && <div className="game-message">{message}</div>}
-      <div className="companion-selector">
-        {companions.map(c => (
-          <button key={c.uuid} className={`companion-tab ${selectedCompanion === c.uuid ? 'active' : ''}`} onClick={() => setSelectedCompanion(c.uuid)}>
-            {c.species.charAt(0).toUpperCase() + c.species.slice(1)}
-          </button>
-        ))}
-      </div>
-      <div className="companion-display">
+      <section className="nursery-roster-section" aria-label="Nursery companions">
+        <div className="companion-card-deck">
+          {companions.map((item, index) => (
+            <CompanionCollectibleCard
+              key={item.uuid}
+              companion={item}
+              rosterIndex={index}
+              selected={selectedCompanion === item.uuid}
+              active={loadout.activeFieldCompanion === item.species}
+              equippedGear={loadout.equippedGear}
+              careDisabled={loading}
+              onInspect={openInspect}
+              onSetActive={handleSetActive}
+              onCare={handleCare}
+              onGear={handleGear}
+            />
+          ))}
+        </div>
+      </section>
+      <div className="companion-display companion-care-panel" ref={carePanelRef}>
         <div className="companion-visual">
-          <img src={COMPANION_IMAGES[companion.species] || COMPANION_IMAGES.raptor} alt={companion.species} className="companion-image" />
           <div className="companion-info">
             <div className="companion-name-row">
               <h2>{companion.name || companion.species.charAt(0).toUpperCase() + companion.species.slice(1)}</h2>
@@ -435,13 +482,6 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
               {companion.current_state === 'on_expedition' && (
                 <span className="expedition-badge">🗺️ On Expedition</span>
               )}
-            </div>
-            <div className="color-regions">
-              {Object.entries(companion.color_regions || {}).map(([regionId, region]) => (
-                <div key={regionId} className="color-region-swatch" title={`${region.name || regionId}${region.color_name ? ` - ${region.color_name}` : ''}`}>
-                  <div className="color-region-fill" style={{ background: region.hex || '#333' }} />
-                </div>
-              ))}
             </div>
             {companion.display_life_stage !== 'adult' && (
               <div className="maturation-bar">
@@ -570,6 +610,17 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
         )}
       </div>
+      <CompanionInspectModal
+        companion={inspectCompanion}
+        open={inspect.open}
+        rosterIndex={inspectIndex < 0 ? 0 : inspectIndex}
+        active={Boolean(inspectCompanion && loadout.activeFieldCompanion === inspectCompanion.species)}
+        equippedGear={loadout.equippedGear}
+        onClose={closeInspect}
+        onSetActive={handleSetActive}
+        onCare={handleCare}
+        onGear={handleGear}
+      />
     </div>
   );
 }
