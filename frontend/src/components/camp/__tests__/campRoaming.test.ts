@@ -1,0 +1,111 @@
+import {
+  CAMP_HEARTH_KEEP_OUT,
+  CAMP_MAX_VISIBLE,
+  CAMP_WORLD,
+  actorInsideKeepOut,
+  dist,
+  isBlocked,
+  mulberry32,
+  wrapAngle,
+  selectVisibleCampCompanions,
+  spawnCampActors,
+  tickCampRoaming,
+  triggerCampCare,
+  triggerCampGreeting,
+  type CampCompanionSeed,
+} from '../campRoaming';
+import { campCreatureLook, CAMP_GLB_SPECIES } from '../campCreatureCatalog';
+
+const roster: CampCompanionSeed[] = [
+  { uuid: 'a', species: 'dodo', name: 'Pip' },
+  { uuid: 'b', species: 'raptor', name: 'Kite' },
+  { uuid: 'c', species: 'parasaur', name: 'Lumen' },
+  { uuid: 'd', species: 'ankylo', name: 'Bastion' },
+  { uuid: 'e', species: 'stego', name: 'Moss' },
+  { uuid: 'f', species: 'trike', name: 'Horn' },
+  { uuid: 'g', species: 'dilo', name: 'Frill' },
+  { uuid: 'h', species: 'rex', name: 'Crown' },
+  { uuid: 'i', species: 'spino', name: 'Sail' },
+];
+
+describe('camp companion visibility', () => {
+  it('prioritizes the active field companion and caps the clearing at eight actors', () => {
+    const visible = selectVisibleCampCompanions(roster, 'ankylo');
+    expect(visible).toHaveLength(CAMP_MAX_VISIBLE);
+    expect(visible[0].species).toBe('ankylo');
+    expect(visible.map((item) => item.uuid)).not.toContain('i');
+  });
+
+  it('returns an empty clearing when the roster is empty', () => {
+    expect(selectVisibleCampCompanions([], 'dodo')).toEqual([]);
+    expect(spawnCampActors([], 'dodo', mulberry32(1))).toEqual([]);
+  });
+});
+
+describe('camp roaming state machine', () => {
+  it('spawns actors outside the hearth keep-out and sanctuary props', () => {
+    const actors = spawnCampActors(roster.slice(0, 4), 'raptor', mulberry32(7));
+    expect(actors).toHaveLength(4);
+    actors.forEach((actor) => {
+      expect(dist(actor, CAMP_WORLD.hearth)).toBeGreaterThanOrEqual(CAMP_HEARTH_KEEP_OUT);
+      expect(isBlocked(actor)).toBe(false);
+      expect(actorInsideKeepOut(actor)).toBe(false);
+    });
+  });
+
+  it('keeps roaming companions out of the fire-ring and props over a long tick', () => {
+    const rng = mulberry32(42);
+    const actors = spawnCampActors(roster.slice(0, 6), 'dodo', rng);
+    for (let step = 0; step < 480; step += 1) {
+      tickCampRoaming(actors, 0.05, rng);
+      actors.forEach((actor) => {
+        expect(dist(actor, CAMP_WORLD.hearth)).toBeGreaterThan(CAMP_HEARTH_KEEP_OUT - 0.05);
+        expect(actorInsideKeepOut(actor)).toBe(false);
+        expect(Math.hypot(actor.x, actor.z)).toBeLessThan(CAMP_WORLD.clearingRadius);
+      });
+    }
+  });
+
+  it('interpolates heading instead of snapping and can enter rest or forage states', () => {
+    const rng = mulberry32(99);
+    const actors = spawnCampActors([{ uuid: 'solo', species: 'raptor', name: 'Kite' }], 'raptor', rng);
+    const startHeading = actors[0].heading;
+    tickCampRoaming(actors, 0.05, rng);
+    const delta = Math.abs(wrapAngle(actors[0].heading - startHeading));
+    expect(delta).toBeLessThan(0.4);
+
+    const seen = new Set<string>();
+    for (let step = 0; step < 600; step += 1) {
+      tickCampRoaming(actors, 0.05, rng);
+      seen.add(actors[0].state);
+    }
+    expect(seen.has('roaming')).toBe(true);
+    expect([...seen].some((state) => state === 'warming' || state === 'foraging' || state === 'social')).toBe(true);
+  });
+
+  it('records greeting and care reactions on the matching companion', () => {
+    const actors = spawnCampActors(roster.slice(0, 2), 'dodo', mulberry32(3));
+    triggerCampGreeting(actors, 'a');
+    triggerCampCare(actors, 'b');
+    expect(actors[0].greetAge).toBe(0);
+    expect(actors[1].careAge).toBe(0);
+    tickCampRoaming(actors, 0.05, mulberry32(3));
+    expect(actors[0].greetAge).toBeGreaterThan(0);
+    expect(actors[1].careAge).toBeGreaterThan(0);
+  });
+});
+
+describe('camp creature catalog', () => {
+  it('wires Raptor v02 beside the existing GLB companions and falls back for other species', () => {
+    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo']);
+    expect(campCreatureLook('raptor').glb).toBe('/assets/3d/creatures/raptor_v02.glb');
+    expect(campCreatureLook('raptor').idle).toBe('Raptor_Idle');
+    expect(campCreatureLook('raptor').walk).toBe('Raptor_Run');
+    expect(campCreatureLook('raptor').greet).toBe('Raptor_PounceSlash');
+    expect(campCreatureLook('dodo').glb).toContain('dodo_v01_animated.glb');
+    expect(campCreatureLook('parasaur').glb).toContain('parasaur_v03_animated.glb');
+    expect(campCreatureLook('ankylo').glb).toContain('ankylo_v02.glb');
+    expect(campCreatureLook('rex').glb).toBeNull();
+    expect(campCreatureLook('rex').plan).toBe('biped');
+  });
+});

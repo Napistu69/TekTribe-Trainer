@@ -1,0 +1,49 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+
+const srcRoot = resolve(__dirname, '../../..');
+
+function readSrc(relativePath: string): string {
+  return readFileSync(resolve(srcRoot, relativePath), 'utf8');
+}
+
+describe('lazy camp sanctuary viewport', () => {
+  it('lazy-loads CampSanctuary3D into the reserved roster slot without pulling Three into CampView', () => {
+    const camp = readSrc('views/CampView.tsx');
+    expect(camp).toContain('data-camp-viewport="roster"');
+    expect(camp).toContain("lazy(() => import('../components/camp/CampSanctuary3D'))");
+    expect(camp).toContain('<Suspense');
+    expect(camp).toContain('<CampSanctuary3D');
+    expect(camp).not.toMatch(/from ['"]three['"]/);
+    expect(camp).not.toMatch(/@react-three\/fiber/);
+    expect(camp).not.toMatch(/import CampSanctuary3D/);
+  });
+
+  it('keeps CampHub and App free of direct Three.js imports', () => {
+    const hub = readSrc('views/CampHubView.tsx');
+    const app = readSrc('App.tsx');
+    expect(hub).not.toMatch(/from ['"]three['"]/);
+    expect(app).not.toMatch(/from ['"]three['"]/);
+    expect(app).toContain("lazy(() => import('./views/WorldView'))");
+  });
+
+  it('builds a fresh Ember-Hearth viewport with overlay controls, fallback, and disposal', () => {
+    const viewport = readSrc('components/camp/CampSanctuary3D.tsx');
+    const scene = readSrc('components/camp/campEmberHearth.ts');
+    expect(viewport).toContain('Reset View');
+    expect(viewport).toContain('Expand');
+    expect(viewport).toContain('Compact');
+    expect(viewport).toContain('canUseWebGL');
+    expect(viewport).toContain('forceContextLoss');
+    expect(viewport).toContain('cancelAnimationFrame');
+    expect(viewport).toContain('loadOptionalGLB');
+    expect(viewport).toContain('buildProceduralCreature');
+    expect(scene).toContain('ember-hearth-clearing');
+    expect(scene).toContain('#ff8c3a');
+    expect(scene).toContain('#E8C46A');
+    expect(scene).toContain('sanctuary-beacon');
+    expect(scene).not.toContain('Stonecrest');
+    expect(viewport).not.toContain('EffectComposer');
+    expect(viewport).not.toContain('UnrealBloom');
+  });
+});
