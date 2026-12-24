@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
@@ -12,6 +12,10 @@ import {
   type CollectibleCompanion,
 } from '../components/companions/companionCollectible';
 import { useFieldLoadout } from '../components/companions/useFieldLoadout';
+import type { CampCarePulse } from '../components/camp/campRoaming';
+import '../components/camp/campSanctuary.css';
+
+const CampSanctuary3D = lazy(() => import('../components/camp/CampSanctuary3D'));
 
 const TUTORIAL_STEPS = [
   { title: 'Welcome to the Camp', text: 'This is where adult companions reside. They can be cared for here just like in the Nursery.' },
@@ -125,6 +129,8 @@ export function CampView() {
   const [showFeedMenu, setShowFeedMenu] = useState(false);
   const [confirmElixir, setConfirmElixir] = useState(false);
   const [inspect, setInspect] = useState(CLOSED_INSPECT_MODAL);
+  const [rosterReady, setRosterReady] = useState(false);
+  const [carePulse, setCarePulse] = useState<CampCarePulse | null>(null);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-camp');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
@@ -158,13 +164,20 @@ export function CampView() {
       if (!mountedRef.current) return;
       const filtered = data.filter((c: Companion) => c.life_stage === 'adult');
       setCompanions(filtered);
+      setRosterReady(true);
       if (filtered.length > 0 && !selectedCompanion) {
         setSelectedCompanion(filtered[0].uuid);
         setCompanion(filtered[0]);
       }
     } catch (err) {
       console.error('Failed to fetch companions:', err);
+      if (mountedRef.current) setRosterReady(true);
     }
+  };
+
+  const pulseCare = (uuid: string | null) => {
+    if (!uuid) return;
+    setCarePulse((current) => ({ uuid, seq: (current?.seq ?? 0) + 1 }));
   };
 
   const fetchInventory = async () => {
@@ -257,6 +270,7 @@ export function CampView() {
       if (response.ok) {
         const data = await response.json();
         setMessage(formatUseItemMessage(itemId, data.dust_gained || 0));
+        pulseCare(selectedCompanion);
         await Promise.all([fetchCompanions(), fetchInventory(), fetchDustBalance()]);
       } else {
         const err = await response.json();
@@ -286,6 +300,7 @@ export function CampView() {
       if (response.ok) {
         const data = await response.json();
         setMessage(`+${data.dust_gained || 0} dust`);
+        pulseCare(selectedCompanion);
         if (companion && data.care_state) {
           setCompanion({
             ...companion,
@@ -394,10 +409,32 @@ export function CampView() {
 
   const handleCare = (target: CollectibleCompanion) => {
     setSelectedCompanion(target.uuid);
+    pulseCare(target.uuid);
     setShowFeedMenu(true);
     setInspect(CLOSED_INSPECT_MODAL);
     window.setTimeout(() => carePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   };
+
+  const handleViewportSelect = (uuid: string) => {
+    setSelectedCompanion(uuid);
+    const card = document.querySelector(`[data-camp-card="${uuid}"]`);
+    card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
+  const sanctuaryViewport = (
+    <section className="camp-roster-viewport" data-camp-viewport="roster" aria-label="Ember-Hearth Clearing">
+      <Suspense fallback={<div className="camp-sanctuary-shell"><p className="camp-sanctuary-loading">Kindling the Ember-Hearth…</p></div>}>
+        <CampSanctuary3D
+          companions={companions}
+          selectedUuid={selectedCompanion}
+          activeSpecies={loadout.activeFieldCompanion}
+          loading={!rosterReady}
+          carePulse={carePulse}
+          onSelect={handleViewportSelect}
+        />
+      </Suspense>
+    </section>
+  );
 
   const handleGear = () => {
     navigate('/economy?tab=forge');
@@ -407,7 +444,7 @@ export function CampView() {
     return (
       <div className="camp-view">
         {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
-        <section className="camp-roster-viewport" data-camp-viewport="roster" aria-hidden="true" />
+        {sanctuaryViewport}
         <h1>Camp</h1>
         <div className="empty-camp">
           <p>No adult companions yet. Raise a companion to adulthood to unlock the Camp!</p>
@@ -426,14 +463,14 @@ export function CampView() {
   return (
     <div className="camp-view">
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
-      <section className="camp-roster-viewport" data-camp-viewport="roster" aria-hidden="true" />
+      {sanctuaryViewport}
       <h1>Camp</h1>
       {message && <div className="game-message">{message}</div>}
       <section className="camp-roster-section" aria-label="Roster and Care">
         <div className="companion-card-deck">
           {companions.map((item, index) => (
+            <div key={item.uuid} data-camp-card={item.uuid}>
             <CompanionCollectibleCard
-              key={item.uuid}
               companion={item}
               rosterIndex={index}
               selected={selectedCompanion === item.uuid}
@@ -445,6 +482,7 @@ export function CampView() {
               onCare={handleCare}
               onGear={handleGear}
             />
+            </div>
           ))}
         </div>
       </section>
