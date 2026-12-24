@@ -45,6 +45,7 @@ interface SceneProps {
   scanning: boolean;
   scanOrigin: Vec2;
   scanAge: number;
+  guideSpeaking?: boolean;
   revealedGeodes: Set<string>;
   nodeStrikes: Record<string, number>;
   depleted: Set<string>;
@@ -292,6 +293,7 @@ export function StonecrestEdgeScene({
   scanning,
   scanOrigin,
   scanAge,
+  guideSpeaking = false,
   revealedGeodes,
   nodeStrikes,
   depleted,
@@ -404,7 +406,7 @@ export function StonecrestEdgeScene({
         />
       )}
       <BlobShadow x={companion.x} z={companion.z} radius={fieldCompanion === 'ankylo' ? 0.72 : 0.48} />
-      <OverseerGuide scanning={scanning} scanAge={scanAge} avatar={avatar} />
+      <OverseerGuide scanning={scanning} scanAge={scanAge} speaking={guideSpeaking} avatar={avatar} />
       <ScanRings nodes={nodes.filter((node) => !node.buried)} scanning={scanning} toolTier={toolTier} />
       <ScanPulse origin={scanOrigin} age={scanAge} active={scanning} />
       <SonarRing origin={sonarOrigin} age={sonarAge} radius={sonarRadius} active={sonarActive} />

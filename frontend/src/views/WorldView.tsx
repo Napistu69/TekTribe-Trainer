@@ -963,6 +963,7 @@ export default function WorldView() {
         scanning={scanning}
         scanOrigin={scanOrigin}
         scanAge={scanAge}
+        guideSpeaking={Boolean(guideLine)}
         revealedGeodes={revealed}
         nodeStrikes={strikes}
         depleted={depleted}
