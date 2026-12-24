@@ -561,7 +561,8 @@ textarea:focus {
 }
 
 .world-scan,
-.world-sonar {
+.world-sonar,
+.world-radial-toggle {
   background: linear-gradient(180deg, var(--action-hover), var(--action));
   color: var(--action-text);
   border: 1px solid var(--action-hover);
@@ -584,7 +585,8 @@ textarea:focus {
 .world-toast,
 .world-tier-callout,
 .world-guide-callout,
-.world-radial,
+.world-hotbar,
+.world-hotbar-hints,
 .world-stick-zone {
   background: var(--panel-bg);
   backdrop-filter: blur(14px) saturate(120%);
@@ -598,7 +600,6 @@ textarea:focus {
   color: var(--accent-fg);
 }
 
-.world-radial button,
 .world-swing {
   background: linear-gradient(180deg, var(--action-hover), var(--action));
   color: var(--action-text);
