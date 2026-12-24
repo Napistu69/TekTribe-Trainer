@@ -1,26 +1,33 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { cloneGltfScene, useGLB } from './useGLB';
+import { cloneSkinnedGltfScene, useGLB } from './useGLB';
 import type { Vec2 } from './types';
 
-export const ANKYLO_GLB = '/assets/3d/creatures/ankylo_v01_animated.glb';
-export const ANKYLO_SCALE = 0.78;
+export const ANKYLO_GLB = '/assets/3d/creatures/ankylo_v02.glb';
+/** Native GLB is 3.345 m L × 1.430 m W × 1.420 m H, grounded at Y=0, facing +Z. */
+export const ANKYLO_SCALE = 1;
+export const ANKYLO_IDLE = 'Ankylo_Idle';
+export const ANKYLO_WALK = 'Ankylo_Walk';
+export const ANKYLO_TAIL_SLAM = 'Ankylo_TailSlam';
 export const TAIL_SLAM_S = 0.45;
+export const ANKYLO_TAIL_SLAM_S = 1.0;
 
 const CARAPACE = '#6B7340';
 const PLATE = '#8A6A32';
 const BELLY = '#C4A46A';
 const HORN = '#D8C49A';
 const CLUB = '#5A5348';
+const LOCOMOTION_FADE_S = 0.18;
+const SLAM_FADE_S = 0.08;
 
-function findClip(animations: THREE.AnimationClip[], hints: string[]): THREE.AnimationClip | undefined {
-  const lowered = hints.map((hint) => hint.toLowerCase());
-  return animations.find((clip) => {
-    const name = clip.name.toLowerCase();
-    return lowered.some((hint) => name.includes(hint));
-  });
-}
+type AnkyloDebug = {
+  clips: string[];
+  loaded: boolean;
+  clip?: string;
+  walking?: boolean;
+  slamming?: boolean;
+};
 
 function ProceduralAnkylo({
   walking,
@@ -125,6 +132,27 @@ function ProceduralAnkylo({
   );
 }
 
+function fadeTo(
+  actions: Record<string, THREE.AnimationAction>,
+  fromName: string,
+  toName: string,
+  duration: number,
+  loopOnce: boolean,
+) {
+  const from = actions[fromName];
+  const to = actions[toName];
+  if (!to) return;
+  to.reset();
+  to.enabled = true;
+  to.setEffectiveWeight(1);
+  if (loopOnce) {
+    to.setLoop(THREE.LoopOnce, 1);
+    to.clampWhenFinished = false;
+  }
+  to.play();
+  if (from && from !== to) to.crossFadeFrom(from, duration, false);
+}
+
 export function AnkyloActor({
   position,
   yaw,
@@ -141,95 +169,88 @@ export function AnkyloActor({
   const gltf = useGLB(ANKYLO_GLB, true);
   const mixer = useRef<THREE.AnimationMixer | null>(null);
   const actions = useRef<Record<string, THREE.AnimationAction>>({});
-  const current = useRef<string>('idle');
-  const body = useRef<THREE.Group>(null);
-  const gait = useRef(0);
-  const walkBlend = useRef(0);
-  const slamAge = useRef(-1);
+  const current = useRef<string>(ANKYLO_IDLE);
+  const slamming = useRef(false);
+  const walkingRef = useRef(walking);
   const lastSlam = useRef(tailSlamSeq);
-  const scene = useMemo(() => (gltf ? cloneGltfScene(gltf) : null), [gltf]);
+  const scene = useMemo(() => (gltf ? cloneSkinnedGltfScene(gltf) : null), [gltf]);
+  walkingRef.current = walking;
 
   useEffect(() => {
-    if (tailSlamSeq !== lastSlam.current) {
-      lastSlam.current = tailSlamSeq;
-      slamAge.current = 0;
-      const attack = actions.current.attack;
-      if (attack) {
-        attack.reset();
-        attack.setLoop(THREE.LoopOnce, 1);
-        attack.clampWhenFinished = true;
-        attack.play();
-        current.current = 'attack';
-      }
-    }
+    if (tailSlamSeq === lastSlam.current) return;
+    lastSlam.current = tailSlamSeq;
+    const slam = actions.current[ANKYLO_TAIL_SLAM];
+    if (!slam) return;
+    slamming.current = true;
+    fadeTo(actions.current, current.current, ANKYLO_TAIL_SLAM, SLAM_FADE_S, true);
+    current.current = ANKYLO_TAIL_SLAM;
   }, [tailSlamSeq]);
 
   useLayoutEffect(() => {
     if (!gltf || !scene) {
       mixer.current = null;
       actions.current = {};
+      slamming.current = false;
       return;
     }
     const next = new THREE.AnimationMixer(scene);
     const clips: Record<string, THREE.AnimationAction> = {};
-    const idle = findClip(gltf.animations, ['idle']);
-    const walk = findClip(gltf.animations, ['walk', 'waddle']);
-    const attack = findClip(gltf.animations, ['attack', 'slam', 'tail']);
-    if (idle) {
-      clips.idle = next.clipAction(idle);
-      clips.idle.setLoop(THREE.LoopRepeat, Infinity);
+    for (const name of [ANKYLO_IDLE, ANKYLO_WALK, ANKYLO_TAIL_SLAM]) {
+      const clip = gltf.animations.find((item) => item.name === name);
+      if (!clip) continue;
+      const action = next.clipAction(clip);
+      if (name === ANKYLO_TAIL_SLAM) {
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = false;
+      } else {
+        action.setLoop(THREE.LoopRepeat, Infinity);
+      }
+      clips[name] = action;
     }
-    if (walk) {
-      clips.walk = next.clipAction(walk);
-      clips.walk.setLoop(THREE.LoopRepeat, Infinity);
-    }
-    if (attack) {
-      clips.attack = next.clipAction(attack);
-      clips.attack.setLoop(THREE.LoopOnce, 1);
-      clips.attack.clampWhenFinished = true;
-    }
-    clips.idle?.play();
+    clips[ANKYLO_IDLE]?.play();
     mixer.current = next;
     actions.current = clips;
-    current.current = 'idle';
+    current.current = ANKYLO_IDLE;
+    slamming.current = false;
+
+    const onFinished = (event: { action: THREE.AnimationAction }) => {
+      if (event.action.getClip().name !== ANKYLO_TAIL_SLAM) return;
+      slamming.current = false;
+      const resume = walkingRef.current ? ANKYLO_WALK : ANKYLO_IDLE;
+      fadeTo(actions.current, ANKYLO_TAIL_SLAM, resume, LOCOMOTION_FADE_S, false);
+      current.current = resume;
+    };
+    next.addEventListener('finished', onFinished);
+
+    const debug = window as typeof window & { __tektribeAnkylo?: AnkyloDebug };
+    debug.__tektribeAnkylo = {
+      clips: gltf.animations.map((clip) => clip.name),
+      loaded: true,
+      clip: ANKYLO_IDLE,
+      walking: walkingRef.current,
+      slamming: false,
+    };
     return () => {
+      next.removeEventListener('finished', onFinished);
       next.stopAllAction();
     };
   }, [gltf, scene]);
 
   useFrame((_, dt) => {
     mixer.current?.update(dt);
-    if (slamAge.current >= 0) {
-      slamAge.current += dt;
-      if (slamAge.current >= TAIL_SLAM_S) slamAge.current = -1;
-    }
-    const slamming = slamAge.current >= 0;
-    const desired = slamming && actions.current.attack ? 'attack' : walking ? 'walk' : 'idle';
-    if (desired !== current.current) {
-      const from = actions.current[current.current];
-      const to = actions.current[desired];
-      if (to) {
-        to.reset();
-        to.enabled = true;
-        to.setEffectiveWeight(1);
-        to.play();
-        if (from) to.crossFadeFrom(from, 0.18, false);
+    if (!scene) return;
+    if (!slamming.current) {
+      const desired = walking ? ANKYLO_WALK : ANKYLO_IDLE;
+      if (desired !== current.current) {
+        fadeTo(actions.current, current.current, desired, LOCOMOTION_FADE_S, false);
         current.current = desired;
       }
     }
-    if (scene) {
-      const target = walking ? 1 : 0;
-      walkBlend.current += (target - walkBlend.current) * Math.min(1, dt * 5.2);
-      if (walkBlend.current > 0.01) gait.current += dt * (3.6 + walkBlend.current * 0.8);
-      const blend = walkBlend.current;
-      const step = gait.current;
-      const slam = slamAge.current >= 0 ? Math.sin(Math.min(1, slamAge.current / TAIL_SLAM_S) * Math.PI) : 0;
-      if (body.current) {
-        body.current.position.y = Math.abs(Math.sin(step)) * 0.028 * blend;
-        body.current.rotation.z = Math.sin(step) * 0.07 * blend;
-        body.current.rotation.x = 0.04 + Math.sin(step * 2) * 0.018 * blend;
-        body.current.rotation.y = slam * 0.22;
-      }
+    const debug = (window as typeof window & { __tektribeAnkylo?: AnkyloDebug }).__tektribeAnkylo;
+    if (debug) {
+      debug.clip = current.current;
+      debug.walking = walking;
+      debug.slamming = slamming.current;
     }
   });
 
@@ -243,9 +264,7 @@ export function AnkyloActor({
         onCompanion();
       }}
     >
-      <group ref={body}>
-        {scene ? <primitive object={scene} /> : <ProceduralAnkylo walking={walking} tailSlamSeq={tailSlamSeq} />}
-      </group>
+      {scene ? <primitive object={scene} /> : <ProceduralAnkylo walking={walking} tailSlamSeq={tailSlamSeq} />}
     </group>
   );
 }
