@@ -75,6 +75,40 @@
   color: var(--accent-fg);
 }
 
+.camp-sanctuary-callout {
+  position: absolute;
+  left: 50%;
+  bottom: 0.7rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  max-width: min(28rem, calc(100% - 1.4rem));
+  margin: 0;
+  padding: 0.42rem 0.85rem 0.48rem;
+  border-radius: 14px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border-hot);
+  color: var(--text);
+  backdrop-filter: blur(16px) saturate(120%);
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  box-shadow: inset 0 1px 0 var(--top-hairline);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.camp-sanctuary-callout strong {
+  color: var(--accent-fg);
+  font-size: 0.8rem;
+  letter-spacing: 0.01em;
+}
+
+.camp-sanctuary-callout span {
+  color: var(--text-dim);
+  font-size: 0.74rem;
+  line-height: 1.3;
+}
+
 .camp-sanctuary-prompt,
 .camp-sanctuary-fallback,
 .camp-sanctuary-loading {

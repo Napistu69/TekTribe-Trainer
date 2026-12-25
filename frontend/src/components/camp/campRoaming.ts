@@ -65,6 +65,8 @@ export const CAMP_HEARTH_KEEP_OUT = 1.55;
 export const CAMP_TROUGH: CampVec2 = { x: 3.55, z: 1.85 };
 export const CAMP_SHELTER: CampVec2 = { x: -3.9, z: -2.55 };
 export const CAMP_BEACON: CampVec2 = { x: 0.15, z: -4.85 };
+export const CAMP_FEATHERED_PERCH: CampVec2 = { x: -2.18, z: -2.62 };
+export const CAMP_FURRY_PLINTH: CampVec2 = { x: 4.62, z: 1.42 };
 export const CAMP_MAX_VISIBLE = 8;
 export const CAMP_SOCIAL_RADIUS = 1.35;
 export const CAMP_ARRIVE_RADIUS = 0.38;
@@ -87,6 +89,8 @@ export const CAMP_OBSTACLES: CampObstacle[] = [
   { id: 'trough', x: CAMP_TROUGH.x, z: CAMP_TROUGH.z, radius: 0.95 },
   { id: 'shelter', x: CAMP_SHELTER.x, z: CAMP_SHELTER.z, radius: 1.45 },
   { id: 'beacon', x: CAMP_BEACON.x, z: CAMP_BEACON.z, radius: 0.72 },
+  { id: 'feathered-perch', x: CAMP_FEATHERED_PERCH.x, z: CAMP_FEATHERED_PERCH.z, radius: 0.7 },
+  { id: 'furry-plinth', x: CAMP_FURRY_PLINTH.x, z: CAMP_FURRY_PLINTH.z, radius: 0.64 },
   ...CAMP_STANDING_STONES,
 ];
 
@@ -105,7 +109,7 @@ export const CAMP_WAYPOINTS: CampWaypoint[] = [
   { id: 'hearth-w', x: -2.15, z: 0.15, kind: 'hearth' },
   { id: 'trough-a', x: 2.55, z: 1.55, kind: 'trough' },
   { id: 'trough-b', x: 3.15, z: 0.85, kind: 'trough' },
-  { id: 'shelter-a', x: -2.55, z: -1.85, kind: 'shelter' },
+  { id: 'shelter-a', x: -1.85, z: -1.35, kind: 'shelter' },
 ];
 
 export const CAMP_WORLD: CampRoamWorld = {

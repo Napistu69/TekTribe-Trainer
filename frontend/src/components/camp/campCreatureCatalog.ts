@@ -8,7 +8,7 @@ export interface CampCreatureLook {
   body: string;
   accent: string;
   belly: string;
-  plan: 'biped' | 'quad' | 'flyer' | 'dodo' | 'raptor' | 'parasaur' | 'ankylo';
+  plan: 'biped' | 'quad' | 'flyer' | 'dodo' | 'raptor' | 'parasaur' | 'ankylo' | 'stego';
 }
 
 const LOOKS: Record<string, CampCreatureLook> = {
@@ -102,11 +102,11 @@ const LOOKS: Record<string, CampCreatureLook> = {
     idle: null,
     walk: null,
     greet: null,
-    scale: 0.92,
+    scale: 1.14,
     body: '#5E6A3A',
     accent: '#C45A32',
     belly: '#C4A46A',
-    plan: 'quad',
+    plan: 'stego',
   },
   carno: {
     species: 'carno',

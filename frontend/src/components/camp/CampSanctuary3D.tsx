@@ -3,12 +3,26 @@ import * as THREE from 'three';
 import { cloneGltfScene, loadOptionalGLB } from '../../world/useGLB';
 import { campCreatureLook, type CampCreatureLook } from './campCreatureCatalog';
 import {
+  attachBeaconRelic,
   buildEmberHearthClearing,
   CAMP_CARE_EMERALD,
   CAMP_CARE_GOLD,
   CAMP_GOLD,
+  CAMP_RELIC_GLB,
+  CAMP_RELIC_HEIGHT,
   disposeObject3D,
 } from './campEmberHearth';
+import { plantOnSurface, plantRelicHover } from './campGltfPlant';
+import { buildProceduralCreature } from './campProceduralCreature';
+import { campPropSlot } from './campPropSlots';
+import {
+  CAMP_SHEPHERD_GUIDES,
+  campShepherdById,
+  shepherdCallout,
+  type CampShepherdId,
+} from './campShepherdGuides';
+import { clearingElevation } from './campTerrain';
+import { CAMP_CLEARING_RADIUS } from './campRoaming';
 import {
   spawnCampActors,
   tickCampRoaming,
@@ -48,6 +62,12 @@ interface LiveActor {
   greetPlayed: boolean;
 }
 
+interface LiveShepherd {
+  id: CampShepherdId;
+  root: THREE.Group;
+  mixer: THREE.AnimationMixer | null;
+}
+
 interface CareMote {
   mesh: THREE.Mesh;
   material: THREE.MeshBasicMaterial;
@@ -78,78 +98,6 @@ function displayName(companion: CampSanctuaryCompanion | undefined): string {
   if (!companion) return 'Ember-Hearth Clearing';
   const raw = companion.name?.trim() || companion.species;
   return raw.charAt(0).toUpperCase() + raw.slice(1);
-}
-
-function makeStandard(color: string, extras?: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.74, metalness: 0.04, ...extras });
-}
-
-function buildProceduralCreature(look: CampCreatureLook): THREE.Group {
-  const group = new THREE.Group();
-  const body = makeStandard(look.body);
-  const belly = makeStandard(look.belly);
-  const accent = makeStandard(look.accent, { emissive: look.accent, emissiveIntensity: 0.28 });
-
-  if (look.plan === 'dodo') {
-    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), body);
-    torso.position.set(0, 0.38, 0);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), belly);
-    head.position.set(0, 0.62, 0.16);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 5), accent);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 0.6, 0.32);
-    group.add(torso, head, beak);
-    return group;
-  }
-
-  if (look.plan === 'flyer') {
-    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), body);
-    torso.position.y = 0.55;
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.22), accent);
-    wingL.position.set(-0.32, 0.58, 0);
-    const wingR = wingL.clone();
-    wingR.position.x = 0.32;
-    group.add(torso, wingL, wingR);
-    return group;
-  }
-
-  if (look.plan === 'parasaur') {
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.9, 3, 6), body);
-    torso.position.set(0, 0.72, 0.15);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), belly);
-    head.position.set(0, 1.18, 0.72);
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.55, 6), accent);
-    crest.position.set(0, 1.55, 0.42);
-    crest.rotation.x = 0.4;
-    group.add(torso, head, crest);
-    return group;
-  }
-
-  if (look.plan === 'ankylo') {
-    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), body);
-    torso.scale.set(1.15, 0.62, 1.45);
-    torso.position.y = 0.34;
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.16), accent);
-    plate.position.y = 0.56;
-    group.add(torso, plate);
-    return group;
-  }
-
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.55, 3, 6), body);
-  torso.rotation.x = look.plan === 'quad' ? Math.PI / 2 : 0.15;
-  torso.position.set(0, look.plan === 'quad' ? 0.42 : 0.62, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), belly);
-  head.position.set(0, look.plan === 'quad' ? 0.58 : 1.05, look.plan === 'quad' ? 0.48 : 0.18);
-  const tail = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, 0.42, 2, 5), body);
-  tail.rotation.x = Math.PI / 2.2;
-  tail.position.set(0, look.plan === 'quad' ? 0.4 : 0.5, -0.48);
-  group.add(torso, head, tail);
-  if (look.plan === 'raptor' || look.plan === 'biped') {
-    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 5), accent);
-    crest.position.set(0, 1.22, 0.12);
-    group.add(crest);
-  }
-  return group;
 }
 
 function fadeClip(
@@ -202,6 +150,16 @@ function attachMixer(scene: THREE.Object3D, look: CampCreatureLook, clips: THREE
   return { mixer, actions };
 }
 
+function readUserData(object: THREE.Object3D, key: string): string | null {
+  let node: THREE.Object3D | null = object;
+  while (node) {
+    const value = node.userData[key];
+    if (typeof value === 'string') return value;
+    node = node.parent;
+  }
+  return null;
+}
+
 export default function CampSanctuary3D({
   companions,
   selectedUuid,
@@ -219,8 +177,10 @@ export default function CampSanctuary3D({
   const resetRef = useRef(0);
   const followRef = useRef(Boolean(selectedUuid));
   const lastSelectedRef = useRef(selectedUuid);
+  const shepherdFocusRef = useRef<CampShepherdId | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [resetTick, setResetTick] = useState(0);
+  const [shepherdFocus, setShepherdFocus] = useState<CampShepherdId | null>(null);
   const [useFallback, setUseFallback] = useState(() => typeof window !== 'undefined' && !canUseWebGL());
 
   companionsRef.current = companions;
@@ -229,13 +189,22 @@ export default function CampSanctuary3D({
   careRef.current = carePulse;
   onSelectRef.current = onSelect;
   resetRef.current = resetTick;
-  if (selectedUuid !== lastSelectedRef.current) {
-    lastSelectedRef.current = selectedUuid;
-    if (selectedUuid) followRef.current = true;
-  }
+  shepherdFocusRef.current = shepherdFocus;
+
+  useEffect(() => {
+    if (selectedUuid !== lastSelectedRef.current) {
+      lastSelectedRef.current = selectedUuid;
+      if (selectedUuid) {
+        followRef.current = true;
+        shepherdFocusRef.current = null;
+        setShepherdFocus(null);
+      }
+    }
+  }, [selectedUuid]);
 
   const selected = companions.find((item) => item.uuid === selectedUuid);
   const empty = companions.length === 0;
+  const callout = shepherdFocus ? shepherdCallout(shepherdFocus) : null;
 
   useEffect(() => {
     if (useFallback) return;
@@ -245,6 +214,7 @@ export default function CampSanctuary3D({
     let disposed = false;
     let frame = 0;
     const live: LiveActor[] = [];
+    const shepherds: LiveShepherd[] = [];
     const motes: CareMote[] = [];
     const moteGroup = new THREE.Group();
     let lastCareSeq = careRef.current?.seq ?? 0;
@@ -294,8 +264,9 @@ export default function CampSanctuary3D({
     const desiredTarget = OVERVIEW.target.clone();
 
     const applyCamera = () => {
-      const phi = THREE.MathUtils.clamp(orbit.phi, 0.86, 1.34);
-      const radius = THREE.MathUtils.clamp(orbit.radius, 5.4, 14.8);
+      const shepherdClose = Boolean(shepherdFocusRef.current);
+      const phi = THREE.MathUtils.clamp(orbit.phi, shepherdClose ? 0.72 : 0.86, 1.34);
+      const radius = THREE.MathUtils.clamp(orbit.radius, shepherdClose ? 1.55 : 5.4, 14.8);
       orbit.phi = phi;
       orbit.radius = radius;
       camera.position.set(
@@ -303,7 +274,7 @@ export default function CampSanctuary3D({
         orbit.target.y + Math.cos(phi) * radius,
         orbit.target.z + Math.cos(orbit.theta) * Math.sin(phi) * radius,
       );
-      camera.position.y = Math.max(1.85, camera.position.y);
+      camera.position.y = Math.max(shepherdClose ? 0.72 : 1.85, camera.position.y);
       camera.lookAt(orbit.target);
     };
     applyCamera();
@@ -331,27 +302,29 @@ export default function CampSanctuary3D({
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2();
 
-    const pickCompanion = (event: PointerEvent): string | null => {
+    const setPointerFromEvent = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
-      const hits = raycaster.intersectObjects(live.map((actor) => actor.group), true);
-      const hit = hits.find((item) => {
-        let node: THREE.Object3D | null = item.object;
-        while (node) {
-          if (typeof node.userData.campUuid === 'string') return true;
-          node = node.parent;
-        }
-        return false;
-      });
-      if (!hit) return null;
-      let node: THREE.Object3D | null = hit.object;
-      while (node) {
-        if (typeof node.userData.campUuid === 'string') return node.userData.campUuid as string;
-        node = node.parent;
+    };
+
+    const pickShepherd = (event: PointerEvent): CampShepherdId | null => {
+      setPointerFromEvent(event);
+      const hits = raycaster.intersectObjects(shepherds.map((item) => item.root), true);
+      for (const hit of hits) {
+        const id = readUserData(hit.object, 'campShepherd');
+        if (id === 'feathered-shepherd' || id === 'furry-shepherd') return id;
       }
       return null;
+    };
+
+    const pickCompanion = (event: PointerEvent): string | null => {
+      setPointerFromEvent(event);
+      const hits = raycaster.intersectObjects(live.map((actor) => actor.group), true);
+      const hit = hits.find((item) => Boolean(readUserData(item.object, 'campUuid')));
+      if (!hit) return null;
+      return readUserData(hit.object, 'campUuid');
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -379,8 +352,17 @@ export default function CampSanctuary3D({
         // Pointer may already be released.
       }
       if (pointer.moved) return;
+      const shepherdId = pickShepherd(event);
+      if (shepherdId) {
+        followRef.current = false;
+        shepherdFocusRef.current = shepherdId;
+        setShepherdFocus(shepherdId);
+        return;
+      }
       const uuid = pickCompanion(event);
       if (!uuid) return;
+      shepherdFocusRef.current = null;
+      setShepherdFocus(null);
       const actor = live.find((item) => item.sim.uuid === uuid);
       if (actor) {
         triggerCampGreeting(live.map((item) => item.sim), uuid);
@@ -503,10 +485,14 @@ export default function CampSanctuary3D({
             mixer = attached.mixer;
             actions = attached.actions;
           } else {
-            body.add(buildProceduralCreature(look));
+            const fallback = buildProceduralCreature(look);
+            fallback.scale.setScalar(look.scale);
+            body.add(fallback);
           }
         } else {
-          body.add(buildProceduralCreature(look));
+          const fallback = buildProceduralCreature(look);
+          fallback.scale.setScalar(look.scale);
+          body.add(fallback);
         }
 
         group.traverse((child) => {
@@ -528,6 +514,65 @@ export default function CampSanctuary3D({
       }
     };
 
+    const plantGuides = async () => {
+      const relicGltf = await loadOptionalGLB(CAMP_RELIC_GLB);
+      if (disposed) return;
+      if (relicGltf) {
+        const relic = cloneGltfScene(relicGltf);
+        plantRelicHover(relic, 0, CAMP_RELIC_HEIGHT);
+        relic.traverse((child) => {
+          child.userData.campRelic = 'ae-relic-v02';
+        });
+        relic.rotation.set(0, 0, 0);
+        attachBeaconRelic(hearth, relic);
+      }
+
+      for (const guide of CAMP_SHEPHERD_GUIDES) {
+        const perch = hearth.perches[guide.perchSlotId];
+        const slot = campPropSlot(guide.perchSlotId);
+        if (!perch || !slot) continue;
+        const holder = new THREE.Group();
+        holder.name = guide.id;
+        holder.userData.campShepherd = guide.id;
+        const gltf = await loadOptionalGLB(guide.glb);
+        if (disposed) return;
+        let mixer: THREE.AnimationMixer | null = null;
+        if (gltf) {
+          const cloned = cloneGltfScene(gltf);
+          plantOnSurface(cloned, 0, guide.targetHeight);
+          holder.add(cloned);
+          const clip = gltf.animations.find((item) => item.name === guide.idleClip) ?? gltf.animations[0];
+          if (clip) {
+            mixer = new THREE.AnimationMixer(cloned);
+            const action = mixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            action.play();
+            action.time = guide.idlePhase;
+          }
+        }
+        holder.position.set(0, slot.surfaceY, 0);
+        holder.traverse((child) => {
+          child.userData.campShepherd = guide.id;
+        });
+        perch.root.add(holder);
+        shepherds.push({ id: guide.id, root: holder, mixer });
+      }
+      renderer.domElement.dataset.campReady = '1';
+    };
+
+    const projectShepherd = (id: CampShepherdId) => {
+      const liveGuide = shepherds.find((item) => item.id === id);
+      if (!liveGuide) return;
+      const world = new THREE.Vector3();
+      liveGuide.root.getWorldPosition(world);
+      world.y += 0.28;
+      world.project(camera);
+      const rect = renderer.domElement.getBoundingClientRect();
+      const sx = ((world.x + 1) / 2) * rect.width;
+      const sy = ((-world.y + 1) / 2) * rect.height;
+      renderer.domElement.dataset[id === 'feathered-shepherd' ? 'shepherdFeathered' : 'shepherdFurry'] = `${sx.toFixed(1)},${sy.toFixed(1)}`;
+    };
+
     const clock = new THREE.Clock();
     const tick = () => {
       if (disposed) return;
@@ -547,6 +592,7 @@ export default function CampSanctuary3D({
         desiredTarget.copy(OVERVIEW.target);
         orbit.target.copy(OVERVIEW.target);
         followRef.current = false;
+        shepherdFocusRef.current = null;
         focusBlend = 0;
       }
 
@@ -560,24 +606,39 @@ export default function CampSanctuary3D({
 
       tickCampRoaming(live.map((item) => item.sim), dt);
 
+      const focusedGuide = campShepherdById(shepherdFocusRef.current);
+      const focusedPerch = focusedGuide ? hearth.perches[focusedGuide.perchSlotId] : undefined;
       const selectedActor = followRef.current
         ? live.find((item) => item.sim.uuid === selectedRef.current)
         : undefined;
-      if (selectedActor) {
-        desiredTarget.set(selectedActor.sim.x, 0.95, selectedActor.sim.z);
+      if (focusedPerch) {
+        desiredTarget.copy(focusedPerch.focus);
+        const viewTheta = Math.atan2(-focusedPerch.root.position.x, -focusedPerch.root.position.z) + 0.22;
+        orbit.theta += (viewTheta - orbit.theta) * Math.min(1, dt * 2.2);
+        focusBlend = Math.min(1, focusBlend + dt * 1.8);
+      } else if (selectedActor) {
+        desiredTarget.set(
+          selectedActor.sim.x,
+          clearingElevation(selectedActor.sim.x, selectedActor.sim.z, CAMP_CLEARING_RADIUS) + 0.95,
+          selectedActor.sim.z,
+        );
         focusBlend = Math.min(1, focusBlend + dt * 1.8);
       } else {
         desiredTarget.copy(OVERVIEW.target);
         focusBlend = Math.max(0, focusBlend - dt * 1.4);
       }
       orbit.target.lerp(desiredTarget, Math.min(1, dt * 2.4));
-      if (selectedActor) {
+      if (focusedPerch) {
+        orbit.radius += ((1.72 - orbit.radius) * Math.min(1, dt * 2.1)) * focusBlend;
+        orbit.phi += ((1.18 - orbit.phi) * Math.min(1, dt * 1.6)) * focusBlend;
+      } else if (selectedActor) {
         orbit.radius += ((6.6 - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
       }
 
       live.forEach((actor) => {
         actor.sim = live.find((item) => item.sim.uuid === actor.sim.uuid)?.sim ?? actor.sim;
-        actor.group.position.set(actor.sim.x, 0, actor.sim.z);
+        const ground = clearingElevation(actor.sim.x, actor.sim.z, CAMP_CLEARING_RADIUS);
+        actor.group.position.set(actor.sim.x, ground, actor.sim.z);
         actor.group.rotation.y = actor.sim.heading;
         const selectedNow = actor.sim.uuid === selectedRef.current;
         const ringMat = actor.ring.material as THREE.MeshBasicMaterial;
@@ -614,6 +675,10 @@ export default function CampSanctuary3D({
         }
       });
 
+      shepherds.forEach((guide) => {
+        guide.mixer?.update(dt);
+      });
+
       for (let i = motes.length - 1; i >= 0; i -= 1) {
         const mote = motes[i];
         mote.age += dt;
@@ -631,9 +696,12 @@ export default function CampSanctuary3D({
 
       applyCamera();
       renderer.render(scene, camera);
+      projectShepherd('feathered-shepherd');
+      projectShepherd('furry-shepherd');
     };
 
     void spawnActors();
+    void plantGuides();
     frame = window.requestAnimationFrame(tick);
 
     return () => {
@@ -648,6 +716,10 @@ export default function CampSanctuary3D({
       renderer.domElement.removeEventListener('touchmove', onTouchMove);
       renderer.domElement.removeEventListener('touchend', onTouchEnd);
       clearActors();
+      shepherds.forEach((guide) => {
+        guide.mixer?.stopAllAction();
+      });
+      shepherds.length = 0;
       clearMotes();
       disposeObject3D(hearth.root);
       scene.remove(hearth.root);
@@ -674,13 +746,15 @@ export default function CampSanctuary3D({
       <div ref={hostRef} className="camp-sanctuary-canvas" />
       <div className="camp-sanctuary-overlay">
         <div className="camp-sanctuary-pill">
-          {selected ? displayName(selected) : empty ? 'Hearth at rest' : 'Sanctuary roster'}
+          {callout ? callout.title : selected ? displayName(selected) : empty ? 'Hearth at rest' : 'Sanctuary roster'}
         </div>
         <button
           type="button"
           className="camp-sanctuary-btn"
           onClick={() => {
             followRef.current = false;
+            shepherdFocusRef.current = null;
+            setShepherdFocus(null);
             setResetTick((value) => value + 1);
           }}
         >
@@ -690,7 +764,13 @@ export default function CampSanctuary3D({
           {expanded ? 'Compact' : 'Expand'}
         </button>
       </div>
-      {(empty || loading) && (
+      {callout && (
+        <div className="camp-sanctuary-callout" data-camp-shepherd-callout={shepherdFocus ?? ''}>
+          <strong>{callout.title}</strong>
+          <span>{callout.flavor}</span>
+        </div>
+      )}
+      {(empty || loading) && !callout && (
         <p className="camp-sanctuary-prompt">
           {loading ? 'Gathering companions by the hearth…' : 'The clearing is quiet. Raise a companion to share the fire.'}
         </p>

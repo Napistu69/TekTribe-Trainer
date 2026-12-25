@@ -2,25 +2,47 @@ import * as THREE from 'three';
 import {
   CAMP_BEACON,
   CAMP_CLEARING_RADIUS,
+  CAMP_FEATHERED_PERCH,
+  CAMP_FURRY_PLINTH,
   CAMP_HEARTH,
   CAMP_SHELTER,
   CAMP_STANDING_STONES,
   CAMP_TROUGH,
 } from './campRoaming';
+import { CAMP_PROP_SLOTS, campPropSlot, inwardYaw } from './campPropSlots';
+import {
+  CAMP_TERRAIN_SKIRT,
+  CAMP_TERRAIN_TEXTURE_SIZE,
+  buildClearingAlbedoPixels,
+  clearingElevation,
+} from './campTerrain';
 
 export const CAMP_GOLD = '#E8C46A';
 export const CAMP_FIRE = '#ff8c3a';
 export const CAMP_FIRE_HOT = '#ffb85c';
 export const CAMP_CARE_GOLD = '#E8C46A';
 export const CAMP_CARE_EMERALD = '#3DDC97';
+export const CAMP_RELIC_GLB = '/assets/3d/guides/ae-relic_v02.glb';
+export const CAMP_RELIC_HEIGHT = 0.54;
+export const CAMP_RELIC_HOVER_Y = 1.12;
+
+export interface CampPerchHandle {
+  id: string;
+  root: THREE.Group;
+  surfaceY: number;
+  focus: THREE.Vector3;
+}
 
 export interface EmberHearthHandles {
   root: THREE.Group;
   fireLight: THREE.PointLight;
   lanternLight: THREE.PointLight;
   beacon: THREE.Object3D;
+  beaconAnchor: THREE.Group;
+  beaconLight: THREE.PointLight;
   emberMotes: THREE.Points;
   fernLights: THREE.PointLight[];
+  perches: Record<string, CampPerchHandle>;
   tick: (elapsed: number) => void;
 }
 
@@ -32,11 +54,13 @@ function basaltMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
-function mossMaterial(): THREE.MeshStandardMaterial {
+function mossMaterial(map?: THREE.Texture | null): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
-    color: '#4A5C34',
+    color: map ? '#ffffff' : '#4A5C34',
+    map: map ?? null,
     roughness: 0.96,
     metalness: 0.02,
+    vertexColors: !map,
   });
 }
 
@@ -45,6 +69,14 @@ function stoneMaterial(color = '#4A453E'): THREE.MeshStandardMaterial {
     color,
     roughness: 0.86,
     metalness: 0.06,
+  });
+}
+
+function sandstoneMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color: '#C4A06A',
+    roughness: 0.78,
+    metalness: 0.05,
   });
 }
 
@@ -66,43 +98,138 @@ function goldRuneMaterial(): THREE.MeshStandardMaterial {
   });
 }
 
+function groundY(x: number, z: number): number {
+  return clearingElevation(x, z, CAMP_CLEARING_RADIUS);
+}
+
+function makeClearingTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const size = CAMP_TERRAIN_TEXTURE_SIZE;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const pixels = buildClearingAlbedoPixels(size, CAMP_CLEARING_RADIUS, CAMP_CLEARING_RADIUS + CAMP_TERRAIN_SKIRT);
+  const image = ctx.createImageData(size, size);
+  image.data.set(pixels);
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function sculptMossGlade(): THREE.Mesh {
-  const geometry = new THREE.CircleGeometry(CAMP_CLEARING_RADIUS + 0.35, 64);
+  const worldRadius = CAMP_CLEARING_RADIUS + CAMP_TERRAIN_SKIRT;
+  const geometry = new THREE.CircleGeometry(worldRadius, 96);
   geometry.rotateX(-Math.PI / 2);
   const position = geometry.attributes.position;
+  const colors = new Float32Array(position.count * 3);
+  const dusk = new THREE.Color('#1a1424');
+  const moss = new THREE.Color('#4A5C34');
+  const stone = new THREE.Color('#3A3632');
   for (let i = 0; i < position.count; i += 1) {
     const x = position.getX(i);
     const z = position.getZ(i);
+    const y = clearingElevation(x, z, CAMP_CLEARING_RADIUS);
+    position.setY(i, y);
     const radial = Math.hypot(x, z);
-    const bowl = Math.sin(radial * 0.55) * 0.045 + Math.cos(x * 0.7) * Math.sin(z * 0.6) * 0.03;
-    const rim = radial > CAMP_CLEARING_RADIUS - 0.8 ? (radial - (CAMP_CLEARING_RADIUS - 0.8)) * 0.08 : 0;
-    position.setY(i, bowl + rim);
+    const tint = moss.clone();
+    if (radial < 2.55) tint.lerp(stone, Math.max(0, 1 - radial / 2.55) * 0.75);
+    if (radial > CAMP_CLEARING_RADIUS - 0.2) {
+      const fade = Math.min(1, (radial - (CAMP_CLEARING_RADIUS - 0.2)) / CAMP_TERRAIN_SKIRT);
+      tint.lerp(dusk, fade * fade);
+    }
+    colors[i * 3] = tint.r;
+    colors[i * 3 + 1] = tint.g;
+    colors[i * 3 + 2] = tint.b;
   }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   position.needsUpdate = true;
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, mossMaterial());
+  const mesh = new THREE.Mesh(geometry, mossMaterial(makeClearingTexture()));
   mesh.receiveShadow = false;
   mesh.name = 'moss-glade';
+  mesh.userData.propSlot = 'clearing-terrain';
   return mesh;
 }
 
-function addFlagstoneRing(root: THREE.Group): void {
+function addHearthFlagstones(root: THREE.Group): void {
   const stone = basaltMaterial();
-  const count = 28;
+  const count = 16;
   for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2;
-    const radius = CAMP_CLEARING_RADIUS - 0.18;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.58), stone);
-    mesh.position.set(Math.sin(angle) * radius, 0.05, Math.cos(angle) * radius);
+    const angle = (i / count) * Math.PI * 2 + 0.12;
+    const radius = 1.72 + (i % 3) * 0.16;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.4), stone);
+    const x = CAMP_HEARTH.x + Math.sin(angle) * radius;
+    const z = CAMP_HEARTH.z + Math.cos(angle) * radius;
+    mesh.position.set(x, groundY(x, z) + 0.035, z);
     mesh.rotation.y = angle;
-    mesh.rotation.z = ((i % 3) - 1) * 0.03;
+    mesh.rotation.z = ((i % 3) - 1) * 0.04;
+    mesh.name = `hearth-flagstone-${i}`;
     root.add(mesh);
+  }
+}
+
+function addBoulderRing(root: THREE.Group): void {
+  const stone = basaltMaterial();
+  const count = 18;
+  for (let i = 0; i < count; i += 1) {
+    const angle = (i / count) * Math.PI * 2 + 0.2;
+    const radius = CAMP_CLEARING_RADIUS + 0.18 + (i % 4) * 0.12;
+    const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.34 + (i % 3) * 0.08, 0), stone);
+    const x = Math.sin(angle) * radius;
+    const z = Math.cos(angle) * radius;
+    boulder.position.set(x, groundY(x, z) + 0.16, z);
+    boulder.rotation.set(angle * 0.35, angle, 0.18);
+    boulder.scale.set(1.15 + (i % 2) * 0.2, 0.62 + (i % 3) * 0.08, 0.95);
+    boulder.name = `basalt-boulder-${i}`;
+    boulder.userData.propSlot = 'boulder-ring';
+    root.add(boulder);
+  }
+}
+
+function addPerimeterTufts(root: THREE.Group): void {
+  const fernMat = new THREE.MeshStandardMaterial({
+    color: '#2A4A3A',
+    emissive: '#1F6A52',
+    emissiveIntensity: 0.18,
+    roughness: 0.78,
+  });
+  const grassMat = new THREE.MeshStandardMaterial({
+    color: '#3A4A28',
+    roughness: 0.9,
+  });
+  for (let i = 0; i < 22; i += 1) {
+    const angle = (i / 22) * Math.PI * 2 + 0.37;
+    const radius = CAMP_CLEARING_RADIUS - 0.55 + (i % 3) * 0.18;
+    const tuft = new THREE.Group();
+    const x = Math.sin(angle) * radius;
+    const z = Math.cos(angle) * radius;
+    tuft.position.set(x, groundY(x, z), z);
+    const blades = 3 + (i % 3);
+    for (let b = 0; b < blades; b += 1) {
+      const blade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.035, 0.28 + (b % 2) * 0.1, 5),
+        i % 2 === 0 ? fernMat : grassMat,
+      );
+      blade.position.set((b - 1) * 0.05, 0.16, ((b % 2) - 0.5) * 0.04);
+      blade.rotation.z = (b - 1) * 0.16;
+      tuft.add(blade);
+    }
+    tuft.name = `twilight-tuft-${i}`;
+    tuft.userData.propSlot = 'fern-tuft';
+    root.add(tuft);
   }
 }
 
 function addHearth(root: THREE.Group): { fireLight: THREE.PointLight; emberMotes: THREE.Points } {
   const ring = new THREE.Group();
-  ring.position.set(CAMP_HEARTH.x, 0, CAMP_HEARTH.z);
+  ring.position.set(CAMP_HEARTH.x, groundY(CAMP_HEARTH.x, CAMP_HEARTH.z), CAMP_HEARTH.z);
+  ring.userData.propSlot = 'hearth';
   const stones = 12;
   for (let i = 0; i < stones; i += 1) {
     const angle = (i / stones) * Math.PI * 2;
@@ -177,7 +304,8 @@ function addHearth(root: THREE.Group): { fireLight: THREE.PointLight; emberMotes
 
 function addShelter(root: THREE.Group): THREE.PointLight {
   const shelter = new THREE.Group();
-  shelter.position.set(CAMP_SHELTER.x, 0, CAMP_SHELTER.z);
+  shelter.position.set(CAMP_SHELTER.x, groundY(CAMP_SHELTER.x, CAMP_SHELTER.z), CAMP_SHELTER.z);
+  shelter.userData.propSlot = 'shelter';
   const timber = timberMaterial();
   const stone = stoneMaterial('#3A3632');
   const posts: Array<[number, number]> = [
@@ -232,7 +360,8 @@ function addShelter(root: THREE.Group): THREE.PointLight {
 
 function addTrough(root: THREE.Group): void {
   const trough = new THREE.Group();
-  trough.position.set(CAMP_TROUGH.x, 0, CAMP_TROUGH.z);
+  trough.position.set(CAMP_TROUGH.x, groundY(CAMP_TROUGH.x, CAMP_TROUGH.z), CAMP_TROUGH.z);
+  trough.userData.propSlot = 'trough';
   const basin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.32, 0.62), stoneMaterial('#4A453E'));
   basin.position.y = 0.18;
   trough.add(basin);
@@ -265,7 +394,8 @@ function addStandingStones(root: THREE.Group): THREE.PointLight[] {
   const fernLights: THREE.PointLight[] = [];
   CAMP_STANDING_STONES.forEach((stone, index) => {
     const group = new THREE.Group();
-    group.position.set(stone.x, 0, stone.z);
+    group.position.set(stone.x, groundY(stone.x, stone.z), stone.z);
+    group.userData.propSlot = stone.id;
     const height = 1.55 + (index % 3) * 0.18;
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, height, 0.28), basaltMaterial());
     pillar.position.y = height / 2;
@@ -305,16 +435,102 @@ function addStandingStones(root: THREE.Group): THREE.PointLight[] {
   return fernLights;
 }
 
-function addBeacon(root: THREE.Group): THREE.Object3D {
+function addShepherdLights(group: THREE.Group, surfaceY: number): void {
+  const key = new THREE.PointLight('#ffc080', 0.72, 3.4, 1.7);
+  key.position.set(0.35, surfaceY + 0.55, 0.55);
+  key.name = 'shepherd-key';
+  group.add(key);
+  const rim = new THREE.PointLight('#ffe0a8', 0.48, 2.8, 1.8);
+  rim.position.set(-0.42, surfaceY + 0.42, -0.38);
+  rim.name = 'shepherd-rim';
+  group.add(rim);
+}
+
+function addFeatheredPerch(root: THREE.Group): CampPerchHandle {
+  const slot = campPropSlot('feathered-perch')!;
   const group = new THREE.Group();
-  group.position.set(CAMP_BEACON.x, 0, CAMP_BEACON.z);
+  group.position.set(CAMP_FEATHERED_PERCH.x, groundY(CAMP_FEATHERED_PERCH.x, CAMP_FEATHERED_PERCH.z), CAMP_FEATHERED_PERCH.z);
+  group.rotation.y = inwardYaw(CAMP_FEATHERED_PERCH.x, CAMP_FEATHERED_PERCH.z);
+  group.name = 'prop-feathered-perch';
+  group.userData.propSlot = slot.id;
+  group.userData.futureGlb = slot.glb;
+
+  const meshSlot = new THREE.Group();
+  meshSlot.name = 'mesh-slot';
+  const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.22, 6), timberMaterial());
+  postL.position.set(-0.3, 0.61, -0.16);
+  const postR = postL.clone();
+  postR.position.x = 0.3;
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.1, 0.16), timberMaterial());
+  beam.position.set(0, 1.18, -0.16);
+  const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.1, 0.46), sandstoneMaterial());
+  ledge.position.set(0, 1.23, 0.02);
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.08), stoneMaterial('#8A6A42'));
+  lip.position.set(0, 1.18, 0.26);
+  meshSlot.add(postL, postR, beam, ledge, lip);
+  group.add(meshSlot);
+  addShepherdLights(group, slot.surfaceY);
+  root.add(group);
+
+  return {
+    id: slot.id,
+    root: group,
+    surfaceY: group.position.y + slot.surfaceY,
+    focus: new THREE.Vector3(CAMP_FEATHERED_PERCH.x, group.position.y + slot.surfaceY + 0.32, CAMP_FEATHERED_PERCH.z),
+  };
+}
+
+function addFurryPlinth(root: THREE.Group): CampPerchHandle {
+  const slot = campPropSlot('furry-plinth')!;
+  const group = new THREE.Group();
+  group.position.set(CAMP_FURRY_PLINTH.x, groundY(CAMP_FURRY_PLINTH.x, CAMP_FURRY_PLINTH.z), CAMP_FURRY_PLINTH.z);
+  group.rotation.y = inwardYaw(CAMP_FURRY_PLINTH.x, CAMP_FURRY_PLINTH.z);
+  group.name = 'prop-furry-plinth';
+  group.userData.propSlot = slot.id;
+  group.userData.futureGlb = slot.glb;
+
+  const meshSlot = new THREE.Group();
+  meshSlot.name = 'mesh-slot';
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.22, 8), basaltMaterial());
+  base.position.y = 0.11;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.32, 8), stoneMaterial('#3E3934'));
+  shaft.position.y = 0.38;
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.28, 0.1, 8), sandstoneMaterial());
+  cap.position.y = 0.59;
+  meshSlot.add(base, shaft, cap);
+  group.add(meshSlot);
+  addShepherdLights(group, slot.surfaceY);
+  root.add(group);
+
+  return {
+    id: slot.id,
+    root: group,
+    surfaceY: group.position.y + slot.surfaceY,
+    focus: new THREE.Vector3(CAMP_FURRY_PLINTH.x, group.position.y + slot.surfaceY + 0.3, CAMP_FURRY_PLINTH.z),
+  };
+}
+
+function addBeacon(root: THREE.Group): {
+  beacon: THREE.Object3D;
+  beaconAnchor: THREE.Group;
+  beaconLight: THREE.PointLight;
+} {
+  const group = new THREE.Group();
+  group.position.set(CAMP_BEACON.x, groundY(CAMP_BEACON.x, CAMP_BEACON.z), CAMP_BEACON.z);
+  group.userData.propSlot = 'beacon-plinth';
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.42, 8), stoneMaterial('#3E3934'));
   plinth.position.y = 0.21;
   group.add(plinth);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.1, 8), stoneMaterial('#4A453E'));
   cap.position.y = 0.46;
   group.add(cap);
-  const beacon = new THREE.Mesh(
+
+  const beaconAnchor = new THREE.Group();
+  beaconAnchor.name = 'sanctuary-beacon-anchor';
+  beaconAnchor.position.y = CAMP_RELIC_HOVER_Y;
+  group.add(beaconAnchor);
+
+  const fallback = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.18, 0),
     new THREE.MeshStandardMaterial({
       color: CAMP_GOLD,
@@ -324,33 +540,53 @@ function addBeacon(root: THREE.Group): THREE.Object3D {
       metalness: 0.35,
     }),
   );
-  beacon.position.y = 1.05;
-  beacon.name = 'sanctuary-beacon';
-  group.add(beacon);
-  const light = new THREE.PointLight(CAMP_GOLD, 0.95, 4.8, 1.8);
-  light.position.y = 1.05;
-  group.add(light);
+  fallback.name = 'sanctuary-beacon';
+  beaconAnchor.add(fallback);
+
+  const beaconLight = new THREE.PointLight(CAMP_GOLD, 0.72, 4.8, 1.8);
+  beaconLight.position.y = CAMP_RELIC_HOVER_Y;
+  beaconLight.name = 'sanctuary-beacon-light';
+  group.add(beaconLight);
   root.add(group);
-  return beacon;
+  return { beacon: fallback, beaconAnchor, beaconLight };
+}
+
+export function attachBeaconRelic(handles: EmberHearthHandles, relic: THREE.Object3D): void {
+  const fallback = handles.beaconAnchor.getObjectByName('sanctuary-beacon');
+  if (fallback) {
+    handles.beaconAnchor.remove(fallback);
+    disposeObject3D(fallback);
+  }
+  relic.name = 'sanctuary-beacon';
+  relic.rotation.set(0, 0, 0);
+  handles.beaconAnchor.add(relic);
+  handles.beacon = relic;
 }
 
 export function buildEmberHearthClearing(scene: THREE.Scene): EmberHearthHandles {
   const root = new THREE.Group();
   root.name = 'ember-hearth-clearing';
+  root.userData.propSlots = CAMP_PROP_SLOTS.map((slot) => slot.id);
   root.add(sculptMossGlade());
-  addFlagstoneRing(root);
+  addHearthFlagstones(root);
+  addBoulderRing(root);
+  addPerimeterTufts(root);
   const { fireLight, emberMotes } = addHearth(root);
   const lanternLight = addShelter(root);
   addTrough(root);
   const fernLights = addStandingStones(root);
-  const beacon = addBeacon(root);
+  const feathered = addFeatheredPerch(root);
+  const furry = addFurryPlinth(root);
+  const { beacon, beaconAnchor, beaconLight } = addBeacon(root);
   scene.add(root);
 
   const tick = (elapsed: number) => {
     fireLight.intensity = 2.15 + Math.sin(elapsed * 9.4) * 0.38 + Math.sin(elapsed * 17.2) * 0.16;
     lanternLight.intensity = 1.05 + Math.sin(elapsed * 6.1) * 0.12;
-    beacon.position.y = 1.05 + Math.sin(elapsed * 1.35) * 0.08;
-    beacon.rotation.y = elapsed * 0.55;
+    beaconAnchor.position.y = CAMP_RELIC_HOVER_Y + Math.sin(elapsed * 1.35) * 0.07;
+    beaconAnchor.rotation.set(0, 0, 0);
+    beaconLight.position.y = beaconAnchor.position.y;
+    beaconLight.intensity = 0.88 + Math.sin(elapsed * 1.7) * 0.12;
     root.traverse((child) => {
       if (child.name.startsWith('hearth-flame-')) {
         const i = Number(child.name.slice(-1));
@@ -368,7 +604,21 @@ export function buildEmberHearthClearing(scene: THREE.Scene): EmberHearthHandles
     positions.needsUpdate = true;
   };
 
-  return { root, fireLight, lanternLight, beacon, emberMotes, fernLights, tick };
+  return {
+    root,
+    fireLight,
+    lanternLight,
+    beacon,
+    beaconAnchor,
+    beaconLight,
+    emberMotes,
+    fernLights,
+    perches: {
+      'feathered-perch': feathered,
+      'furry-plinth': furry,
+    },
+    tick,
+  };
 }
 
 export function disposeObject3D(root: THREE.Object3D): void {

@@ -1,0 +1,146 @@
+import * as THREE from 'three';
+import { campCreatureLook } from '../campCreatureCatalog';
+import { plantOnSurface, plantRelicHover } from '../campGltfPlant';
+import { CAMP_PROP_SLOTS, campPropSlot, campSlotsAwaitingGlb, inwardYaw } from '../campPropSlots';
+import { buildProceduralCreature, proceduralCreatureHasLimbs } from '../campProceduralCreature';
+import {
+  CAMP_SHEPHERD_GUIDES,
+  SHEPHERD_SOURCE_HEIGHT_M,
+  SHEPHERD_TARGET_HEIGHT,
+  campShepherdById,
+  dismissShepherdFocus,
+  nextShepherdFocus,
+  shepherdCallout,
+  shepherdHeightInRange,
+  shepherdWorldScale,
+} from '../campShepherdGuides';
+import {
+  CAMP_TERRAIN_SKIRT,
+  buildClearingAlbedoPixels,
+  clearingElevation,
+  clearingRadialFade,
+} from '../campTerrain';
+import { CAMP_CLEARING_RADIUS } from '../campRoaming';
+
+describe('perched Shepherd guides', () => {
+  it('wires Feathered and Furry Shepherd v02 metadata, scale, and staggered Idle phase', () => {
+    expect(CAMP_SHEPHERD_GUIDES).toHaveLength(2);
+    const feathered = campShepherdById('feathered-shepherd');
+    const furry = campShepherdById('furry-shepherd');
+    expect(feathered?.glb).toBe('/assets/3d/companions/feathered-shepherd_v02.glb');
+    expect(furry?.glb).toBe('/assets/3d/companions/furry-shepherd_v02.glb');
+    expect(feathered?.idleClip).toBe('Idle');
+    expect(furry?.idleClip).toBe('Idle');
+    expect(feathered?.sourceHeightM).toBe(SHEPHERD_SOURCE_HEIGHT_M);
+    expect(furry?.targetHeight).toBe(SHEPHERD_TARGET_HEIGHT);
+    expect(feathered?.idlePhase).not.toBe(furry?.idlePhase);
+    expect(feathered?.perchSlotId).toBe('feathered-perch');
+    expect(furry?.perchSlotId).toBe('furry-plinth');
+  });
+
+  it('scales the 65.5 mm source height into the 0.55–0.65 figurine range', () => {
+    const scale = shepherdWorldScale(SHEPHERD_SOURCE_HEIGHT_M);
+    const height = SHEPHERD_SOURCE_HEIGHT_M * scale;
+    expect(height).toBeCloseTo(SHEPHERD_TARGET_HEIGHT, 5);
+    expect(shepherdHeightInRange(height)).toBe(true);
+    expect(shepherdHeightInRange(0.4)).toBe(false);
+  });
+
+  it('exposes Glass Doctrine callouts and dismisses them on reset or companion click', () => {
+    expect(shepherdCallout('feathered-shepherd').title).toBe('Feathered Shepherd · Flock Keeper');
+    expect(shepherdCallout('furry-shepherd').title).toBe('Furry Shepherd · Herd Guardian');
+    expect(shepherdCallout('feathered-shepherd').flavor.length).toBeGreaterThan(12);
+    expect(nextShepherdFocus(null, 'furry-shepherd')).toBe('furry-shepherd');
+    expect(dismissShepherdFocus('reset', 'feathered-shepherd')).toBeNull();
+    expect(dismissShepherdFocus('companion', 'furry-shepherd')).toBeNull();
+  });
+});
+
+describe('modular camp prop slots', () => {
+  it('keeps perch and plinth slots ready for future textured GLB swaps', () => {
+    expect(campPropSlot('feathered-perch')?.fallback).toBe('sandstone-ledge-timber-beam');
+    expect(campPropSlot('furry-plinth')?.fallback).toBe('basalt-sandstone-plinth');
+    expect(campPropSlot('beacon-relic')?.glb).toBe('/assets/3d/guides/ae-relic_v02.glb');
+    expect(campSlotsAwaitingGlb().map((slot) => slot.id)).toEqual(
+      expect.arrayContaining(['feathered-perch', 'furry-plinth']),
+    );
+    expect(CAMP_PROP_SLOTS.every((slot) => slot.fallback.length > 0)).toBe(true);
+    const perch = campPropSlot('feathered-perch')!;
+    expect(inwardYaw(perch.x, perch.z)).toBeCloseTo(Math.atan2(-perch.x, -perch.z), 6);
+  });
+});
+
+describe('grounded clearing terrain helpers', () => {
+  it('undulates the moss clearing and drops a radial skirt into dusk', () => {
+    const center = clearingElevation(0.2, -0.1, CAMP_CLEARING_RADIUS);
+    const mid = clearingElevation(3.2, 1.4, CAMP_CLEARING_RADIUS);
+    const skirt = clearingElevation(CAMP_CLEARING_RADIUS + CAMP_TERRAIN_SKIRT * 0.9, 0, CAMP_CLEARING_RADIUS);
+    expect(center).not.toBeCloseTo(mid, 3);
+    expect(skirt).toBeLessThan(mid - 0.2);
+    expect(clearingRadialFade(0, 0, CAMP_CLEARING_RADIUS)).toBe(1);
+    expect(clearingRadialFade(CAMP_CLEARING_RADIUS + CAMP_TERRAIN_SKIRT, 0, CAMP_CLEARING_RADIUS)).toBe(0);
+  });
+
+  it('bakes moss, hearth flagstone, and dusk-fade albedo pixels', () => {
+    const pixels = buildClearingAlbedoPixels(32, CAMP_CLEARING_RADIUS, CAMP_CLEARING_RADIUS + CAMP_TERRAIN_SKIRT);
+    expect(pixels).toHaveLength(32 * 32 * 4);
+    const center = (16 * 32 + 16) * 4;
+    const corner = 0;
+    expect(pixels[center + 3]).toBe(255);
+    expect(pixels[corner]).toBeLessThan(pixels[center]);
+  });
+});
+
+describe('GLB planting helpers', () => {
+  it('scales a Shepherd-sized mesh onto a perch with feet flush to the surface', () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.04, SHEPHERD_SOURCE_HEIGHT_M, 0.04));
+    mesh.position.y = SHEPHERD_SOURCE_HEIGHT_M / 2;
+    const root = new THREE.Group();
+    root.add(mesh);
+    const planted = plantOnSurface(root, 1.28, SHEPHERD_TARGET_HEIGHT);
+    expect(shepherdHeightInRange(planted.height)).toBe(true);
+    expect(planted.minY).toBeCloseTo(1.28, 3);
+    expect(planted.maxY).toBeCloseTo(1.28 + SHEPHERD_TARGET_HEIGHT, 3);
+  });
+
+  it('locks a relic upright at the hover height', () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.08));
+    const root = new THREE.Group();
+    root.add(mesh);
+    root.rotation.set(0.4, 0.2, 0.3);
+    const planted = plantRelicHover(root, 0, 0.46);
+    expect(root.rotation.x).toBe(0);
+    expect(root.rotation.y).toBe(0);
+    expect(root.rotation.z).toBe(0);
+    expect(planted.height).toBeCloseTo(0.46, 3);
+    expect((planted.minY + planted.maxY) / 2).toBeCloseTo(0, 3);
+  });
+});
+
+describe('non-GLB creature fallbacks', () => {
+  it('builds a recognizable Stego silhouette with plates, legs, head, and tail', () => {
+    const look = campCreatureLook('stego');
+    expect(look.plan).toBe('stego');
+    const stego = buildProceduralCreature(look);
+    expect(stego.name).toBe('fallback-stego');
+    expect(proceduralCreatureHasLimbs(stego)).toBe(true);
+    let cones = 0;
+    stego.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh && mesh.geometry && mesh.geometry.type === 'ConeGeometry') cones += 1;
+    });
+    expect(cones).toBeGreaterThanOrEqual(5);
+    const box = new THREE.Box3().setFromObject(stego);
+    expect(box.max.z - box.min.z).toBeGreaterThan(1);
+    expect(box.max.y).toBeGreaterThan(0.7);
+  });
+
+  it('gives other non-GLB plans legs or wings instead of a bare capsule', () => {
+    (['trike', 'rex', 'ptera'] as const).forEach((species) => {
+      const creature = buildProceduralCreature(campCreatureLook(species));
+      expect(creature.children.length).toBeGreaterThan(3);
+    });
+    expect(proceduralCreatureHasLimbs(buildProceduralCreature(campCreatureLook('trike')))).toBe(true);
+    expect(proceduralCreatureHasLimbs(buildProceduralCreature(campCreatureLook('rex')))).toBe(true);
+  });
+});
