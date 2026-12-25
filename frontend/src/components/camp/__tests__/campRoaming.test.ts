@@ -107,5 +107,7 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('ankylo').glb).toContain('ankylo_v02.glb');
     expect(campCreatureLook('rex').glb).toBeNull();
     expect(campCreatureLook('rex').plan).toBe('biped');
+    expect(campCreatureLook('stego').glb).toBeNull();
+    expect(campCreatureLook('stego').plan).toBe('stego');
   });
 });
