@@ -56,3 +56,39 @@ toolchain — `--omit=dev` is 0.
 1. Redis to clear `test_dialogue_system`.
 2. Decide on the Vite 5 -> 8 coordinated migration (dev-toolchain only).
 3. Push decision (backend/** triggers the Fly deploy).
+
+---
+
+## ADDENDUM (later same day): origin/main moved 69 commits ahead
+
+`git status` showed `[ahead 5, behind 69]`. PRs #22-#34 landed on origin/main:
+248 files, +23,140 lines — `/world` 3D viewport, Ankylosaurus field companion +
+GLB, companion collectible cards (Rare blue, Epic magenta), Sanctuary Hub 5-pillar
+nav, Ember-Hearth Clearing viewport, Hatchery Master Egg v02, pickaxe + node
+drops, OG Relic (Æ) Overseer guide, world audio, hotkeys/hotbar, vercel.json.
+
+All five of my local commits were rebased onto `9753817`. Conflicts resolved:
+- `backend/requirements.txt` — kept `python-jose[cryptography]==3.4.0`; dropped
+  `passlib[bcrypt]` + `python-multipart` (remote removed them; neither imported,
+  only `jose` is, in app/core/security.py).
+- `backend/tests/test_integration.py` — took remote's superset assertions
+  (`companion_results`, `total_dust_gained`, `rewards`).
+- `backend/.env.example` — took remote's 0/0/0 (remote documents these as
+  matching config.py defaults; remote rewrote `test_lockdown_enforcement` with a
+  monkeypatch and a docstring acknowledging the 0 defaults).
+- `frontend/package-lock.json` — took HEAD, then re-ran `npm install` + `npm audit fix`.
+
+### Verified after the rebase
+
+- `npx tsc --noEmit` exit 0; `npm run build` exit 0 (10.02s; precache **16
+  entries** / 3006.99 KiB — the new 3D assets). react-router-dom 7.18.8 compiles
+  and builds against the new `/world` code.
+- `npm audit` full 12 (5 low, 6 moderate, 1 critical); prod `--omit=dev` **0**.
+- Migrations: 5 now (new `d4e8a1c7b3f2 add nullable users.equipped_tool_tier`),
+  single head. All 5 applied to a fresh pgserver PostgreSQL 16.2 DB
+  (127.0.0.1:50468): 02af346352f7 -> a1b2c3d4e5f6 -> b7c1d2e3f4a5 ->
+  c8e1f4a2b6d0 -> d4e8a1c7b3f2.
+- Test suite grew 19 -> **115 tests**. With DATABASE_URL + lockdown thresholds:
+  **22 passed, 93 failed** (6m45s). Dominant cause confirmed by running one:
+  `redis.exceptions.ConnectionError` on localhost:6379 — Redis is not running.
+
