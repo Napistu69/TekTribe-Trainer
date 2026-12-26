@@ -1,7 +1,25 @@
+import { createHash } from 'crypto';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import * as THREE from 'three';
 import { campCreatureLook } from '../campCreatureCatalog';
 import { plantOnSurface, plantRelicHover } from '../campGltfPlant';
-import { CAMP_PROP_SLOTS, campPropSlot, campSlotsAwaitingGlb, inwardYaw } from '../campPropSlots';
+import {
+  CAMP_BEACON_PLINTH_TOP_Y,
+  CAMP_PROP_ASSETS,
+  CAMP_RELIC_HOVER_MAX_Y,
+  CAMP_RELIC_HOVER_MIN_Y,
+  CAMP_RELIC_HOVER_Y,
+  standingStoneYaw,
+} from '../campPropAssets';
+import {
+  CAMP_PROP_SLOTS,
+  campPropSlot,
+  campSlotsAwaitingGlb,
+  campTexturedPropSlots,
+  inwardYaw,
+} from '../campPropSlots';
+import { CAMP_OBSTACLES, CAMP_SHELTER, CAMP_TROUGH } from '../campRoaming';
 import { buildProceduralCreature, proceduralCreatureHasLimbs } from '../campProceduralCreature';
 import {
   CAMP_SHEPHERD_GUIDES,
@@ -57,16 +75,47 @@ describe('perched Shepherd guides', () => {
 });
 
 describe('modular camp prop slots', () => {
-  it('keeps perch and plinth slots ready for future textured GLB swaps', () => {
+  it('wires the five Ember-Hearth Clearing GLBs and keeps perch fallbacks', () => {
+    expect(campPropSlot('hearth')?.glb).toBe('/assets/3d/camp/camp-hearth_v03.glb');
+    expect(campPropSlot('shelter')?.glb).toBe('/assets/3d/camp/camp-shelter_v02.glb');
+    expect(campPropSlot('trough')?.glb).toBe('/assets/3d/camp/camp-trough_v03.glb');
+    expect(campPropSlot('stone-0')?.glb).toBe('/assets/3d/camp/camp-standing-stone_v02.glb');
+    expect(campPropSlot('beacon-plinth')?.glb).toBe('/assets/3d/camp/camp-beacon-plinth_v03.glb');
+    expect(campPropSlot('beacon-plinth')?.surfaceY).toBe(CAMP_BEACON_PLINTH_TOP_Y);
     expect(campPropSlot('feathered-perch')?.fallback).toBe('sandstone-ledge-timber-beam');
     expect(campPropSlot('furry-plinth')?.fallback).toBe('basalt-sandstone-plinth');
     expect(campPropSlot('beacon-relic')?.glb).toBe('/assets/3d/guides/ae-relic_v02.glb');
-    expect(campSlotsAwaitingGlb().map((slot) => slot.id)).toEqual(
-      expect.arrayContaining(['feathered-perch', 'furry-plinth']),
-    );
+    expect(campPropSlot('beacon-relic')?.surfaceY).toBe(CAMP_RELIC_HOVER_Y);
+    expect(campSlotsAwaitingGlb().map((slot) => slot.id)).toEqual(['feathered-perch', 'furry-plinth']);
+    expect(campTexturedPropSlots()).toHaveLength(12);
     expect(CAMP_PROP_SLOTS.every((slot) => slot.fallback.length > 0)).toBe(true);
     const perch = campPropSlot('feathered-perch')!;
     expect(inwardYaw(perch.x, perch.z)).toBeCloseTo(Math.atan2(-perch.x, -perch.z), 6);
+    expect(standingStoneYaw(0, 0.4)).not.toBe(standingStoneYaw(1, 0.4));
+  });
+
+  it('ships the finalized camp GLBs with matching SHA-256 hashes', () => {
+    CAMP_PROP_ASSETS.forEach((asset) => {
+      const filePath = resolve(__dirname, '../../../../public/assets/3d/camp', asset.fileName);
+      const bytes = readFileSync(filePath);
+      const digest = createHash('sha256').update(bytes).digest('hex');
+      expect(digest).toBe(asset.sha256);
+      expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    });
+  });
+
+  it('hovers the relic above the plinth and keeps roaming radii on the new footprints', () => {
+    expect(CAMP_RELIC_HOVER_Y).toBeGreaterThanOrEqual(CAMP_RELIC_HOVER_MIN_Y);
+    expect(CAMP_RELIC_HOVER_Y).toBeLessThanOrEqual(CAMP_RELIC_HOVER_MAX_Y);
+    expect(CAMP_RELIC_HOVER_Y).toBeGreaterThan(CAMP_BEACON_PLINTH_TOP_Y + 0.3);
+    const shelter = CAMP_OBSTACLES.find((item) => item.id === 'shelter')!;
+    const trough = CAMP_OBSTACLES.find((item) => item.id === 'trough')!;
+    const hearth = CAMP_OBSTACLES.find((item) => item.id === 'hearth')!;
+    expect(shelter.radius).toBeGreaterThanOrEqual(1.85);
+    expect(trough.radius).toBeGreaterThanOrEqual(0.85);
+    expect(hearth.radius).toBeGreaterThan(0.85);
+    expect(shelter.x).toBe(CAMP_SHELTER.x);
+    expect(trough.z).toBe(CAMP_TROUGH.z);
   });
 });
 

@@ -1,4 +1,14 @@
 import * as THREE from 'three';
+import { cloneGltfScene, loadOptionalGLB } from '../../world/useGLB';
+import {
+  CAMP_BEACON_PLINTH_GLB,
+  CAMP_HEARTH_GLB,
+  CAMP_SHELTER_GLB,
+  CAMP_STANDING_STONE_GLB,
+  CAMP_TROUGH_GLB,
+  CAMP_RELIC_HOVER_Y,
+  standingStoneYaw,
+} from './campPropAssets';
 import {
   CAMP_BEACON,
   CAMP_CLEARING_RADIUS,
@@ -24,7 +34,7 @@ export const CAMP_CARE_GOLD = '#E8C46A';
 export const CAMP_CARE_EMERALD = '#3DDC97';
 export const CAMP_RELIC_GLB = '/assets/3d/guides/ae-relic_v02.glb';
 export const CAMP_RELIC_HEIGHT = 0.54;
-export const CAMP_RELIC_HOVER_Y = 1.12;
+export { CAMP_RELIC_HOVER_Y };
 
 export interface CampPerchHandle {
   id: string;
@@ -151,10 +161,84 @@ function sculptMossGlade(): THREE.Mesh {
   position.needsUpdate = true;
   geometry.computeVertexNormals();
   const mesh = new THREE.Mesh(geometry, mossMaterial(makeClearingTexture()));
-  mesh.receiveShadow = false;
+  mesh.receiveShadow = true;
+  mesh.castShadow = false;
   mesh.name = 'moss-glade';
   mesh.userData.propSlot = 'clearing-terrain';
   return mesh;
+}
+
+function enableMeshShadows(root: THREE.Object3D): void {
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  });
+}
+
+function markFallbackSlot(group: THREE.Group, slotId: string): THREE.Group {
+  const meshSlot = new THREE.Group();
+  meshSlot.name = 'mesh-slot';
+  meshSlot.userData.propSlot = slotId;
+  group.add(meshSlot);
+  return meshSlot;
+}
+
+function clearMeshSlot(meshSlot: THREE.Object3D): void {
+  while (meshSlot.children.length > 0) {
+    const child = meshSlot.children[0];
+    meshSlot.remove(child);
+    disposeObject3D(child);
+  }
+}
+
+function findPropHost(root: THREE.Object3D, slotId: string): THREE.Object3D | null {
+  let host: THREE.Object3D | null = null;
+  root.traverse((child) => {
+    if (!host && child.userData.propSlot === slotId && child.name !== 'mesh-slot') host = child;
+  });
+  return host;
+}
+
+function placeClonedProp(meshSlot: THREE.Object3D, cloned: THREE.Object3D, slotId: string): void {
+  cloned.name = `${slotId}-glb`;
+  enableMeshShadows(cloned);
+  meshSlot.add(cloned);
+}
+
+async function swapMeshSlot(root: THREE.Object3D, slotId: string, url: string): Promise<boolean> {
+  const host = findPropHost(root, slotId);
+  if (!host) return false;
+  const meshSlot = host.getObjectByName('mesh-slot');
+  if (!meshSlot) return false;
+  const gltf = await loadOptionalGLB(url);
+  if (!gltf) return false;
+  clearMeshSlot(meshSlot);
+  placeClonedProp(meshSlot, cloneGltfScene(gltf), slotId);
+  host.userData.glb = url;
+  return true;
+}
+
+export async function dressCampPropGlbs(handles: EmberHearthHandles): Promise<void> {
+  const root = handles.root;
+  await Promise.all([
+    swapMeshSlot(root, 'hearth', CAMP_HEARTH_GLB),
+    swapMeshSlot(root, 'shelter', CAMP_SHELTER_GLB),
+    swapMeshSlot(root, 'trough', CAMP_TROUGH_GLB),
+    swapMeshSlot(root, 'beacon-plinth', CAMP_BEACON_PLINTH_GLB),
+  ]);
+
+  const stoneGltf = await loadOptionalGLB(CAMP_STANDING_STONE_GLB);
+  if (!stoneGltf) return;
+  CAMP_STANDING_STONES.forEach((stone) => {
+    const host = findPropHost(root, stone.id);
+    const meshSlot = host?.getObjectByName('mesh-slot');
+    if (!host || !meshSlot) return;
+    clearMeshSlot(meshSlot);
+    placeClonedProp(meshSlot, cloneGltfScene(stoneGltf), stone.id);
+    host.userData.glb = CAMP_STANDING_STONE_GLB;
+  });
 }
 
 function addHearthFlagstones(root: THREE.Group): void {
@@ -170,6 +254,8 @@ function addHearthFlagstones(root: THREE.Group): void {
     mesh.rotation.y = angle;
     mesh.rotation.z = ((i % 3) - 1) * 0.04;
     mesh.name = `hearth-flagstone-${i}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     root.add(mesh);
   }
 }
@@ -188,6 +274,8 @@ function addBoulderRing(root: THREE.Group): void {
     boulder.scale.set(1.15 + (i % 2) * 0.2, 0.62 + (i % 3) * 0.08, 0.95);
     boulder.name = `basalt-boulder-${i}`;
     boulder.userData.propSlot = 'boulder-ring';
+    boulder.castShadow = true;
+    boulder.receiveShadow = true;
     root.add(boulder);
   }
 }
@@ -230,6 +318,7 @@ function addHearth(root: THREE.Group): { fireLight: THREE.PointLight; emberMotes
   const ring = new THREE.Group();
   ring.position.set(CAMP_HEARTH.x, groundY(CAMP_HEARTH.x, CAMP_HEARTH.z), CAMP_HEARTH.z);
   ring.userData.propSlot = 'hearth';
+  const meshSlot = markFallbackSlot(ring, 'hearth');
   const stones = 12;
   for (let i = 0; i < stones; i += 1) {
     const angle = (i / stones) * Math.PI * 2;
@@ -237,11 +326,13 @@ function addHearth(root: THREE.Group): { fireLight: THREE.PointLight; emberMotes
     mesh.position.set(Math.sin(angle) * 1.12, 0.16, Math.cos(angle) * 1.12);
     mesh.rotation.set(angle * 0.4, angle, 0.2);
     mesh.scale.set(1.15, 0.72, 0.95);
-    ring.add(mesh);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    meshSlot.add(mesh);
   }
 
   const bed = new THREE.Mesh(
-    new THREE.CircleGeometry(0.92, 24),
+    new THREE.CircleGeometry(0.42, 24),
     new THREE.MeshStandardMaterial({
       color: '#3A1A0C',
       emissive: CAMP_FIRE,
@@ -250,7 +341,8 @@ function addHearth(root: THREE.Group): { fireLight: THREE.PointLight; emberMotes
     }),
   );
   bed.rotation.x = -Math.PI / 2;
-  bed.position.y = 0.07;
+  bed.position.y = 0.08;
+  bed.receiveShadow = true;
   ring.add(bed);
 
   const flameMat = new THREE.MeshStandardMaterial({
@@ -264,24 +356,25 @@ function addHearth(root: THREE.Group): { fireLight: THREE.PointLight; emberMotes
   for (let i = 0; i < 5; i += 1) {
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.12 + i * 0.015, 0.42 + (i % 3) * 0.08, 6), flameMat);
     const angle = (i / 5) * Math.PI * 2;
-    flame.position.set(Math.sin(angle) * 0.18, 0.32, Math.cos(angle) * 0.18);
+    flame.position.set(Math.sin(angle) * 0.12, 0.24, Math.cos(angle) * 0.12);
     flame.name = `hearth-flame-${i}`;
     ring.add(flame);
   }
 
-  const fireLight = new THREE.PointLight(CAMP_FIRE, 2.4, 9.5, 1.6);
-  fireLight.position.set(0, 0.85, 0);
+  const fireLight = new THREE.PointLight(CAMP_FIRE, 2.55, 10.2, 1.45);
+  fireLight.position.set(0, 0.62, 0);
+  fireLight.name = 'hearth-fire-light';
   ring.add(fireLight);
-  const hotLight = new THREE.PointLight(CAMP_FIRE_HOT, 1.1, 5.5, 1.8);
-  hotLight.position.set(0.1, 0.45, -0.05);
+  const hotLight = new THREE.PointLight(CAMP_FIRE_HOT, 1.15, 5.8, 1.7);
+  hotLight.position.set(0.08, 0.28, -0.04);
   ring.add(hotLight);
 
   const moteCount = 48;
   const motePositions = new Float32Array(moteCount * 3);
   for (let i = 0; i < moteCount; i += 1) {
-    motePositions[i * 3] = (Math.random() - 0.5) * 0.7;
-    motePositions[i * 3 + 1] = Math.random() * 1.4;
-    motePositions[i * 3 + 2] = (Math.random() - 0.5) * 0.7;
+    motePositions[i * 3] = (Math.random() - 0.5) * 0.42;
+    motePositions[i * 3 + 1] = 0.16 + Math.random() * 1.15;
+    motePositions[i * 3 + 2] = (Math.random() - 0.5) * 0.42;
   }
   const moteGeo = new THREE.BufferGeometry();
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3));
@@ -306,6 +399,7 @@ function addShelter(root: THREE.Group): THREE.PointLight {
   const shelter = new THREE.Group();
   shelter.position.set(CAMP_SHELTER.x, groundY(CAMP_SHELTER.x, CAMP_SHELTER.z), CAMP_SHELTER.z);
   shelter.userData.propSlot = 'shelter';
+  const meshSlot = markFallbackSlot(shelter, 'shelter');
   const timber = timberMaterial();
   const stone = stoneMaterial('#3A3632');
   const posts: Array<[number, number]> = [
@@ -317,27 +411,28 @@ function addShelter(root: THREE.Group): THREE.PointLight {
   posts.forEach(([x, z], index) => {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.28, 6), stone);
     base.position.set(x, 0.14, z);
-    shelter.add(base);
+    meshSlot.add(base);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.85, 6), timber);
     post.position.set(x, 1.1, z);
     post.rotation.z = index < 2 ? 0.08 : -0.06;
     post.rotation.x = z > 0 ? -0.1 : 0.12;
-    shelter.add(post);
+    meshSlot.add(post);
   });
   const beam = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.14), timber);
   beam.position.set(0, 2.02, 0);
-  shelter.add(beam);
+  meshSlot.add(beam);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.08, 1.9), timberMaterial());
   roof.position.set(0, 2.18, 0.05);
   roof.rotation.x = -0.18;
-  shelter.add(roof);
+  meshSlot.add(roof);
   const canopy = new THREE.Mesh(
     new THREE.BoxGeometry(2.55, 0.04, 1.75),
     new THREE.MeshStandardMaterial({ color: '#3A4A2A', roughness: 0.9 }),
   );
   canopy.position.set(0, 2.12, 0.02);
   canopy.rotation.x = -0.18;
-  shelter.add(canopy);
+  meshSlot.add(canopy);
+  enableMeshShadows(meshSlot);
 
   const lantern = new THREE.Mesh(
     new THREE.SphereGeometry(0.09, 8, 6),
@@ -362,9 +457,10 @@ function addTrough(root: THREE.Group): void {
   const trough = new THREE.Group();
   trough.position.set(CAMP_TROUGH.x, groundY(CAMP_TROUGH.x, CAMP_TROUGH.z), CAMP_TROUGH.z);
   trough.userData.propSlot = 'trough';
+  const meshSlot = markFallbackSlot(trough, 'trough');
   const basin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.32, 0.62), stoneMaterial('#4A453E'));
   basin.position.y = 0.18;
-  trough.add(basin);
+  meshSlot.add(basin);
   const inner = new THREE.Mesh(
     new THREE.BoxGeometry(1.12, 0.08, 0.42),
     new THREE.MeshStandardMaterial({
@@ -375,7 +471,7 @@ function addTrough(root: THREE.Group): void {
     }),
   );
   inner.position.y = 0.32;
-  trough.add(inner);
+  meshSlot.add(inner);
   const mineral = new THREE.Mesh(
     new THREE.DodecahedronGeometry(0.1, 0),
     new THREE.MeshStandardMaterial({
@@ -386,7 +482,8 @@ function addTrough(root: THREE.Group): void {
     }),
   );
   mineral.position.set(0.28, 0.4, 0.04);
-  trough.add(mineral);
+  meshSlot.add(mineral);
+  enableMeshShadows(meshSlot);
   root.add(trough);
 }
 
@@ -395,17 +492,18 @@ function addStandingStones(root: THREE.Group): THREE.PointLight[] {
   CAMP_STANDING_STONES.forEach((stone, index) => {
     const group = new THREE.Group();
     group.position.set(stone.x, groundY(stone.x, stone.z), stone.z);
+    group.rotation.y = standingStoneYaw(index, inwardYaw(stone.x, stone.z));
     group.userData.propSlot = stone.id;
+    const meshSlot = markFallbackSlot(group, stone.id);
     const height = 1.55 + (index % 3) * 0.18;
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.42, height, 0.28), basaltMaterial());
     pillar.position.y = height / 2;
-    pillar.rotation.y = index * 0.4;
     pillar.rotation.z = ((index % 2) * 2 - 1) * 0.05;
-    group.add(pillar);
+    meshSlot.add(pillar);
     const rune = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.04), goldRuneMaterial());
     rune.position.set(0, height * 0.58, 0.16);
-    rune.rotation.y = pillar.rotation.y;
-    group.add(rune);
+    meshSlot.add(rune);
+    enableMeshShadows(meshSlot);
 
     const fern = new THREE.Group();
     fern.position.set(0.38, 0, 0.22);
@@ -468,6 +566,7 @@ function addFeatheredPerch(root: THREE.Group): CampPerchHandle {
   const lip = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.05, 0.08), stoneMaterial('#8A6A42'));
   lip.position.set(0, 1.18, 0.26);
   meshSlot.add(postL, postR, beam, ledge, lip);
+  enableMeshShadows(meshSlot);
   group.add(meshSlot);
   addShepherdLights(group, slot.surfaceY);
   root.add(group);
@@ -498,6 +597,7 @@ function addFurryPlinth(root: THREE.Group): CampPerchHandle {
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.28, 0.1, 8), sandstoneMaterial());
   cap.position.y = 0.59;
   meshSlot.add(base, shaft, cap);
+  enableMeshShadows(meshSlot);
   group.add(meshSlot);
   addShepherdLights(group, slot.surfaceY);
   root.add(group);
@@ -518,12 +618,14 @@ function addBeacon(root: THREE.Group): {
   const group = new THREE.Group();
   group.position.set(CAMP_BEACON.x, groundY(CAMP_BEACON.x, CAMP_BEACON.z), CAMP_BEACON.z);
   group.userData.propSlot = 'beacon-plinth';
+  const meshSlot = markFallbackSlot(group, 'beacon-plinth');
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.42, 8), stoneMaterial('#3E3934'));
   plinth.position.y = 0.21;
-  group.add(plinth);
+  meshSlot.add(plinth);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.1, 8), stoneMaterial('#4A453E'));
   cap.position.y = 0.46;
-  group.add(cap);
+  meshSlot.add(cap);
+  enableMeshShadows(meshSlot);
 
   const beaconAnchor = new THREE.Group();
   beaconAnchor.name = 'sanctuary-beacon-anchor';
@@ -583,7 +685,7 @@ export function buildEmberHearthClearing(scene: THREE.Scene): EmberHearthHandles
   const tick = (elapsed: number) => {
     fireLight.intensity = 2.15 + Math.sin(elapsed * 9.4) * 0.38 + Math.sin(elapsed * 17.2) * 0.16;
     lanternLight.intensity = 1.05 + Math.sin(elapsed * 6.1) * 0.12;
-    beaconAnchor.position.y = CAMP_RELIC_HOVER_Y + Math.sin(elapsed * 1.35) * 0.07;
+    beaconAnchor.position.y = CAMP_RELIC_HOVER_Y + Math.sin(elapsed * 1.35) * 0.04;
     beaconAnchor.rotation.set(0, 0, 0);
     beaconLight.position.y = beaconAnchor.position.y;
     beaconLight.intensity = 0.88 + Math.sin(elapsed * 1.7) * 0.12;
@@ -591,13 +693,13 @@ export function buildEmberHearthClearing(scene: THREE.Scene): EmberHearthHandles
       if (child.name.startsWith('hearth-flame-')) {
         const i = Number(child.name.slice(-1));
         child.scale.y = 0.86 + Math.sin(elapsed * 11 + i) * 0.18;
-        child.position.y = 0.32 + Math.sin(elapsed * 8 + i) * 0.03;
+        child.position.y = 0.24 + Math.sin(elapsed * 8 + i) * 0.03;
       }
     });
     const positions = emberMotes.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < positions.count; i += 1) {
       let y = positions.getY(i) + 0.012 + (i % 5) * 0.0015;
-      if (y > 1.7) y = 0.08;
+      if (y > 1.55) y = 0.16;
       positions.setY(i, y);
       positions.setX(i, positions.getX(i) + Math.sin(elapsed * 2 + i) * 0.0015);
     }

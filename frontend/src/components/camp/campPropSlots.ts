@@ -1,4 +1,21 @@
-/** Modular Camp prop slots so future textured GLB meshes can swap in cleanly. */
+/** Modular Camp prop slots so textured GLB meshes can swap in cleanly. */
+
+import {
+  CAMP_BEACON_PLINTH_GLB,
+  CAMP_HEARTH_GLB,
+  CAMP_SHELTER_GLB,
+  CAMP_STANDING_STONE_GLB,
+  CAMP_TROUGH_GLB,
+} from './campPropAssets';
+import {
+  CAMP_BEACON,
+  CAMP_FEATHERED_PERCH,
+  CAMP_FURRY_PLINTH,
+  CAMP_HEARTH,
+  CAMP_SHELTER,
+  CAMP_STANDING_STONES,
+  CAMP_TROUGH,
+} from './campRoaming';
 
 export type CampPropKind =
   | 'terrain'
@@ -24,8 +41,7 @@ export interface CampPropSlot {
   fallback: string;
 }
 
-export const CAMP_FEATHERED_PERCH = { x: -2.18, z: -2.62 };
-export const CAMP_FURRY_PLINTH = { x: 4.62, z: 1.42 };
+export { CAMP_FEATHERED_PERCH, CAMP_FURRY_PLINTH };
 
 export function inwardYaw(x: number, z: number): number {
   return Math.atan2(-x, -z);
@@ -41,6 +57,56 @@ export const CAMP_PROP_SLOTS: CampPropSlot[] = [
     surfaceY: 0,
     glb: null,
     fallback: 'sculpted-moss-clearing',
+  },
+  {
+    id: 'hearth',
+    kind: 'hearth',
+    x: CAMP_HEARTH.x,
+    z: CAMP_HEARTH.z,
+    yaw: 0,
+    surfaceY: 0,
+    glb: CAMP_HEARTH_GLB,
+    fallback: 'basalt-fire-ring',
+  },
+  {
+    id: 'shelter',
+    kind: 'shelter',
+    x: CAMP_SHELTER.x,
+    z: CAMP_SHELTER.z,
+    yaw: 0,
+    surfaceY: 0,
+    glb: CAMP_SHELTER_GLB,
+    fallback: 'timber-canopy',
+  },
+  {
+    id: 'trough',
+    kind: 'trough',
+    x: CAMP_TROUGH.x,
+    z: CAMP_TROUGH.z,
+    yaw: 0,
+    surfaceY: 0,
+    glb: CAMP_TROUGH_GLB,
+    fallback: 'stone-forage-trough',
+  },
+  ...CAMP_STANDING_STONES.map((stone, index) => ({
+    id: stone.id,
+    kind: 'standing-stone' as const,
+    x: stone.x,
+    z: stone.z,
+    yaw: inwardYaw(stone.x, stone.z),
+    surfaceY: 0,
+    glb: CAMP_STANDING_STONE_GLB,
+    fallback: `basalt-standing-stone-${index}`,
+  })),
+  {
+    id: 'beacon-plinth',
+    kind: 'beacon-plinth',
+    x: CAMP_BEACON.x,
+    z: CAMP_BEACON.z,
+    yaw: 0,
+    surfaceY: 0.85,
+    glb: CAMP_BEACON_PLINTH_GLB,
+    fallback: 'basalt-beacon-plinth',
   },
   {
     id: 'feathered-perch',
@@ -65,10 +131,10 @@ export const CAMP_PROP_SLOTS: CampPropSlot[] = [
   {
     id: 'beacon-relic',
     kind: 'beacon-relic',
-    x: 0.15,
-    z: -4.85,
+    x: CAMP_BEACON.x,
+    z: CAMP_BEACON.z,
     yaw: 0,
-    surfaceY: 1.08,
+    surfaceY: 1.3,
     glb: '/assets/3d/guides/ae-relic_v02.glb',
     fallback: 'gold-octahedron',
   },
@@ -80,4 +146,8 @@ export function campPropSlot(id: string): CampPropSlot | undefined {
 
 export function campSlotsAwaitingGlb(): CampPropSlot[] {
   return CAMP_PROP_SLOTS.filter((slot) => slot.glb === null && slot.kind !== 'terrain');
+}
+
+export function campTexturedPropSlots(): CampPropSlot[] {
+  return CAMP_PROP_SLOTS.filter((slot) => Boolean(slot.glb) && slot.kind !== 'beacon-relic');
 }

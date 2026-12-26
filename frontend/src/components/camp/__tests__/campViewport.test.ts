@@ -30,6 +30,7 @@ describe('lazy camp sanctuary viewport', () => {
   it('builds a fresh Ember-Hearth viewport with overlay controls, fallback, and disposal', () => {
     const viewport = readSrc('components/camp/CampSanctuary3D.tsx');
     const scene = readSrc('components/camp/campEmberHearth.ts');
+    const assets = readSrc('components/camp/campPropAssets.ts');
     const guides = readSrc('components/camp/campShepherdGuides.ts');
     expect(viewport).toContain('Reset View');
     expect(viewport).toContain('Expand');
@@ -43,6 +44,8 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).toContain('AnimationMixer');
     expect(viewport).toContain('campShepherd');
     expect(viewport).toContain('data-camp-shepherd-callout');
+    expect(viewport).toContain('dressCampPropGlbs');
+    expect(viewport).toContain('shadowMap.enabled = true');
     expect(guides).toContain('feathered-shepherd_v02.glb');
     expect(guides).toContain('furry-shepherd_v02.glb');
     expect(scene).toContain('ember-hearth-clearing');
@@ -53,6 +56,14 @@ describe('lazy camp sanctuary viewport', () => {
     expect(scene).toContain('moss-glade');
     expect(scene).toContain('prop-feathered-perch');
     expect(scene).toContain('prop-furry-plinth');
+    expect(assets).toContain('camp-hearth_v03.glb');
+    expect(assets).toContain('camp-shelter_v02.glb');
+    expect(assets).toContain('camp-standing-stone_v02.glb');
+    expect(assets).toContain('camp-trough_v03.glb');
+    expect(assets).toContain('camp-beacon-plinth_v03.glb');
+    expect(scene).toContain('cloneGltfScene');
+    expect(scene).toContain('CAMP_HEARTH_GLB');
+    expect(scene).toContain('CAMP_STANDING_STONE_GLB');
     expect(scene).not.toContain('Stonecrest');
     expect(viewport).not.toContain('EffectComposer');
     expect(viewport).not.toContain('UnrealBloom');
