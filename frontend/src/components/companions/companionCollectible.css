@@ -30,6 +30,12 @@
   margin: 0.35rem 0 0.65rem;
 }
 
+@media (min-width: 760px) {
+  .companion-attr-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .camp-roster-viewport {
   min-height: 0;
 }
@@ -122,7 +128,10 @@
 .companion-collectible-swatches,
 .companion-collectible-pills,
 .companion-collectible-actions,
-.companion-collectible-name {
+.companion-collectible-name,
+.companion-stat-glance,
+.companion-collectible-sheet,
+.companion-collectible-care {
   position: relative;
   z-index: 4;
 }
@@ -349,6 +358,18 @@
   height: 14px;
 }
 
+.companion-collectible.is-compact.is-collapsed {
+  grid-template-areas:
+    'portrait header'
+    'portrait name'
+    'portrait swatches'
+    'portrait glance';
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-stat-glance {
+  grid-area: glance;
+}
+
 .companion-card-deck.is-compact > [data-camp-card]:has(.companion-collectible.is-expanded) {
   grid-column: span 2;
 }
@@ -360,11 +381,11 @@
     'header header'
     'portrait name'
     'portrait swatches'
-    'portrait pills'
+    'sheet sheet'
     'actions actions';
   column-gap: 0.65rem;
   row-gap: 0.28rem;
-  align-items: center;
+  align-items: start;
   padding: 0.55rem 0.6rem 0.6rem;
 }
 
@@ -395,14 +416,13 @@
   margin: 0;
 }
 
-.companion-collectible.is-compact.is-expanded .companion-collectible-pills {
-  grid-area: pills;
-  margin: 0;
+.companion-collectible.is-compact.is-expanded .companion-collectible-sheet {
+  grid-area: sheet;
 }
 
 .companion-collectible.is-compact.is-expanded .companion-collectible-actions {
   grid-area: actions;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
   margin-top: 0.15rem;
 }
 
@@ -434,8 +454,8 @@
   --card-ink: #F4F1EA;
   --card-metal: linear-gradient(145deg, #F4F1EA 0%, #B7B1A4 42%, #8E887C 100%);
   position: relative;
-  width: min(920px, 100%);
-  max-height: min(88vh, 860px);
+  width: min(980px, 100%);
+  max-height: min(92vh, 920px);
   overflow: auto;
   padding: 1.1rem;
   border-radius: 20px;
@@ -560,6 +580,168 @@
   margin-top: 0.5rem;
 }
 
+.companion-stat-glance {
+  margin: 0 0 0.45rem;
+  color: var(--text-dim);
+  font-size: 0.68rem;
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+}
+
+.companion-collectible-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.15rem 0 0.45rem;
+}
+
+.companion-attr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.companion-attr-grid.is-compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.companion-attr-cell {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.32rem 0.45rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--field-bg) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--card-rarity) 22%, var(--field-border));
+  font-size: 0.72rem;
+}
+
+.companion-attr-cell span {
+  color: var(--text-dim);
+}
+
+.companion-attr-cell strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.companion-xp-block,
+.companion-imprint-maturity,
+.companion-progress-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.companion-imprint-maturity {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.companion-progress-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.companion-progress-track {
+  height: 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--field-bg) 80%, #000);
+  overflow: hidden;
+  border: 1px solid var(--field-border);
+}
+
+.companion-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+
+.companion-progress-fill.is-xp {
+  background: linear-gradient(90deg, #3D8BFF, #7EB6FF);
+}
+
+.companion-progress-fill.is-imprint {
+  background: linear-gradient(90deg, #1FB88A, #7EE0C2);
+}
+
+.companion-progress-fill.is-maturity {
+  background: linear-gradient(90deg, #D9A441, #F0C14A);
+}
+
+.companion-collectible-care {
+  margin-top: 0.15rem;
+}
+
+.companion-camp-care .care-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.companion-camp-admin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+
+.companion-nft-metadata {
+  margin-top: 0.85rem;
+}
+
+.companion-nft-toggle {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  background: var(--field-bg);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.companion-nft-preview {
+  margin-top: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--card-bg) 82%, transparent);
+  overflow: hidden;
+}
+
+.companion-nft-preview-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+}
+
+.companion-nft-json {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: 0.65rem 0.75rem 0.8rem;
+  font-size: 0.68rem;
+  line-height: 1.4;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.22);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.companion-inspect-modal .companion-xp-block,
+.companion-inspect-modal .companion-imprint-maturity,
+.companion-inspect-modal .companion-attr-grid {
+  margin-top: 0.7rem;
+}
+
 @keyframes companion-foil-sheen {
   0% { transform: translateX(-28%); }
   50% { transform: translateX(18%); }
@@ -596,8 +778,18 @@
 
   .companion-inspect-layout,
   .companion-inspect-grid,
-  .companion-inspect-regions {
+  .companion-inspect-regions,
+  .companion-imprint-maturity {
     grid-template-columns: 1fr;
+  }
+
+  .companion-attr-grid,
+  .companion-attr-grid.is-compact {
+    grid-template-columns: 1fr;
+  }
+
+  .companion-camp-care .care-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .companion-collectible.is-showcase {

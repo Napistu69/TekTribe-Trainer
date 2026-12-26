@@ -31,6 +31,7 @@ const sample: CollectibleCompanion = {
     R5: { name: 'Wings and Patterning', color_id: 77, color_name: 'Dark Brown', hex: '#5C4033' },
   },
   care_state: { hunger: 0.8, energy: 0.6, morale: 0.9, cleanliness: 0.7 },
+  maturation_progress: 1,
   base_stats: { health: 120, stamina: 80 },
   mutated_stats: {},
   generation: 1,
@@ -101,6 +102,23 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Inspect');
     expect(html).toContain('Care / Feed');
     expect(html).toContain('Gear / Equip');
+    expect(html).toContain('Health');
+    expect(html).toContain('Stamina');
+    expect(html).toContain('Oxygen');
+    expect(html).toContain('Food');
+    expect(html).toContain('Water');
+    expect(html).toContain('Weight');
+    expect(html).toContain('Melee Damage');
+    expect(html).toContain('Movement Speed');
+    expect(html).toContain('Fortitude');
+    expect(html).toContain('Crafting Skill');
+    expect(html).toContain('Torpidity');
+    expect(html).toContain('Imprint');
+    expect(html).toContain('Maturity');
+    expect(html).toContain('XP');
+    expect(html).not.toContain('Morale');
+    expect(html).not.toContain('Cleanliness');
+    expect(html).not.toContain('Joy ');
     expect(html).toContain('data-rarity="rare"');
     expect(html).toContain('--card-rarity:#3D8BFF');
   });
@@ -136,8 +154,12 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Lv 42');
     expect(html).toContain('R0 Body');
     expect(html).toContain('Expand Pip');
+    expect(html).toContain('HP ');
+    expect(html).toContain('Food ');
     expect(html).not.toContain('Inspect');
     expect(html).not.toContain('Care / Feed');
+    expect(html).not.toContain('Morale');
+    expect(html).not.toContain('Cleanliness');
   });
 
   it('expands compact cards in place and toggles aria-expanded', () => {
@@ -160,6 +182,14 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Set Active');
     expect(html).toContain('Gear / Equip');
     expect(html).toContain('Collapse Pip');
+    expect(html).toContain('Health');
+    expect(html).toContain('Torpidity');
+    expect(html).toContain('Imprint');
+    expect(html).toContain('Maturity');
+    expect(html).toContain('Level 42');
+    expect(html).not.toContain('Morale');
+    expect(html).not.toContain('Cleanliness');
+    expect(html).not.toContain('Hunger');
   });
 });
 
@@ -187,6 +217,16 @@ describe('inspect modal open and close', () => {
     expect(opened).toContain('R0 Body');
     expect(opened).toContain('data-rarity="rare"');
     expect(opened).toContain('--card-rarity:#3D8BFF');
+    expect(opened).toContain('Health');
+    expect(opened).toContain('Melee Damage');
+    expect(opened).toContain('Crafting Skill');
+    expect(opened).toContain('Imprint');
+    expect(opened).toContain('Maturity');
+    expect(opened).toContain('NFT Metadata');
+    expect(opened).not.toContain('Morale');
+    expect(opened).not.toContain('Cleanliness');
+    expect(opened).not.toContain('Hunger');
+    expect(opened).not.toContain('Happiness');
     expect(opened).not.toMatch(/0x[a-fA-F0-9]{8,}/);
     expect(opened.toLowerCase()).not.toContain('transaction');
     expect(opened.toLowerCase()).not.toContain('minted');
@@ -204,6 +244,9 @@ describe('camp and nursery wiring', () => {
     expect(camp).toContain('camp-roster-section');
     expect(camp).toContain('layout="compact"');
     expect(camp).toContain('expandable');
+    expect(camp).not.toContain('stats-panel');
+    expect(camp).not.toContain('care-meters');
+    expect(camp).not.toContain('companion-care-panel');
     expect(nursery).toContain('CompanionCollectibleCard');
     expect(nursery).toContain('CompanionInspectModal');
     expect(nursery).not.toContain('layout="compact"');

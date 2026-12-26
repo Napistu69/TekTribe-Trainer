@@ -1,11 +1,14 @@
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { CompanionCollectibleCard } from './CompanionCollectibleCard';
 import {
+  CompanionAttributeSheet,
+  CompanionImprintMaturity,
+  CompanionXpBar,
+} from './CompanionAttributeSheet';
+import {
   PROVENANCE_LABEL,
-  carePercent,
   colorRegionSwatches,
   companionDisplayName,
-  companionStatEntries,
   formatEditionSerial,
   isFieldCompanionSpecies,
   lineageLabel,
@@ -13,6 +16,7 @@ import {
   titleCase,
   type CollectibleCompanion,
 } from './companionCollectible';
+import { buildCompanionNftMetadata } from '../../lib/companionAttributes';
 
 export interface CompanionInspectModalProps {
   companion: CollectibleCompanion | null;
@@ -37,6 +41,9 @@ export function CompanionInspectModal({
   onCare,
   onGear,
 }: CompanionInspectModalProps) {
+  const [metaOpen, setMetaOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -46,19 +53,37 @@ export function CompanionInspectModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) {
+      setMetaOpen(false);
+      setCopied(false);
+    }
+  }, [open]);
+
   if (!open || !companion) return null;
 
   const rarity = resolveCollectibleRarity(companion.rarity, companion.life_stage);
   const serial = formatEditionSerial(companion.uuid, rosterIndex);
-  const stats = companionStatEntries(companion);
   const swatches = colorRegionSwatches(companion);
   const canField = isFieldCompanionSpecies(companion.species);
+  const metadata = buildCompanionNftMetadata(companion, rosterIndex);
+  const metadataJson = JSON.stringify(metadata, null, 2);
   const rarityStyle = {
     '--card-rarity': rarity.frame,
     '--card-glow': rarity.glow,
     '--card-ink': rarity.ink,
     '--card-metal': rarity.metal,
   } as CSSProperties;
+
+  const copyMetadata = async () => {
+    try {
+      await navigator.clipboard.writeText(metadataJson);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div
@@ -94,22 +119,14 @@ export function CompanionInspectModal({
             <div className="companion-inspect-grid">
               <div className="companion-inspect-stat"><span>Rarity</span><strong>{rarity.label}</strong></div>
               <div className="companion-inspect-stat"><span>Stage</span><strong>{titleCase(companion.display_life_stage || companion.life_stage)}</strong></div>
-              <div className="companion-inspect-stat"><span>Bond</span><strong>{companion.imprint_level}</strong></div>
               <div className="companion-inspect-stat"><span>Diet</span><strong>{companion.diet ? titleCase(companion.diet) : 'Unknown'}</strong></div>
-              <div className="companion-inspect-stat"><span>Hunger</span><strong>{carePercent(companion.care_state?.hunger)}%</strong></div>
-              <div className="companion-inspect-stat"><span>Energy</span><strong>{carePercent(companion.care_state?.energy)}%</strong></div>
-              <div className="companion-inspect-stat"><span>Happiness</span><strong>{carePercent(companion.care_state?.morale)}%</strong></div>
-              <div className="companion-inspect-stat"><span>Cleanliness</span><strong>{carePercent(companion.care_state?.cleanliness)}%</strong></div>
               {companion.personality_type && (
                 <div className="companion-inspect-stat"><span>Trait</span><strong>{titleCase(companion.personality_type)}</strong></div>
               )}
-              {stats.map(([stat, value]) => (
-                <div key={stat} className="companion-inspect-stat">
-                  <span>{titleCase(stat)}</span>
-                  <strong>{value.toFixed(1)}</strong>
-                </div>
-              ))}
             </div>
+            <CompanionXpBar companion={companion} />
+            <CompanionImprintMaturity companion={companion} />
+            <CompanionAttributeSheet companion={companion} />
             <div className="companion-inspect-regions">
               {swatches.map((swatch) => (
                 <div key={swatch.id} className="companion-inspect-region">
@@ -129,6 +146,27 @@ export function CompanionInspectModal({
               <p>Serial {serial}</p>
               <p>{titleCase(companion.species)} · {lineageLabel(companion)}</p>
               {companion.creation_timestamp && <p>Recorded {companion.creation_timestamp}</p>}
+            </div>
+            <div className="companion-nft-metadata">
+              <button
+                type="button"
+                className="companion-nft-toggle"
+                aria-expanded={metaOpen}
+                onClick={() => setMetaOpen((value) => !value)}
+              >
+                NFT Metadata
+              </button>
+              {metaOpen && (
+                <div className="companion-nft-preview">
+                  <div className="companion-nft-preview-top">
+                    <span>Canonical ERC-721 / Metaplex JSON · Off-Chain (Chain-Ready)</span>
+                    <button type="button" className="btn-secondary" onClick={() => { void copyMetadata(); }}>
+                      {copied ? 'Copied' : 'Copy JSON'}
+                    </button>
+                  </div>
+                  <pre className="companion-nft-json">{metadataJson}</pre>
+                </div>
+              )}
             </div>
             <div className="companion-inspect-actions">
               <button

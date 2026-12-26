@@ -68,6 +68,8 @@ export interface CollectibleCompanion {
   parent_a_uuid?: string | null;
   parent_b_uuid?: string | null;
   creation_timestamp?: string;
+  xp?: number;
+  experience?: number;
 }
 
 export type CollectibleRarityKey =
