@@ -20,6 +20,7 @@ import {
   CompanionImprintMaturity,
   CompanionXpBar,
 } from './CompanionAttributeSheet';
+import { CompanionSexBadge } from './CompanionSexBadge';
 import './companionCollectible.css';
 
 export type CompanionCollectibleLayout = 'full' | 'compact';
@@ -148,6 +149,7 @@ export function CompanionCollectibleCard({
       <header className="companion-collectible-header">
         <span className="companion-edition-pill">{serial}</span>
         <span className="companion-rarity-badge">{rarity.label}</span>
+        <CompanionSexBadge companion={companion} />
         {active && <span className="companion-active-pill">Active</span>}
         {onToggleHabitat && (
           <button

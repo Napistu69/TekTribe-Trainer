@@ -8,6 +8,7 @@ import {
   levelFromExperience,
   resolveCompanionAttributes,
   resolveCompanionProgression,
+  resolveCompanionSex,
   xpRequiredToAdvance,
 } from '../companionAttributes';
 import type { CollectibleCompanion } from '../../components/companions/companionCollectible';
@@ -165,6 +166,21 @@ describe('XP progression, imprint, and maturity', () => {
   });
 });
 
+describe('companion sex resolver', () => {
+  it('prefers payload sex, gender, or biological_sex and otherwise hashes uuid stably', () => {
+    expect(resolveCompanionSex({ ...dodo, sex: 'female' })).toBe('Female');
+    expect(resolveCompanionSex({ ...dodo, gender: 'Male' })).toBe('Male');
+    expect(resolveCompanionSex({ ...dodo, biological_sex: 'female' })).toBe('Female');
+    expect(resolveCompanionSex({ ...dodo, origin_metadata: { _biological_sex: 'male' } })).toBe('Male');
+    const hashed = resolveCompanionSex(dodo);
+    expect(hashed === 'Male' || hashed === 'Female').toBe(true);
+    expect(resolveCompanionSex(dodo)).toBe(hashed);
+    expect(resolveCompanionSex({ ...dodo, uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' })).toBe(
+      resolveCompanionSex({ ...dodo, uuid: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' }),
+    );
+  });
+});
+
 describe('ERC-721 / Metaplex companion metadata', () => {
   it('builds canonical off-chain metadata with ARK attributes, imprint, maturity, level, and XP', () => {
     const metadata = buildCompanionNftMetadata(dodo, 0);
@@ -173,6 +189,8 @@ describe('ERC-721 / Metaplex companion metadata', () => {
     expect(metadata.properties.uuid).toBe(dodo.uuid);
     expect(metadata.properties.species).toBe('dodo');
     expect(metadata.properties.rarity).toBe('Rare');
+    expect(metadata.properties.sex).toBe(resolveCompanionSex(dodo));
+    expect(metadata.attributes.find((entry) => entry.trait_type === 'Sex')?.value).toBe(resolveCompanionSex(dodo));
     expect(metadata.properties.generation).toBe(2);
     expect(metadata.properties.color_regions.R0).toBe('Medium Brown');
     const traitTypes = metadata.attributes.map((entry) => entry.trait_type);
@@ -194,6 +212,7 @@ describe('ERC-721 / Metaplex companion metadata', () => {
       'Maturity',
       'Species',
       'Rarity',
+      'Sex',
       'Generation',
       'R0',
       'R5',

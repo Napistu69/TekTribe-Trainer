@@ -16,7 +16,8 @@ import {
   titleCase,
   type CollectibleCompanion,
 } from './companionCollectible';
-import { buildCompanionNftMetadata } from '../../lib/companionAttributes';
+import { buildCompanionNftMetadata, resolveCompanionSex } from '../../lib/companionAttributes';
+import { CompanionSexBadge } from './CompanionSexBadge';
 
 export interface CompanionInspectModalProps {
   companion: CollectibleCompanion | null;
@@ -101,7 +102,10 @@ export function CompanionInspectModal({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="companion-inspect-top">
-          <h2 id="companion-inspect-title">{companionDisplayName(companion)}</h2>
+          <h2 id="companion-inspect-title">
+            {companionDisplayName(companion)}
+            <CompanionSexBadge companion={companion} />
+          </h2>
           <button type="button" className="btn-secondary" onClick={onClose}>
             Close
           </button>
@@ -118,6 +122,7 @@ export function CompanionInspectModal({
           <div>
             <div className="companion-inspect-grid">
               <div className="companion-inspect-stat"><span>Rarity</span><strong>{rarity.label}</strong></div>
+              <div className="companion-inspect-stat"><span>Sex</span><strong>{resolveCompanionSex(companion)}</strong></div>
               <div className="companion-inspect-stat"><span>Stage</span><strong>{titleCase(companion.display_life_stage || companion.life_stage)}</strong></div>
               <div className="companion-inspect-stat"><span>Diet</span><strong>{companion.diet ? titleCase(companion.diet) : 'Unknown'}</strong></div>
               {companion.personality_type && (

@@ -81,6 +81,8 @@ export interface NftMetadataAttribute {
   display_type?: AttributeDisplayType;
 }
 
+export type CompanionSex = 'Male' | 'Female';
+
 export interface CompanionNftMetadata {
   name: string;
   description: string;
@@ -90,6 +92,7 @@ export interface CompanionNftMetadata {
     serial: string;
     species: string;
     rarity: string;
+    sex: CompanionSex;
     level: number;
     generation: number;
     color_regions: Record<string, string>;
@@ -241,6 +244,35 @@ const CHARGE_BASELINE = {
 };
 
 const MECHANICAL_ENERGY_BASELINE = 800;
+
+function normalizeSexValue(value: unknown): CompanionSex | null {
+  if (typeof value !== 'string') return null;
+  const key = value.trim().toLowerCase();
+  if (key === 'male' || key === 'm' || key === '♂') return 'Male';
+  if (key === 'female' || key === 'f' || key === '♀') return 'Female';
+  return null;
+}
+
+/** Resolve Male/Female from payload fields, then a stable uuid hash. */
+export function resolveCompanionSex(companion: CollectibleCompanion): CompanionSex {
+  const record = companion as CollectibleCompanion & {
+    sex?: unknown;
+    gender?: unknown;
+  };
+  const fromPayload = normalizeSexValue(record.sex)
+    ?? normalizeSexValue(record.gender)
+    ?? normalizeSexValue(companion.biological_sex)
+    ?? normalizeSexValue(companion.origin_metadata?._biological_sex)
+    ?? normalizeSexValue(companion.origin_metadata?.biological_sex)
+    ?? normalizeSexValue(companion.origin_metadata?.sex)
+    ?? normalizeSexValue(companion.origin_metadata?.gender);
+  if (fromPayload) return fromPayload;
+  return (fnv1a(companion.uuid || companion.species || 'companion') % 2 === 0) ? 'Male' : 'Female';
+}
+
+export function companionSexSymbol(sex: CompanionSex): '♂' | '♀' {
+  return sex === 'Male' ? '♂' : '♀';
+}
 
 export function fnv1a(input: string): number {
   let hash = 2166136261;
@@ -528,6 +560,7 @@ export function buildCompanionNftMetadata(
   const rarity = resolveCollectibleRarity(companion.rarity, companion.life_stage);
   const serial = formatEditionSerial(companion.uuid, rosterIndex);
   const generation = companion.generation && companion.generation > 0 ? companion.generation : 1;
+  const sex = resolveCompanionSex(companion);
   const swatches = colorRegionSwatches(companion);
   const colorRegions: Record<string, string> = {};
   for (const id of COLOR_REGION_IDS) {
@@ -538,6 +571,7 @@ export function buildCompanionNftMetadata(
   const attributes: NftMetadataAttribute[] = [
     { trait_type: 'Species', value: titleCase(companion.species) },
     { trait_type: 'Rarity', value: rarity.label },
+    { trait_type: 'Sex', value: sex },
     { trait_type: 'Level', value: sheet.progression.level, display_type: 'number' },
     { trait_type: 'Experience', value: sheet.progression.experience, display_type: 'number' },
     { trait_type: 'Imprint', value: sheet.progression.imprintPercent, display_type: 'boost_percentage' },
@@ -563,6 +597,7 @@ export function buildCompanionNftMetadata(
       serial,
       species: companion.species,
       rarity: rarity.label,
+      sex,
       level: sheet.progression.level,
       generation,
       color_regions: colorRegions,

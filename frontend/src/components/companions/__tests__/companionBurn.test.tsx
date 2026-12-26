@@ -1,16 +1,18 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CompanionCareActions } from '../CompanionCareActions';
+import { CompanionBurnConfirm, CompanionCareActions } from '../CompanionCareActions';
 import {
   LOCKED_BURN_HINT,
   canBurnCompanion,
+  formatCompanionBurnButton,
   formatCompanionBurnConfirm,
   nextSelectedAfterBurn,
   pruneBurnedCompanionFromHabitat,
   releaseCompanionRequest,
 } from '../companionBurn';
 import type { CollectibleCompanion } from '../companionCollectible';
+import { getCompanionReleaseShards } from '../../../lib/releaseShards';
 
 const pip: CollectibleCompanion = {
   uuid: 'pip-uuid',
@@ -55,6 +57,31 @@ describe('release / burn companion', () => {
     expect(html).not.toContain('data-burn-card-confirm');
   });
 
+  it('shows the exact rarity shard payout on the Release / Burn Card button and confirmation', () => {
+    expect(getCompanionReleaseShards('rare')).toBe(40);
+    expect(formatCompanionBurnButton(40)).toBe('Release / Burn Card (+40 Shards)');
+    expect(formatCompanionBurnConfirm(pip)).toBe(
+      'Release / Burn Pip (Rare)? You will gain +40 Element Shards. This permanently burns the card and cannot be undone.',
+    );
+    const html = renderToStaticMarkup(<CompanionCareActions {...careProps} />);
+    expect(html).toContain('Release / Burn Card (+40 Shards)');
+    const confirm = renderToStaticMarkup(
+      <CompanionBurnConfirm
+        companion={pip}
+        shards={40}
+        loading={false}
+        onCancel={() => undefined}
+        onConfirm={() => undefined}
+      />,
+    );
+    expect(confirm).toContain('data-burn-card-confirm');
+    expect(confirm).toContain('You will gain +40 Element Shards');
+    expect(confirm).toContain('Confirm Burn');
+    const css = readFileSync(resolve(__dirname, '../companionCollectible.css'), 'utf8');
+    expect(css).toMatch(/\.companion-burn-confirm[\s\S]*text-align:\s*center/);
+    expect(css).toMatch(/\.companion-burn-confirm \.care-confirm-actions[\s\S]*justify-content:\s*center/);
+  });
+
   it('blocks burning a locked companion and tells the user to unlock first', () => {
     expect(canBurnCompanion({ ...pip, is_locked: true })).toBe(false);
     expect(canBurnCompanion({ ...pip, is_locked: false })).toBe(true);
@@ -81,6 +108,8 @@ describe('release / burn companion', () => {
       headers: { Authorization: 'Bearer token' },
     });
     expect(result.ok).toBe(true);
+    expect(result.shardsGained).toBe(40);
+    expect(result.message).toBe('Card burned. +40 shards');
     const roster = [
       { uuid: 'pip-uuid' },
       { uuid: 'lumen-uuid' },
@@ -94,8 +123,10 @@ describe('release / burn companion', () => {
     expect(camp).toContain('pruneBurnedCompanionFromHabitat');
     expect(camp).toContain('releaseCompanionRequest');
     expect(camp).toContain('CLOSED_INSPECT_MODAL');
+    expect(camp).toContain('getCompanionReleaseShards');
     const nursery = readFileSync(resolve(__dirname, '../../../views/NurseryView.tsx'), 'utf8');
     expect(nursery).toContain('releaseCompanionRequest');
     expect(nursery).toContain('LOCKED_BURN_HINT');
+    expect(nursery).toContain('getCompanionReleaseShards');
   });
 });

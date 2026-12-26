@@ -52,6 +52,8 @@ export interface CollectibleCompanion {
   origin_type?: string;
   origin_metadata?: Record<string, unknown>;
   biological_sex?: string;
+  sex?: string;
+  gender?: string;
   maturation_progress?: number;
   base_stats?: Record<string, number>;
   mutated_stats?: Record<string, number>;

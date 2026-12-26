@@ -19,6 +19,7 @@ import {
   nextSelectedAfterBurn,
   releaseCompanionRequest,
 } from '../components/companions/companionBurn';
+import { getCompanionReleaseShards } from '../lib/releaseShards';
 
 const TUTORIAL_STEPS = [
   { title: 'Welcome to the Nursery', text: 'This is where babies, juveniles, and adolescents are cared for. Feed, clean, imprint, and rest your young companions.' },
@@ -64,20 +65,6 @@ interface InventoryItem {
   name: string;
   description: string;
   quantity: number;
-}
-
-const SHARD_AMOUNTS: Record<string, number> = {
-  common: 10,
-  uncommon: 20,
-  rare: 40,
-  epic: 75,
-  ascendant: 150,
-  legendary: 300,
-  mythic: 500,
-};
-
-function getShardAmount(rarity: string): number {
-  return SHARD_AMOUNTS[rarity] || 10;
 }
 
 function formatUseItemMessage(itemId: string, dustGained: number): string {
@@ -460,7 +447,7 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
                     showFeedMenu={showFeedMenu && selectedCompanion === item.uuid}
                     confirmElixir={confirmElixir && selectedCompanion === item.uuid}
                     locked={item.is_locked}
-                    shardAmount={getShardAmount(item.rarity)}
+                    shardAmount={getCompanionReleaseShards(item.rarity)}
                     onToggleFeed={() => {
                       setSelectedCompanion(item.uuid);
                       setShowFeedMenu(!showFeedMenu || selectedCompanion !== item.uuid);

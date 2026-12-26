@@ -77,6 +77,8 @@ describe('nursery expandable collectible cards', () => {
     expect(html).toContain('Epic');
     expect(html).toContain('--card-rarity:#E23CFF');
     expect(html).toContain('Nia');
+    expect(html).toMatch(/aria-label="(Male|Female)"/);
+    expect(html).toMatch(/[♂♀]/);
     expect(html).toContain('R0 Body');
     expect(html).not.toContain('Inspect');
     expect(html).not.toContain('Morale');
@@ -98,6 +100,8 @@ describe('nursery expandable collectible cards', () => {
     );
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('is-expanded');
+    expect(html).toMatch(/aria-label="(Male|Female)"/);
+    expect(html).toMatch(/[♂♀]/);
     expect(html).toContain('Health');
     expect(html).toContain('Stamina');
     expect(html).toContain('Oxygen');
@@ -135,6 +139,8 @@ describe('nursery expandable collectible cards', () => {
     );
     expect(html).toContain('role="dialog"');
     expect(html).toContain('Nia');
+    expect(html).toMatch(/aria-label="(Male|Female)"/);
+    expect(html).toMatch(/[♂♀]/);
     expect(html).toContain('Health');
     expect(html).toContain('Torpidity');
     expect(html).toContain('Imprint');
