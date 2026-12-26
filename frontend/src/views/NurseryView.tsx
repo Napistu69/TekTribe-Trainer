@@ -13,6 +13,12 @@ import {
   type CollectibleCompanion,
 } from '../components/companions/companionCollectible';
 import { useFieldLoadout } from '../components/companions/useFieldLoadout';
+import {
+  LOCKED_BURN_HINT,
+  canBurnCompanion,
+  nextSelectedAfterBurn,
+  releaseCompanionRequest,
+} from '../components/companions/companionBurn';
 
 const TUTORIAL_STEPS = [
   { title: 'Welcome to the Nursery', text: 'This is where babies, juveniles, and adolescents are cared for. Feed, clean, imprint, and rest your young companions.' },
@@ -279,48 +285,39 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
   };
 
   const handleRelease = async (companionUuid: string) => {
-    if (!sessionToken) return;
-    if (!confirm('Are you sure you want to release this companion? This cannot be undone.')) return;
+    if (!sessionToken || loading) return;
+    const target = companions.find((item) => item.uuid === companionUuid) ?? null;
+    if (!canBurnCompanion(target)) {
+      setMessage(LOCKED_BURN_HINT);
+      return;
+    }
     setLoading(true);
     setMessage(null);
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/companions/${companionUuid}/release`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${sessionToken}` },
-      });
-      if (!mountedRef.current) return;
-      if (response.ok) {
-        try {
-          const result = await response.json();
-          setMessage(`Released! +${result.shards_gained} shards`);
-        } catch {
-          setMessage('Released!');
-        }
-        const updatedResponse = await fetch(`${import.meta.env.VITE_API_URL}/api/companions`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (updatedResponse.ok && mountedRef.current) {
-          const data = await updatedResponse.json();
-          const filtered = data.filter(isJuvenileOrHatchling);
-          setCompanions(filtered);
-          if (filtered.length > 0) {
-            setSelectedCompanion(filtered[0].uuid);
-            setCompanion(filtered[0]);
-            setExpandedCard(filtered[0].uuid);
-          } else {
-            setSelectedCompanion(null);
-            setCompanion(null);
-            setExpandedCard(null);
-          }
-        }
-      } else {
-        try { const err = await response.json(); setMessage(err.detail || 'Release failed'); } catch { setMessage('Release failed'); }
-      }
-    } catch (err) {
-      if (mountedRef.current) setMessage('Network error');
-    } finally {
-      if (mountedRef.current) setLoading(false);
+    const result = await releaseCompanionRequest(import.meta.env.VITE_API_URL, sessionToken, companionUuid);
+    if (!mountedRef.current) return;
+    if (!result.ok) {
+      setMessage(result.message);
+      setLoading(false);
+      return;
     }
+    setMessage(result.message);
+    const updatedResponse = await fetch(`${import.meta.env.VITE_API_URL}/api/companions`, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    });
+    if (updatedResponse.ok && mountedRef.current) {
+      const data = await updatedResponse.json();
+      const filtered = data.filter(isJuvenileOrHatchling) as Companion[];
+      setCompanions(filtered);
+      const nextSelected = nextSelectedAfterBurn<Companion>(filtered, companionUuid, selectedCompanion);
+      setSelectedCompanion(nextSelected?.uuid ?? null);
+      setCompanion(nextSelected);
+      setExpandedCard(nextSelected?.uuid ?? null);
+      if (inspect.uuid === companionUuid) setInspect(CLOSED_INSPECT_MODAL);
+    } else if (mountedRef.current) {
+      setCompanions((current) => current.filter((item) => item.uuid !== companionUuid));
+      if (inspect.uuid === companionUuid) setInspect(CLOSED_INSPECT_MODAL);
+    }
+    if (mountedRef.current) setLoading(false);
   };
 
   const handleToggleLock = async (companionUuid: string) => {

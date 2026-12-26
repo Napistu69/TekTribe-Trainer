@@ -1,4 +1,10 @@
+import { useEffect, useRef, useState } from 'react';
 import type { CollectibleCompanion } from './companionCollectible';
+import {
+  LOCKED_BURN_HINT,
+  canBurnCompanion,
+  formatCompanionBurnConfirm,
+} from './companionBurn';
 
 export interface CareFeedItem {
   item_id: string;
@@ -58,6 +64,17 @@ export function CompanionCareActions({
   const careAttr = careContext === 'nursery'
     ? { 'data-nursery-care': companion.uuid }
     : { 'data-camp-care': companion.uuid };
+  const [confirmBurn, setConfirmBurn] = useState(false);
+  const burnConfirmRef = useRef<HTMLDivElement | null>(null);
+  const burnAllowed = canBurnCompanion({ ...companion, is_locked: locked });
+
+  useEffect(() => {
+    setConfirmBurn(false);
+  }, [companion.uuid, locked]);
+
+  useEffect(() => {
+    if (confirmBurn) burnConfirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [confirmBurn]);
 
   return (
     <div className={`companion-roster-care companion-${careContext}-care`} {...careAttr}>
@@ -126,12 +143,45 @@ export function CompanionCareActions({
         <button className={`btn-icon ${locked ? 'locked' : ''}`} type="button" onClick={onToggleLock} title={locked ? 'Unlock' : 'Lock'}>
           {locked ? '🔒' : '🔓'}
         </button>
-        {!locked && (
-          <button className="btn-secondary release-btn" type="button" onClick={onRelease}>
-            Release ({shardAmount} shards)
-          </button>
-        )}
+        <button
+          className="btn-danger release-btn burn-card-btn"
+          type="button"
+          onClick={() => {
+            if (!burnAllowed) return;
+            setConfirmBurn(true);
+          }}
+          disabled={loading || !burnAllowed}
+          title={burnAllowed ? `Release / Burn Card (${shardAmount} shards)` : LOCKED_BURN_HINT}
+        >
+          Release / Burn Card
+        </button>
       </div>
+      {!burnAllowed && (
+        <p className="companion-burn-locked" data-burn-locked="">
+          {LOCKED_BURN_HINT}
+        </p>
+      )}
+      {confirmBurn && burnAllowed && (
+        <div className="care-confirm companion-burn-confirm" data-burn-card-confirm="" ref={burnConfirmRef}>
+          <p>{formatCompanionBurnConfirm(companion)}</p>
+          <div className="care-confirm-actions">
+            <button className="btn-secondary" type="button" onClick={() => setConfirmBurn(false)} disabled={loading}>
+              Cancel
+            </button>
+            <button
+              className="btn-danger"
+              type="button"
+              onClick={() => {
+                setConfirmBurn(false);
+                onRelease();
+              }}
+              disabled={loading}
+            >
+              Confirm Burn
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -413,6 +413,7 @@
 }
 
 .companion-collectible.is-compact.is-expanded {
+  overflow: visible;
   display: grid;
   grid-template-columns: 108px minmax(0, 1fr);
   grid-template-areas:

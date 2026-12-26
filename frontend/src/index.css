@@ -766,6 +766,73 @@ body::before {
   cursor: not-allowed;
 }
 
+.incubator-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+}
+
+.btn-danger,
+.destroy-egg-btn,
+.burn-card-btn {
+  padding: 0.7rem 1.1rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #ffd8d8;
+  background: color-mix(in srgb, #8a1f2b 72%, transparent);
+  border: 1px solid color-mix(in srgb, #ff6b7a 55%, var(--border));
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.btn-danger:hover:not(:disabled),
+.destroy-egg-btn:hover:not(:disabled),
+.burn-card-btn:hover:not(:disabled) {
+  border-color: #ff8b96;
+  color: #fff;
+}
+
+.btn-danger:disabled,
+.destroy-egg-btn:disabled,
+.burn-card-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.egg-destroy-confirm,
+.companion-burn-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, #ff6b7a 45%, var(--border));
+  background: color-mix(in srgb, #8a1f2b 18%, var(--panel-bg));
+  text-align: left;
+}
+
+.egg-destroy-confirm p,
+.companion-burn-confirm p,
+.companion-burn-locked {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.companion-burn-locked {
+  margin-top: 0.4rem;
+  color: var(--text-dim);
+}
+
+.egg-destroy-confirm-actions,
+.companion-burn-confirm .care-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
 /* Tutorial Overlay */
 .tutorial-overlay {
   position: fixed;

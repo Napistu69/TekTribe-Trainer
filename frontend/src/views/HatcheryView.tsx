@@ -2,6 +2,11 @@ import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
 import { eggRarityLook } from '../components/hatchery/eggRarityPalette';
+import {
+  formatEggDestroyLabel,
+  nextSelectedEggAfterDestroy,
+  releaseEggRequest,
+} from '../components/hatchery/destroyEgg';
 import { worldAudio } from '../world/worldAudio';
 
 const EggViewer3D = lazy(() => import('../components/hatchery/EggViewer3D'));
@@ -52,12 +57,14 @@ export function HatcheryView() {
   const [message, setMessage] = useState<string | null>(null);
   const [hatchNotification, setHatchNotification] = useState<HatchResult | null>(null);
   const [hatchBurst, setHatchBurst] = useState(false);
+  const [confirmDestroy, setConfirmDestroy] = useState(false);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-hatchery');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const mountedRef = useRef(true);
   const pendingHatchRef = useRef<HatchResult | null>(null);
   const hatchErrorRef = useRef<string | null>(null);
   const hatchBurstDoneRef = useRef(false);
+  const destroyConfirmRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -87,17 +94,19 @@ export function HatcheryView() {
     }
   }, [hatchNotification]);
 
-  const fetchEggs = async () => {
-    if (!sessionToken) return;
+  const fetchEggs = async (): Promise<any[] | null> => {
+    if (!sessionToken) return null;
     try {
       const response = await fetch(`${import.meta.env.VITE_API_URL}/api/eggs`, {
         headers: { Authorization: `Bearer ${sessionToken}` },
       });
-      if (!response.ok) return;
+      if (!response.ok) return null;
       const data = await response.json();
       if (mountedRef.current) setEggs(data);
+      return data;
     } catch (err) {
       console.error('Failed to fetch eggs:', err);
+      return null;
     }
   };
 
@@ -204,6 +213,34 @@ export function HatcheryView() {
     }
   };
 
+  const handleDestroyEgg = async (eggUuid: string) => {
+    if (!sessionToken || loading) return;
+    setLoading(true);
+    setMessage(null);
+    const result = await releaseEggRequest(import.meta.env.VITE_API_URL, sessionToken, eggUuid);
+    if (!mountedRef.current) return;
+    if (!result.ok) {
+      setMessage(result.message);
+      setLoading(false);
+      return;
+    }
+    const remaining = (await fetchEggs()) ?? eggs.filter((egg) => egg.uuid !== eggUuid);
+    if (!mountedRef.current) return;
+    if (remaining.some((egg) => egg.uuid === eggUuid)) {
+      setMessage('Egg could not be destroyed');
+      setLoading(false);
+      return;
+    }
+    setMessage('Egg destroyed');
+    setConfirmDestroy(false);
+    setSelectedEgg(nextSelectedEggAfterDestroy(remaining, eggUuid, selectedEgg));
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (confirmDestroy) destroyConfirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [confirmDestroy]);
+
   const selected = eggs.find(e => e.uuid === selectedEgg);
   const selectedLook = selected ? eggRarityLook(selected.rarity) : null;
   const hatchLook = hatchNotification ? eggRarityLook(hatchNotification.rarity) : null;
@@ -258,7 +295,10 @@ export function HatcheryView() {
               <div
                 key={egg.uuid}
                 className={`egg-card ${selectedCard ? 'selected' : ''}`}
-                onClick={() => setSelectedEgg(egg.uuid)}
+                onClick={() => {
+                  setSelectedEgg(egg.uuid);
+                  setConfirmDestroy(false);
+                }}
                 style={{
                   borderColor: look.uiBorder,
                   boxShadow: selectedCard
@@ -327,9 +367,45 @@ export function HatcheryView() {
               {selected.rarity.charAt(0).toUpperCase() + selected.rarity.slice(1)}
             </p>
           </div>
-          <button className="btn-primary hatch-btn" onClick={() => handleHatch(selected.uuid)} disabled={loading}>
-            {loading ? 'Hatching...' : 'Hatch Egg'}
-          </button>
+          <div className="incubator-actions">
+            <button className="btn-primary hatch-btn" onClick={() => handleHatch(selected.uuid)} disabled={loading}>
+              {loading ? 'Hatching...' : 'Hatch Egg'}
+            </button>
+            {!confirmDestroy ? (
+              <button
+                className="btn-danger destroy-egg-btn"
+                type="button"
+                onClick={() => setConfirmDestroy(true)}
+                disabled={loading}
+              >
+                Destroy Egg
+              </button>
+            ) : (
+              <div className="egg-destroy-confirm" data-destroy-egg-confirm="" ref={destroyConfirmRef}>
+                <p>
+                  Destroy this {formatEggDestroyLabel(selected)}? This cannot be undone.
+                </p>
+                <div className="egg-destroy-confirm-actions">
+                  <button
+                    className="btn-secondary"
+                    type="button"
+                    onClick={() => setConfirmDestroy(false)}
+                    disabled={loading}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="btn-danger"
+                    type="button"
+                    onClick={() => { void handleDestroyEgg(selected.uuid); }}
+                    disabled={loading}
+                  >
+                    {loading ? 'Destroying...' : 'Confirm Destroy'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
