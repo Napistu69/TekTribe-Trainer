@@ -183,7 +183,7 @@ export function CompanionInspectModal({
                 {active ? 'Active' : 'Set Active'}
               </button>
               <button type="button" className="btn-secondary" onClick={() => onCare?.(companion)}>
-                Care / Feed
+                Feed
               </button>
               <button type="button" className="btn-secondary" onClick={() => onGear?.(companion)}>
                 Gear / Equip

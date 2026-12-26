@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
+import { isDeprecatedCareItem } from '../lib/deprecatedCareItems';
 
 interface ShopItem {
   item_id: string;
@@ -24,10 +25,8 @@ const ITEM_ICONS: Record<string, string> = {
   jerky: '🥓',
   berries: '🍒',
   crops: '🥕',
-  sponge: '🧽',
   imprint_elixir: '🧪',
   imprint_boost: '🧪',
-  care_kit: '🧰',
 };
 
 const EGG_IMAGES: Record<string, string> = {
@@ -75,7 +74,9 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
         const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/shop`);
         if (response.ok) {
           const data = await response.json();
-          if (mountedRef.current) setItems(data);
+          if (mountedRef.current) {
+            setItems((Array.isArray(data) ? data : []).filter((item: ShopItem) => !isDeprecatedCareItem(item.item_id)));
+          }
         }
       } catch (err) {
         console.error('Failed to fetch shop items:', err);

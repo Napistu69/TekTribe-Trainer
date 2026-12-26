@@ -48,6 +48,8 @@ DISPLAY_MAP = {**ITEM_MAP, **MATERIAL_MAP, **FORGE_ITEM_MAP}
 # Legacy expedition drops used an uncataloged imprint_boost id.
 ITEM_ID_ALIASES = {"imprint_boost": "imprint_elixir"}
 EXPEDITION_STATES = {"on_expedition", "expedition"}
+# Clean / Care Kit rows stay in the database but are omitted from inventory.
+DEPRECATED_CARE_ITEM_IDS = {"sponge", "care_kit"}
 
 
 def canonical_item_id(item_id: str) -> str:
@@ -58,9 +60,9 @@ def canonical_item_id(item_id: str) -> str:
 def _effect_is_supported(effect: dict) -> bool:
     """Return True when the item effect has a handler in use_item_on_companion."""
     action_type = effect.get("type", "")
-    if action_type == "care" and effect.get("action") in ("feed", "clean"):
+    if action_type == "care" and effect.get("action") == "feed":
         return True
-    return action_type in ("imprint_elixir", "care_all")
+    return action_type == "imprint_elixir"
 
 # Diet-compatible feed items
 FEED_ITEMS = {
@@ -86,7 +88,6 @@ REST_COOLDOWN_HOURS = 6
 MATURATION_PER_IMPRINT = 0.02
 MATURATION_PER_REST = 0.01
 MATURATION_PER_FEED = 0.01
-MATURATION_PER_CLEAN = 0.01
 MATURATION_PER_PREMIUM_FEED = 0.03
 
 
@@ -101,6 +102,8 @@ async def get_inventory(db: AsyncSession, user_id: str) -> list[dict]:
         if item.quantity <= 0:
             continue
         item_id = canonical_item_id(item.item_id)
+        if item_id in DEPRECATED_CARE_ITEM_IDS or item.item_id in DEPRECATED_CARE_ITEM_IDS:
+            continue
         defined = DISPLAY_MAP.get(item_id, DISPLAY_MAP.get(item.item_id, {}))
         if item_id in MATERIAL_MAP or item.item_id in MATERIAL_MAP:
             category = "material"
@@ -135,7 +138,7 @@ async def purchase_item(db: AsyncSession, user_id: str, item_id: str, quantity: 
     Dust is deducted and the inventory row is upserted on ``db`` so a failure
     rolls both writes back. ``spend_dust`` must succeed before the item is granted.
     """
-    if item_id not in ITEM_MAP:
+    if item_id in DEPRECATED_CARE_ITEM_IDS or item_id not in ITEM_MAP:
         return {"success": False, "error": "Item not found"}
     
     item_def = ITEM_MAP[item_id]
@@ -244,7 +247,7 @@ async def use_item_on_companion(
     commit on ``db``. Unknown effects are rejected before inventory changes.
     """
     item_id = canonical_item_id(item_id)
-    if item_id not in ITEM_MAP:
+    if item_id in DEPRECATED_CARE_ITEM_IDS or item_id not in ITEM_MAP:
         return {"success": False, "error": "Item not found"}
 
     item_def = ITEM_MAP[item_id]
@@ -305,16 +308,6 @@ async def use_item_on_companion(
         else:
             companion.maturation_progress = min(1.0, companion.maturation_progress + MATURATION_PER_FEED)
         
-    elif action_type == "care" and effect.get("action") == "clean":
-        # Apply cleanliness restore
-        clean_restore = effect.get("value", 1.0)
-        care_state.cleanliness = min(1.0, care_state.cleanliness + clean_restore)
-        
-        # Award dust (30% of item cost)
-        dust_gained = floor(item_def["cost"] * DUST_PAYOUT_RATE)
-        # Add maturation progress
-        companion.maturation_progress = min(1.0, companion.maturation_progress + MATURATION_PER_CLEAN)
-        
     elif action_type == "imprint_elixir":
         # Check if companion already used an elixir
         if companion.origin_metadata and companion.origin_metadata.get("_imprint_elixir_used"):
@@ -329,15 +322,6 @@ async def use_item_on_companion(
         companion.origin_metadata["_imprint_elixir_used"] = True
         from sqlalchemy.orm import attributes
         attributes.flag_modified(companion, "origin_metadata")
-        
-    elif action_type == "care_all":
-        # Restore all meters
-        restore_value = effect.get("value", 0.7)
-        care_state.hunger = min(1.0, care_state.hunger + restore_value)
-        care_state.cleanliness = min(1.0, care_state.cleanliness + restore_value)
-        care_state.energy = min(1.0, care_state.energy + restore_value)
-        care_state.morale = min(1.0, care_state.morale + restore_value)
-        dust_gained = floor(item_def["cost"] * DUST_PAYOUT_RATE)
     
     try:
         # Consume item

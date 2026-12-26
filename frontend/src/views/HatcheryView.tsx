@@ -21,7 +21,7 @@ const TUTORIAL_STEPS = [
   { title: 'Welcome to the Hatchery', text: 'Your journey begins with a single egg. Pull your first egg to start!' },
   { title: 'Incubation', text: 'Eggs need warmth and time. Keep them incubated until they\'re ready to hatch!' },
   { title: 'Hatching', text: 'Once incubation is complete, hatch your egg to reveal your companion!' },
-  { title: 'Care & Training', text: 'Feed, clean, and train your companion to grow stronger together.' },
+  { title: 'Care & Training', text: 'Feed and train your companion to grow stronger together.' },
 ];
 
 const RARITY_IMAGES: Record<string, string> = {

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useEconomyStore } from '../../stores/economyStore';
 import { useAuthStore } from '../../stores/authStore';
+import { isDeprecatedCareItem } from '../../lib/deprecatedCareItems';
 import { CurrencyConvertPanel } from './CurrencyConvertPanel';
 
 export type WalletTab = 'currencies' | 'inventory' | 'history';
@@ -33,9 +34,7 @@ const USABLE_ITEM_IDS = new Set([
   'jerky',
   'berries',
   'crops',
-  'sponge',
   'imprint_elixir',
-  'care_kit',
 ]);
 
 const FEED_ITEMS: Record<string, string[]> = {
@@ -50,10 +49,8 @@ const ITEM_ICONS: Record<string, string> = {
   jerky: '🥓',
   berries: '🍒',
   crops: '🥕',
-  sponge: '🧽',
   imprint_elixir: '🧪',
   imprint_boost: '🧪',
-  care_kit: '🧰',
   stone_chip: '🪨',
   copper_ore: '🟠',
   stonecrest_crystal: '🔷',
@@ -86,10 +83,6 @@ function formatUseItemMessage(itemId: string, dustGained: number): string {
   switch (itemId) {
     case 'imprint_elixir':
       return 'Used Imprint Elixir: +50 Imprint!';
-    case 'care_kit':
-      return `Used Care Kit: +70% all meters${dustSuffix}`;
-    case 'sponge':
-      return `Used Sponge: Cleanliness restored${dustSuffix}`;
     case 'meat':
       return `Used Meat: Hunger restored${dustSuffix}`;
     case 'jerky':
@@ -144,7 +137,7 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
       });
       if (response.ok) {
         const data = await response.json();
-        setInventory(data.items || []);
+        setInventory((data.items || []).filter((item: InventoryItem) => !isDeprecatedCareItem(item.item_id)));
       }
     } catch (err) {
       console.error('Failed to fetch inventory:', err);

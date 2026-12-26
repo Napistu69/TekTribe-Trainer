@@ -69,7 +69,13 @@ async def get_shop_items():
     with open(shop_path) as f:
         data = json.load(f)
     
-    return [ShopItemResponse(**item) for item in data["shop_items"]]
+    from app.services.inventory_service import DEPRECATED_CARE_ITEM_IDS
+
+    return [
+        ShopItemResponse(**item)
+        for item in data["shop_items"]
+        if item.get("item_id") not in DEPRECATED_CARE_ITEM_IDS
+    ]
 
 
 @router.post("/shop/purchase")

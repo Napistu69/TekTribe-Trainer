@@ -60,7 +60,7 @@
       {
         "id": "care_1",
         "speaker": "Overseer",
-        "text": "Well done. Your companion feels your attention. The daily rhythm of care — feeding, cleaning, reassuring — this is the practice. This is the ritual.",
+        "text": "Well done. Your companion feels your attention. The daily rhythm of care — feeding, imprinting, resting — this is the practice. This is the ritual.",
         "choices": [{"text": "I'll keep caring for them.", "next": null}]
       }
     ]
