@@ -1,10 +1,8 @@
-import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
+import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import {
-  carePercent,
   colorRegionSwatches,
   companionDisplayName,
   companionImage,
-  companionLevel,
   companionStage,
   equippedGearLabel,
   formatEditionSerial,
@@ -13,6 +11,15 @@ import {
   titleCase,
   type CollectibleCompanion,
 } from './companionCollectible';
+import {
+  companionGlanceStats,
+  resolveCompanionProgression,
+} from '../../lib/companionAttributes';
+import {
+  CompanionAttributeSheet,
+  CompanionImprintMaturity,
+  CompanionXpBar,
+} from './CompanionAttributeSheet';
 import './companionCollectible.css';
 
 export type CompanionCollectibleLayout = 'full' | 'compact';
@@ -29,9 +36,11 @@ export interface CompanionCollectibleCardProps {
   expandable?: boolean;
   expanded?: boolean;
   defaultExpanded?: boolean;
+  careSlot?: ReactNode;
   onInspect?: (companion: CollectibleCompanion) => void;
   onSetActive?: (companion: CollectibleCompanion) => void;
   onCare?: (companion: CollectibleCompanion) => void;
+  onTrain?: (companion: CollectibleCompanion) => void;
   onGear?: (companion: CollectibleCompanion) => void;
   onToggleExpand?: (companion: CollectibleCompanion, expanded: boolean) => void;
 }
@@ -52,9 +61,11 @@ export function CompanionCollectibleCard({
   expandable = false,
   expanded,
   defaultExpanded,
+  careSlot,
   onInspect,
   onSetActive,
   onCare,
+  onTrain,
   onGear,
   onToggleExpand,
 }: CompanionCollectibleCardProps) {
@@ -69,6 +80,8 @@ export function CompanionCollectibleCard({
   const swatches = colorRegionSwatches(companion);
   const gear = equippedGearLabel(companion.species, equippedGear);
   const canField = isFieldCompanionSpecies(companion.species);
+  const progression = resolveCompanionProgression(companion);
+  const glance = companionGlanceStats(companion);
   const style = {
     '--card-rarity': rarity.frame,
     '--card-glow': rarity.glow,
@@ -151,7 +164,7 @@ export function CompanionCollectibleCard({
       <div className="companion-collectible-portrait">
         <img src={companionImage(companion.species)} alt={companionDisplayName(companion)} />
         <div className="companion-portrait-chips">
-          <span className="companion-level-chip">Lv {companionLevel(companion)}</span>
+          <span className="companion-level-chip">Lv {progression.level}</span>
           <span className="companion-stage-chip">{companionStage(companion)}</span>
         </div>
       </div>
@@ -167,14 +180,20 @@ export function CompanionCollectibleCard({
           />
         ))}
       </div>
-      {isExpanded && (
-        <div className="companion-collectible-pills">
-          <span className="companion-stat-pill">{titleCase(companion.species)}</span>
-          {companion.diet && <span className="companion-stat-pill">{titleCase(companion.diet)}</span>}
-          <span className="companion-stat-pill">Bond {companion.imprint_level}</span>
-          <span className="companion-stat-pill">Energy {carePercent(companion.care_state?.energy)}%</span>
-          <span className="companion-stat-pill">Joy {carePercent(companion.care_state?.morale)}%</span>
-          <span className="companion-stat-pill">{gear || 'No gear'}</span>
+      {(!isExpanded || showcase) && <p className="companion-stat-glance">{glance}</p>}
+      {isExpanded && !showcase && (
+        <div className="companion-collectible-sheet">
+          <div className="companion-collectible-pills">
+            <span className="companion-stat-pill">{titleCase(companion.species)}</span>
+            {companion.diet && <span className="companion-stat-pill">{titleCase(companion.diet)}</span>}
+            <span className="companion-stat-pill">Imprint {progression.imprintPercent}%</span>
+            <span className="companion-stat-pill">Maturity {progression.maturityPercent}%</span>
+            <span className="companion-stat-pill">{gear || 'No gear'}</span>
+          </div>
+          <CompanionXpBar companion={companion} />
+          <CompanionImprintMaturity companion={companion} />
+          <CompanionAttributeSheet companion={companion} compact={compact} />
+          {careSlot ? <div className="companion-collectible-care" onClick={stop}>{careSlot}</div> : null}
         </div>
       )}
       {!showcase && isExpanded && (
@@ -199,6 +218,17 @@ export function CompanionCollectibleCard({
           >
             Care / Feed
           </button>
+          {onTrain && (
+            <button
+              type="button"
+              onClick={(event) => {
+                stop(event);
+                onTrain(companion);
+              }}
+            >
+              Train
+            </button>
+          )}
           <button
             type="button"
             onClick={(event) => {
