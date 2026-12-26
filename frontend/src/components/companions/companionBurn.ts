@@ -1,6 +1,7 @@
 /** Companion Release / Burn helpers — lock guard, confirm copy, and roster cleanup. */
 
 import { pruneHabitatIds } from '../camp/campHabitatSelection';
+import { getCompanionReleaseShards } from '../../lib/releaseShards';
 
 export interface BurnableCompanion {
   uuid: string;
@@ -27,9 +28,13 @@ export function canBurnCompanion(companion: BurnableCompanion | null | undefined
   return Boolean(companion) && !companion?.is_locked;
 }
 
-export function formatCompanionBurnConfirm(companion: BurnableCompanion): string {
+export function formatCompanionBurnButton(shards: number): string {
+  return `Release / Burn Card (+${shards} Shards)`;
+}
+
+export function formatCompanionBurnConfirm(companion: BurnableCompanion, shards = getCompanionReleaseShards(companion.rarity)): string {
   const rarity = companion.rarity ? companion.rarity.charAt(0).toUpperCase() + companion.rarity.slice(1) : 'Unknown';
-  return `Release / Burn ${companionBurnName(companion)} (${rarity})? This permanently burns the card and cannot be undone.`;
+  return `Release / Burn ${companionBurnName(companion)} (${rarity})? You will gain +${shards} Element Shards. This permanently burns the card and cannot be undone.`;
 }
 
 export function pruneBurnedCompanionFromHabitat(habitatIds: string[], burnedUuid: string, remainingUuids: string[]): string[] {
@@ -74,7 +79,7 @@ export async function releaseCompanionRequest(
       return {
         ok: true,
         shardsGained: shards,
-        message: shards > 0 ? `Card burned. +${shards} shards` : 'Card burned.',
+        message: `Card burned. +${shards} shards`,
       };
     } catch {
       return { ok: true, message: 'Card burned.' };

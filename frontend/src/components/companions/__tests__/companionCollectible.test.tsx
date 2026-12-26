@@ -95,6 +95,8 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Rare');
     expect(html).toContain('Active');
     expect(html).toContain('Pip');
+    expect(html).toMatch(/aria-label="(Male|Female)"/);
+    expect(html).toMatch(/[♂♀]/);
     expect(html).toContain('Lv 42');
     expect(html).toContain('Adult');
     expect(html).toContain('R0 Body');
@@ -151,6 +153,8 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Rare');
     expect(html).toContain('Active');
     expect(html).toContain('Pip');
+    expect(html).toMatch(/aria-label="(Male|Female)"/);
+    expect(html).toMatch(/[♂♀]/);
     expect(html).toContain('Lv 42');
     expect(html).toContain('R0 Body');
     expect(html).toContain('Expand Pip');
@@ -230,6 +234,9 @@ describe('inspect modal open and close', () => {
     expect(opened).toContain('role="dialog"');
     expect(opened).toContain(PROVENANCE_LABEL);
     expect(opened).toContain(formatEditionSerial(sample.uuid));
+    expect(opened).toMatch(/aria-label="(Male|Female)"/);
+    expect(opened).toMatch(/[♂♀]/);
+    expect(opened).toContain('Sex');
     expect(opened).toContain('R0 Body');
     expect(opened).toContain('data-rarity="rare"');
     expect(opened).toContain('--card-rarity:#3D8BFF');

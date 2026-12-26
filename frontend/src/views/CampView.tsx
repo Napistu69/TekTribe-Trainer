@@ -30,6 +30,7 @@ import {
   pruneBurnedCompanionFromHabitat,
   releaseCompanionRequest,
 } from '../components/companions/companionBurn';
+import { getCompanionReleaseShards } from '../lib/releaseShards';
 import '../components/camp/campSanctuary.css';
 
 const CampSanctuary3D = lazy(() => import('../components/camp/CampSanctuary3D'));
@@ -78,20 +79,6 @@ interface InventoryItem {
   name: string;
   description: string;
   quantity: number;
-}
-
-const SHARD_AMOUNTS: Record<string, number> = {
-  common: 10,
-  uncommon: 20,
-  rare: 40,
-  epic: 75,
-  ascendant: 150,
-  legendary: 300,
-  mythic: 500,
-};
-
-function getShardAmount(rarity: string): number {
-  return SHARD_AMOUNTS[rarity] || 10;
 }
 
 function formatUseItemMessage(itemId: string, dustGained: number): string {
@@ -580,7 +567,7 @@ export function CampView() {
                   showFeedMenu={showFeedMenu && selectedCompanion === item.uuid}
                   confirmElixir={confirmElixir && selectedCompanion === item.uuid}
                   locked={item.is_locked}
-                  shardAmount={getShardAmount(item.rarity)}
+                  shardAmount={getCompanionReleaseShards(item.rarity)}
                   onToggleFeed={() => {
                     setSelectedCompanion(item.uuid);
                     setShowFeedMenu(!showFeedMenu || selectedCompanion !== item.uuid);

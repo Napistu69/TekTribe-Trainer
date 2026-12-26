@@ -3,8 +3,10 @@ import type { CollectibleCompanion } from './companionCollectible';
 import {
   LOCKED_BURN_HINT,
   canBurnCompanion,
+  formatCompanionBurnButton,
   formatCompanionBurnConfirm,
 } from './companionBurn';
+import { getCompanionReleaseShards } from '../../lib/releaseShards';
 
 export interface CareFeedItem {
   item_id: string;
@@ -37,6 +39,34 @@ export interface CompanionCareActionsProps {
   onRelease: () => void;
 }
 
+export function CompanionBurnConfirm({
+  companion,
+  shards,
+  loading,
+  onCancel,
+  onConfirm,
+}: {
+  companion: CollectibleCompanion;
+  shards: number;
+  loading: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="care-confirm companion-burn-confirm" data-burn-card-confirm="">
+      <p>{formatCompanionBurnConfirm(companion, shards)}</p>
+      <div className="care-confirm-actions">
+        <button className="btn-secondary" type="button" onClick={onCancel} disabled={loading}>
+          Cancel
+        </button>
+        <button className="btn-danger" type="button" onClick={onConfirm} disabled={loading}>
+          Confirm Burn
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function CompanionCareActions({
   companion,
   loading,
@@ -67,6 +97,7 @@ export function CompanionCareActions({
   const [confirmBurn, setConfirmBurn] = useState(false);
   const burnConfirmRef = useRef<HTMLDivElement | null>(null);
   const burnAllowed = canBurnCompanion({ ...companion, is_locked: locked });
+  const burnShards = companion.rarity ? getCompanionReleaseShards(companion.rarity) : shardAmount;
 
   useEffect(() => {
     setConfirmBurn(false);
@@ -151,9 +182,9 @@ export function CompanionCareActions({
             setConfirmBurn(true);
           }}
           disabled={loading || !burnAllowed}
-          title={burnAllowed ? `Release / Burn Card (${shardAmount} shards)` : LOCKED_BURN_HINT}
+          title={burnAllowed ? formatCompanionBurnButton(burnShards) : LOCKED_BURN_HINT}
         >
-          Release / Burn Card
+          {formatCompanionBurnButton(burnShards)}
         </button>
       </div>
       {!burnAllowed && (
@@ -162,24 +193,17 @@ export function CompanionCareActions({
         </p>
       )}
       {confirmBurn && burnAllowed && (
-        <div className="care-confirm companion-burn-confirm" data-burn-card-confirm="" ref={burnConfirmRef}>
-          <p>{formatCompanionBurnConfirm(companion)}</p>
-          <div className="care-confirm-actions">
-            <button className="btn-secondary" type="button" onClick={() => setConfirmBurn(false)} disabled={loading}>
-              Cancel
-            </button>
-            <button
-              className="btn-danger"
-              type="button"
-              onClick={() => {
-                setConfirmBurn(false);
-                onRelease();
-              }}
-              disabled={loading}
-            >
-              Confirm Burn
-            </button>
-          </div>
+        <div ref={burnConfirmRef}>
+          <CompanionBurnConfirm
+            companion={companion}
+            shards={burnShards}
+            loading={loading}
+            onCancel={() => setConfirmBurn(false)}
+            onConfirm={() => {
+              setConfirmBurn(false);
+              onRelease();
+            }}
+          />
         </div>
       )}
     </div>

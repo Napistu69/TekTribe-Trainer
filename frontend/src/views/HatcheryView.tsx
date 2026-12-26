@@ -1,11 +1,17 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
+import { useEconomyStore } from '../stores/economyStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
 import { eggRarityLook } from '../components/hatchery/eggRarityPalette';
+import { BulkDestroyByRarity } from '../components/hatchery/BulkDestroyByRarity';
+import { DestroyEggConfirm } from '../components/hatchery/DestroyEggConfirm';
 import {
-  formatEggDestroyLabel,
+  eggsMatchingRarities,
+  formatDestroyEggButton,
+  nextSelectedEggAfterBulkDestroy,
   nextSelectedEggAfterDestroy,
   releaseEggRequest,
+  releaseEggsBulk,
 } from '../components/hatchery/destroyEgg';
 import { worldAudio } from '../world/worldAudio';
 
@@ -58,13 +64,17 @@ export function HatcheryView() {
   const [hatchNotification, setHatchNotification] = useState<HatchResult | null>(null);
   const [hatchBurst, setHatchBurst] = useState(false);
   const [confirmDestroy, setConfirmDestroy] = useState(false);
+  const [selectedDestroyRarities, setSelectedDestroyRarities] = useState<string[]>([]);
+  const [confirmBulkDestroy, setConfirmBulkDestroy] = useState(false);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-hatchery');
   const sessionToken = useAuthStore((s) => s.sessionToken);
+  const setBalance = useEconomyStore((s) => s.setBalance);
   const mountedRef = useRef(true);
   const pendingHatchRef = useRef<HatchResult | null>(null);
   const hatchErrorRef = useRef<string | null>(null);
   const hatchBurstDoneRef = useRef(false);
   const destroyConfirmRef = useRef<HTMLDivElement | null>(null);
+  const bulkDestroyConfirmRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -231,15 +241,72 @@ export function HatcheryView() {
       setLoading(false);
       return;
     }
-    setMessage('Egg destroyed');
+    setMessage(result.message);
     setConfirmDestroy(false);
     setSelectedEgg(nextSelectedEggAfterDestroy(remaining, eggUuid, selectedEgg));
+    await refreshShardBalance();
+    setLoading(false);
+  };
+
+  const refreshShardBalance = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (mountedRef.current) setBalance(data);
+    } catch (err) {
+      console.error('Failed to refresh shard balance:', err);
+    }
+  };
+
+  const toggleDestroyRarity = (rarity: string) => {
+    setConfirmBulkDestroy(false);
+    setSelectedDestroyRarities((current) => (
+      current.includes(rarity)
+        ? current.filter((item) => item !== rarity)
+        : [...current, rarity]
+    ));
+  };
+
+  const handleBulkDestroyEggs = async () => {
+    if (!sessionToken || loading) return;
+    const targets = eggsMatchingRarities(eggs, selectedDestroyRarities);
+    if (targets.length === 0) return;
+    setLoading(true);
+    setMessage(null);
+    const result = await releaseEggsBulk(import.meta.env.VITE_API_URL, sessionToken, targets);
+    if (!mountedRef.current) return;
+    const remaining = (await fetchEggs()) ?? eggs.filter((egg) => !result.destroyedUuids.includes(egg.uuid));
+    if (!mountedRef.current) return;
+    setMessage(result.message);
+    setConfirmBulkDestroy(false);
+    if (result.destroyedCount > 0) {
+      setSelectedDestroyRarities([]);
+      setSelectedEgg(nextSelectedEggAfterBulkDestroy(remaining, result.destroyedUuids, selectedEgg));
+      await refreshShardBalance();
+    }
     setLoading(false);
   };
 
   useEffect(() => {
     if (confirmDestroy) destroyConfirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [confirmDestroy]);
+
+  useEffect(() => {
+    if (confirmBulkDestroy) bulkDestroyConfirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [confirmBulkDestroy]);
+
+  useEffect(() => {
+    const present = new Set(eggs.map((egg) => String(egg.rarity || 'common').toLowerCase()));
+    setSelectedDestroyRarities((current) => {
+      const next = current.filter((rarity) => present.has(rarity));
+      return next.length === current.length ? current : next;
+    });
+    if (eggs.length === 0) setConfirmBulkDestroy(false);
+  }, [eggs]);
 
   const selected = eggs.find(e => e.uuid === selectedEgg);
   const selectedLook = selected ? eggRarityLook(selected.rarity) : null;
@@ -284,6 +351,23 @@ export function HatcheryView() {
           </div>
         </div>
       )}
+      {eggs.length > 0 && (
+        <div ref={bulkDestroyConfirmRef}>
+          <BulkDestroyByRarity
+            eggs={eggs}
+            selectedRarities={selectedDestroyRarities}
+            confirming={confirmBulkDestroy}
+            loading={loading}
+            onToggleRarity={toggleDestroyRarity}
+            onAskConfirm={() => {
+              setConfirmDestroy(false);
+              setConfirmBulkDestroy(true);
+            }}
+            onCancel={() => setConfirmBulkDestroy(false)}
+            onConfirm={() => { void handleBulkDestroyEggs(); }}
+          />
+        </div>
+      )}
       <div className="egg-shelf">
         {eggs.length === 0 ? (
           <div className="empty-shelf"><p>No eggs yet. Pull your first egg to begin!</p></div>
@@ -298,6 +382,7 @@ export function HatcheryView() {
                 onClick={() => {
                   setSelectedEgg(egg.uuid);
                   setConfirmDestroy(false);
+                  setConfirmBulkDestroy(false);
                 }}
                 style={{
                   borderColor: look.uiBorder,
@@ -375,34 +460,22 @@ export function HatcheryView() {
               <button
                 className="btn-danger destroy-egg-btn"
                 type="button"
-                onClick={() => setConfirmDestroy(true)}
+                onClick={() => {
+                  setConfirmBulkDestroy(false);
+                  setConfirmDestroy(true);
+                }}
                 disabled={loading}
               >
-                Destroy Egg
+                {formatDestroyEggButton(selected)}
               </button>
             ) : (
-              <div className="egg-destroy-confirm" data-destroy-egg-confirm="" ref={destroyConfirmRef}>
-                <p>
-                  Destroy this {formatEggDestroyLabel(selected)}? This cannot be undone.
-                </p>
-                <div className="egg-destroy-confirm-actions">
-                  <button
-                    className="btn-secondary"
-                    type="button"
-                    onClick={() => setConfirmDestroy(false)}
-                    disabled={loading}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="btn-danger"
-                    type="button"
-                    onClick={() => { void handleDestroyEgg(selected.uuid); }}
-                    disabled={loading}
-                  >
-                    {loading ? 'Destroying...' : 'Confirm Destroy'}
-                  </button>
-                </div>
+              <div ref={destroyConfirmRef}>
+                <DestroyEggConfirm
+                  egg={selected}
+                  loading={loading}
+                  onCancel={() => setConfirmDestroy(false)}
+                  onConfirm={() => { void handleDestroyEgg(selected.uuid); }}
+                />
               </div>
             )}
           </div>

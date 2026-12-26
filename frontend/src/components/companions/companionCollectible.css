@@ -145,6 +145,38 @@
   margin-bottom: 0.55rem;
 }
 
+.companion-sex-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  min-height: 1.35rem;
+  padding: 0 0.2rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.companion-sex-badge.is-male {
+  color: #5EB8FF;
+  background: color-mix(in srgb, #5EB8FF 16%, transparent);
+  border: 1px solid color-mix(in srgb, #5EB8FF 45%, transparent);
+}
+
+.companion-sex-badge.is-female {
+  color: #FF6BB5;
+  background: color-mix(in srgb, #FF6BB5 16%, transparent);
+  border: 1px solid color-mix(in srgb, #FF6BB5 45%, transparent);
+}
+
+.companion-inspect-top h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .companion-edition-pill,
 .companion-rarity-badge,
 .companion-active-pill,
@@ -728,6 +760,23 @@
   flex-wrap: wrap;
   gap: 0.4rem;
   margin-top: 0.55rem;
+}
+
+.companion-burn-confirm,
+.care-confirm.companion-burn-confirm {
+  align-items: stretch;
+  text-align: center;
+}
+
+.companion-burn-confirm p,
+.care-confirm.companion-burn-confirm p {
+  width: 100%;
+  text-align: center;
+}
+
+.companion-burn-confirm .care-confirm-actions {
+  justify-content: center;
+  width: 100%;
 }
 
 .companion-nft-metadata {
