@@ -61,12 +61,12 @@ export interface CampRoamWorld {
 
 export const CAMP_CLEARING_RADIUS = 7.4;
 export const CAMP_HEARTH: CampVec2 = { x: 0, z: 0 };
-export const CAMP_HEARTH_KEEP_OUT = 1.55;
+export const CAMP_HEARTH_KEEP_OUT = 1.28;
 export const CAMP_TROUGH: CampVec2 = { x: 3.55, z: 1.85 };
 export const CAMP_SHELTER: CampVec2 = { x: -3.9, z: -2.55 };
 export const CAMP_BEACON: CampVec2 = { x: 0.15, z: -4.85 };
-export const CAMP_FEATHERED_PERCH: CampVec2 = { x: -2.18, z: -2.62 };
-export const CAMP_FURRY_PLINTH: CampVec2 = { x: 4.62, z: 1.42 };
+export const CAMP_FEATHERED_PERCH: CampVec2 = { x: -1.48, z: -2.12 };
+export const CAMP_FURRY_PLINTH: CampVec2 = { x: 4.78, z: 0.58 };
 export const CAMP_MAX_VISIBLE = 8;
 export const CAMP_SOCIAL_RADIUS = 1.35;
 export const CAMP_ARRIVE_RADIUS = 0.38;
@@ -74,21 +74,21 @@ export const CAMP_WALK_SPEED = 1.15;
 export const CAMP_TURN_RATE = 4.6;
 
 export const CAMP_STANDING_STONES: CampObstacle[] = [
-  { id: 'stone-0', x: 5.55, z: 0.35, radius: 0.62 },
-  { id: 'stone-1', x: 3.85, z: 4.15, radius: 0.58 },
-  { id: 'stone-2', x: -0.45, z: 5.7, radius: 0.6 },
-  { id: 'stone-3', x: -4.55, z: 3.55, radius: 0.58 },
-  { id: 'stone-4', x: -5.65, z: -0.85, radius: 0.62 },
-  { id: 'stone-5', x: -3.15, z: -4.85, radius: 0.58 },
-  { id: 'stone-6', x: 2.05, z: -5.45, radius: 0.6 },
-  { id: 'stone-7', x: 5.15, z: -3.15, radius: 0.58 },
+  { id: 'stone-0', x: 5.72, z: 0.22, radius: 0.46 },
+  { id: 'stone-1', x: 3.85, z: 4.15, radius: 0.44 },
+  { id: 'stone-2', x: -0.45, z: 5.7, radius: 0.46 },
+  { id: 'stone-3', x: -4.55, z: 3.55, radius: 0.44 },
+  { id: 'stone-4', x: -6.15, z: -1.05, radius: 0.46 },
+  { id: 'stone-5', x: -3.35, z: -5.35, radius: 0.44 },
+  { id: 'stone-6', x: 2.05, z: -5.45, radius: 0.46 },
+  { id: 'stone-7', x: 5.15, z: -3.15, radius: 0.44 },
 ];
 
 export const CAMP_OBSTACLES: CampObstacle[] = [
   { id: 'hearth', x: CAMP_HEARTH.x, z: CAMP_HEARTH.z, radius: CAMP_HEARTH_KEEP_OUT },
-  { id: 'trough', x: CAMP_TROUGH.x, z: CAMP_TROUGH.z, radius: 0.95 },
-  { id: 'shelter', x: CAMP_SHELTER.x, z: CAMP_SHELTER.z, radius: 1.45 },
-  { id: 'beacon', x: CAMP_BEACON.x, z: CAMP_BEACON.z, radius: 0.72 },
+  { id: 'trough', x: CAMP_TROUGH.x, z: CAMP_TROUGH.z, radius: 0.92 },
+  { id: 'shelter', x: CAMP_SHELTER.x, z: CAMP_SHELTER.z, radius: 1.92 },
+  { id: 'beacon', x: CAMP_BEACON.x, z: CAMP_BEACON.z, radius: 0.62 },
   { id: 'feathered-perch', x: CAMP_FEATHERED_PERCH.x, z: CAMP_FEATHERED_PERCH.z, radius: 0.7 },
   { id: 'furry-plinth', x: CAMP_FURRY_PLINTH.x, z: CAMP_FURRY_PLINTH.z, radius: 0.64 },
   ...CAMP_STANDING_STONES,
@@ -100,16 +100,16 @@ export const CAMP_WAYPOINTS: CampWaypoint[] = [
   { id: 'roam-e', x: 4.15, z: -0.35, kind: 'roam' },
   { id: 'roam-se', x: 2.35, z: -3.25, kind: 'roam' },
   { id: 'roam-s', x: -1.15, z: -3.45, kind: 'roam' },
-  { id: 'roam-sw', x: -2.85, z: -1.55, kind: 'roam' },
+  { id: 'roam-sw', x: -1.95, z: -0.55, kind: 'roam' },
   { id: 'roam-w', x: -4.25, z: 1.15, kind: 'roam' },
   { id: 'roam-nw', x: -2.15, z: 3.45, kind: 'roam' },
   { id: 'hearth-n', x: 0.15, z: 2.15, kind: 'hearth' },
   { id: 'hearth-e', x: 2.05, z: 0.35, kind: 'hearth' },
   { id: 'hearth-s', x: -0.25, z: -2.15, kind: 'hearth' },
   { id: 'hearth-w', x: -2.15, z: 0.15, kind: 'hearth' },
-  { id: 'trough-a', x: 2.55, z: 1.55, kind: 'trough' },
-  { id: 'trough-b', x: 3.15, z: 0.85, kind: 'trough' },
-  { id: 'shelter-a', x: -1.85, z: -1.35, kind: 'shelter' },
+  { id: 'trough-a', x: 2.42, z: 1.42, kind: 'trough' },
+  { id: 'trough-b', x: 3.05, z: 0.72, kind: 'trough' },
+  { id: 'shelter-a', x: -1.55, z: -1.05, kind: 'shelter' },
 ];
 
 export const CAMP_WORLD: CampRoamWorld = {

@@ -11,6 +11,7 @@ import {
   CAMP_RELIC_GLB,
   CAMP_RELIC_HEIGHT,
   disposeObject3D,
+  dressCampPropGlbs,
 } from './campEmberHearth';
 import { plantOnSurface, plantRelicHover } from './campGltfPlant';
 import { buildProceduralCreature } from './campProceduralCreature';
@@ -238,18 +239,37 @@ export default function CampSanctuary3D({
     renderer.setClearColor(0x16101c, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.LinearToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    renderer.shadowMap.enabled = false;
+    renderer.toneMappingExposure = 1.14;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     host.appendChild(renderer.domElement);
     renderer.domElement.className = 'camp-sanctuary-canvas';
     renderer.domElement.setAttribute('aria-hidden', 'true');
 
-    scene.add(new THREE.HemisphereLight(0x9bb4d4, 0x3a2c1c, 1.05));
-    const rim = new THREE.DirectionalLight(0xffb070, 1.45);
+    scene.add(new THREE.HemisphereLight(0x9bb4d4, 0x4a3828, 1.22));
+    const rim = new THREE.DirectionalLight(0xffc090, 0.78);
     rim.position.set(-4.2, 3.4, 5.6);
+    rim.castShadow = true;
+    rim.shadow.mapSize.set(1024, 1024);
+    rim.shadow.camera.near = 0.8;
+    rim.shadow.camera.far = 22;
+    rim.shadow.camera.left = -9;
+    rim.shadow.camera.right = 9;
+    rim.shadow.camera.top = 9;
+    rim.shadow.camera.bottom = -9;
+    rim.shadow.bias = -0.0007;
     scene.add(rim);
-    const moon = new THREE.DirectionalLight(0x9bb4d8, 0.62);
+    const moon = new THREE.DirectionalLight(0x9bb4d8, 0.84);
     moon.position.set(3.5, 6.2, -2.4);
+    moon.castShadow = true;
+    moon.shadow.mapSize.set(1024, 1024);
+    moon.shadow.camera.near = 0.8;
+    moon.shadow.camera.far = 24;
+    moon.shadow.camera.left = -10;
+    moon.shadow.camera.right = 10;
+    moon.shadow.camera.top = 10;
+    moon.shadow.camera.bottom = -10;
+    moon.shadow.bias = -0.0008;
     scene.add(moon);
 
     const hearth = buildEmberHearthClearing(scene);
@@ -515,6 +535,8 @@ export default function CampSanctuary3D({
     };
 
     const plantGuides = async () => {
+      await dressCampPropGlbs(hearth);
+      if (disposed) return;
       const relicGltf = await loadOptionalGLB(CAMP_RELIC_GLB);
       if (disposed) return;
       if (relicGltf) {
