@@ -40,9 +40,7 @@ const careSlot = (
     loading={false}
     onExpedition={false}
     feeds={[{ item_id: 'berries', name: 'Berries', quantity: 3 }]}
-    spongeQty={2}
     elixirQty={1}
-    careKitQty={1}
     elixirUsed={false}
     showFeedMenu={false}
     confirmElixir={false}
@@ -123,7 +121,11 @@ describe('nursery expandable collectible cards', () => {
     expect(html).toContain('Imprint');
     expect(html).toContain('Rest');
     expect(html).toContain('Elixir');
-    expect(html).toContain('Care Kit');
+    expect(html).toContain('Rename');
+    expect(html).toContain('Release / Burn Card');
+    expect(html).not.toContain('Clean');
+    expect(html).not.toContain('Sponge');
+    expect(html).not.toContain('Care Kit');
     expect(html).toContain('data-nursery-care');
     expect(html).toContain('Inspect');
     expect(html).not.toContain('Morale');
@@ -156,7 +158,9 @@ describe('nursery expandable collectible cards', () => {
     expect(nursery).toContain('expandable');
     expect(nursery).toContain('CompanionNurseryCareActions');
     expect(nursery).toContain('imprint_elixir');
-    expect(nursery).toContain('care_kit');
+    expect(nursery).not.toContain('care_kit');
+    expect(nursery).not.toContain('sponge');
+    expect(nursery).toContain('Feed, imprint, and rest your young companions.');
     expect(nursery).not.toContain('stats-panel');
     expect(nursery).not.toContain('care-meters');
     expect(nursery).not.toContain('companion-care-panel');

@@ -33,28 +33,12 @@
       "category": "feed"
     },
     {
-      "item_id": "sponge",
-      "name": "Sponge",
-      "description": "Cleans your companion. +100% cleanliness",
-      "cost": 20,
-      "effect": {"type": "care", "action": "clean", "value": 1.0},
-      "category": "clean"
-    },
-    {
       "item_id": "imprint_elixir",
       "name": "Imprint Elixir",
       "description": "Premium imprint. +50% imprint instantly (1-time use per companion)",
       "cost": 150,
       "effect": {"type": "imprint_elixir", "value": 0.5},
       "category": "imprint"
-    },
-    {
-      "item_id": "care_kit",
-      "name": "Care Kit",
-      "description": "Boosts all care meters by +70% (capped at 100%)",
-      "cost": 45,
-      "effect": {"type": "care_all", "value": 0.7},
-      "category": "all"
     }
   ]
 }

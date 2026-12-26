@@ -87,10 +87,6 @@ function formatUseItemMessage(itemId: string, dustGained: number): string {
     case 'imprint_elixir':
     case 'imprint_boost':
       return 'Used Imprint Elixir: +50 Imprint!';
-    case 'care_kit':
-      return `Used Care Kit: +70% all meters${dustSuffix}`;
-    case 'sponge':
-      return `Used Sponge: Cleanliness restored${dustSuffix}`;
     case 'meat':
       return `Used Meat: Hunger restored${dustSuffix}`;
     case 'jerky':
@@ -560,9 +556,7 @@ export function CampView() {
                     const ids = feedIds[diet] || [];
                     return inventory.filter(entry => ids.includes(entry.item_id) && entry.quantity > 0);
                   })()}
-                  spongeQty={getItemQuantity('sponge')}
                   elixirQty={getItemQuantity('imprint_elixir')}
-                  careKitQty={getItemQuantity('care_kit')}
                   elixirUsed={Boolean(item.origin_metadata?._imprint_elixir_used)}
                   showFeedMenu={showFeedMenu && selectedCompanion === item.uuid}
                   confirmElixir={confirmElixir && selectedCompanion === item.uuid}

@@ -22,7 +22,7 @@ import {
 import { getCompanionReleaseShards } from '../lib/releaseShards';
 
 const TUTORIAL_STEPS = [
-  { title: 'Welcome to the Nursery', text: 'This is where babies, juveniles, and adolescents are cared for. Feed, clean, imprint, and rest your young companions.' },
+  { title: 'Welcome to the Nursery', text: 'This is where babies, juveniles, and adolescents are cared for. Feed, imprint, and rest your young companions.' },
   { title: 'Care Actions', text: 'Expand a companion card to feed, imprint, rest, or use items from your inventory. Imprint and Rest are always free.' },
   { title: 'Growth', text: 'As your companion grows, they will eventually become adults and move to the Camp!' },
 ];
@@ -73,10 +73,6 @@ function formatUseItemMessage(itemId: string, dustGained: number): string {
     case 'imprint_elixir':
     case 'imprint_boost':
       return 'Used Imprint Elixir: +50 Imprint!';
-    case 'care_kit':
-      return `Used Care Kit: care restored${dustSuffix}`;
-    case 'sponge':
-      return `Used Sponge: companion cleaned${dustSuffix}`;
     case 'meat':
       return `Used Meat: Food restored${dustSuffix}`;
     case 'jerky':
@@ -440,9 +436,7 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
                       const ids = feedIds[diet] || [];
                       return inventory.filter(entry => ids.includes(entry.item_id) && entry.quantity > 0);
                     })()}
-                    spongeQty={getItemQuantity('sponge')}
                     elixirQty={getItemQuantity('imprint_elixir')}
-                    careKitQty={getItemQuantity('care_kit')}
                     elixirUsed={Boolean(item.origin_metadata?._imprint_elixir_used)}
                     showFeedMenu={showFeedMenu && selectedCompanion === item.uuid}
                     confirmElixir={confirmElixir && selectedCompanion === item.uuid}

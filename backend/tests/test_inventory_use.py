@@ -14,8 +14,7 @@ from app.models import Base, CareState, Companion, CurrencyLedger, InventoryItem
 from app.services import session_service
 
 
-SPONGE_DUST = 6
-CARE_KIT_DUST = 13
+MEAT_DUST = 4
 STARTING_DUST = 40
 
 
@@ -153,10 +152,10 @@ async def schema_ready():
 
 
 @pytest.mark.asyncio
-async def test_use_sponge_restores_cleanliness_awards_dust_and_decrements(schema_ready):
+async def test_use_meat_restores_hunger_awards_dust_and_decrements(schema_ready):
     user = await _create_user()
-    companion = await _create_companion(user.id, cleanliness=0.1)
-    await _grant_item(user.id, "sponge", 2)
+    companion = await _create_companion(user.id, hunger=0.2)
+    await _grant_item(user.id, "meat", 2)
     headers = await _auth_headers(user.id)
 
     transport = ASGITransport(app=app)
@@ -164,28 +163,28 @@ async def test_use_sponge_restores_cleanliness_awards_dust_and_decrements(schema
         response = await client.post(
             "/api/inventory/use",
             headers=headers,
-            json={"companion_uuid": str(companion.uuid), "item_id": "sponge"},
+            json={"companion_uuid": str(companion.uuid), "item_id": "meat"},
         )
 
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["success"] is True
-    assert body["dust_gained"] == SPONGE_DUST
-    assert body["care_state"]["cleanliness"] == 1.0
+    assert body["dust_gained"] == MEAT_DUST
+    assert body["care_state"]["hunger"] == pytest.approx(0.6)
 
     care_state = await _care_state(companion.uuid)
-    assert care_state.cleanliness == 1.0
-    assert await _inventory_quantity(user.id, "sponge") == 1
+    assert care_state.hunger == pytest.approx(0.6)
+    assert await _inventory_quantity(user.id, "meat") == 1
 
     ledger = await _ledger(user.id)
-    assert ledger.dust_balance == STARTING_DUST + SPONGE_DUST
+    assert ledger.dust_balance == STARTING_DUST + MEAT_DUST
     awards = [
         entry
         for entry in (ledger.transaction_log or [])
-        if entry.get("source") == "care_care_sponge"
+        if entry.get("source") == "care_care_meat"
     ]
     assert len(awards) == 1
-    assert awards[0]["amount"] == SPONGE_DUST
+    assert awards[0]["amount"] == MEAT_DUST
 
 
 @pytest.mark.asyncio
@@ -225,7 +224,7 @@ async def test_use_imprint_elixir_caps_imprint_and_rejects_second_use(schema_rea
 
 
 @pytest.mark.asyncio
-async def test_use_care_kit_boosts_all_meters_awards_dust_and_decrements(schema_ready):
+async def test_use_deprecated_sponge_and_care_kit_is_rejected(schema_ready):
     user = await _create_user()
     companion = await _create_companion(
         user.id,
@@ -234,41 +233,43 @@ async def test_use_care_kit_boosts_all_meters_awards_dust_and_decrements(schema_
         morale=0.1,
         cleanliness=0.4,
     )
+    await _grant_item(user.id, "sponge", 2)
     await _grant_item(user.id, "care_kit", 1)
     headers = await _auth_headers(user.id)
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.post(
+        sponge = await client.post(
+            "/api/inventory/use",
+            headers=headers,
+            json={"companion_uuid": str(companion.uuid), "item_id": "sponge"},
+        )
+        care_kit = await client.post(
             "/api/inventory/use",
             headers=headers,
             json={"companion_uuid": str(companion.uuid), "item_id": "care_kit"},
         )
 
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["dust_gained"] == CARE_KIT_DUST
-    assert body["care_state"]["hunger"] == pytest.approx(0.9)
-    assert body["care_state"]["energy"] == pytest.approx(1.0)
-    assert body["care_state"]["morale"] == pytest.approx(0.8)
-    assert body["care_state"]["cleanliness"] == pytest.approx(1.0)
+    assert sponge.status_code == 400, sponge.text
+    assert care_kit.status_code == 400, care_kit.text
+    assert await _inventory_quantity(user.id, "sponge") == 2
+    assert await _inventory_quantity(user.id, "care_kit") == 1
 
     care_state = await _care_state(companion.uuid)
-    assert care_state.hunger == pytest.approx(0.9)
-    assert care_state.energy == pytest.approx(1.0)
-    assert care_state.morale == pytest.approx(0.8)
-    assert care_state.cleanliness == pytest.approx(1.0)
-    assert await _inventory_quantity(user.id, "care_kit") == 0
+    assert care_state.hunger == pytest.approx(0.2)
+    assert care_state.energy == pytest.approx(0.5)
+    assert care_state.morale == pytest.approx(0.1)
+    assert care_state.cleanliness == pytest.approx(0.4)
 
     ledger = await _ledger(user.id)
-    assert ledger.dust_balance == STARTING_DUST + CARE_KIT_DUST
+    assert ledger.dust_balance == STARTING_DUST
 
 
 @pytest.mark.asyncio
 async def test_use_item_rejected_when_companion_is_on_expedition(schema_ready):
     user = await _create_user()
     companion = await _create_companion(user.id, current_state="on_expedition")
-    await _grant_item(user.id, "sponge", 1)
+    await _grant_item(user.id, "meat", 1)
     headers = await _auth_headers(user.id)
 
     transport = ASGITransport(app=app)
@@ -276,14 +277,14 @@ async def test_use_item_rejected_when_companion_is_on_expedition(schema_ready):
         response = await client.post(
             "/api/inventory/use",
             headers=headers,
-            json={"companion_uuid": str(companion.uuid), "item_id": "sponge"},
+            json={"companion_uuid": str(companion.uuid), "item_id": "meat"},
         )
 
     assert response.status_code == 400, response.text
     assert response.json()["detail"] == "Companion is currently on an expedition"
-    assert await _inventory_quantity(user.id, "sponge") == 1
+    assert await _inventory_quantity(user.id, "meat") == 1
     care_state = await _care_state(companion.uuid)
-    assert care_state.cleanliness == pytest.approx(0.2)
+    assert care_state.hunger == pytest.approx(0.2)
     ledger = await _ledger(user.id)
     assert ledger.dust_balance == STARTING_DUST
 
@@ -312,8 +313,8 @@ async def test_use_mined_material_is_rejected(schema_ready):
 @pytest.mark.asyncio
 async def test_forced_commit_error_rolls_back_item_and_dust(schema_ready, monkeypatch):
     user = await _create_user()
-    companion = await _create_companion(user.id, cleanliness=0.1)
-    await _grant_item(user.id, "sponge", 1)
+    companion = await _create_companion(user.id, hunger=0.1)
+    await _grant_item(user.id, "meat", 1)
     headers = await _auth_headers(user.id)
 
     async def exploding_commit(self):
@@ -327,12 +328,12 @@ async def test_forced_commit_error_rolls_back_item_and_dust(schema_ready, monkey
             await client.post(
                 "/api/inventory/use",
                 headers=headers,
-                json={"companion_uuid": str(companion.uuid), "item_id": "sponge"},
+                json={"companion_uuid": str(companion.uuid), "item_id": "meat"},
             )
 
-    assert await _inventory_quantity(user.id, "sponge") == 1
+    assert await _inventory_quantity(user.id, "meat") == 1
     care_state = await _care_state(companion.uuid)
-    assert care_state.cleanliness == pytest.approx(0.1)
+    assert care_state.hunger == pytest.approx(0.1)
     ledger = await _ledger(user.id)
     assert ledger.dust_balance == STARTING_DUST
     assert ledger.transaction_log == []

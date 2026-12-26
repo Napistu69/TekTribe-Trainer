@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { CompanionCollectibleCard, nextCollectibleExpanded } from '../CompanionCollectibleCard';
+import { CompanionCampCareActions } from '../CompanionCampCareActions';
 import { CompanionInspectModal } from '../CompanionInspectModal';
 import {
   CLOSED_INSPECT_MODAL,
@@ -102,7 +103,7 @@ describe('collectible card rendering', () => {
     expect(html).toContain('R0 Body');
     expect(html).toContain('Forage Satchel');
     expect(html).toContain('Inspect');
-    expect(html).toContain('Care / Feed');
+    expect(html).toContain('Feed');
     expect(html).toContain('Gear / Equip');
     expect(html).toContain('Health');
     expect(html).toContain('Stamina');
@@ -162,7 +163,7 @@ describe('collectible card rendering', () => {
     expect(html).toContain('HP ');
     expect(html).toContain('Food ');
     expect(html).not.toContain('Inspect');
-    expect(html).not.toContain('Care / Feed');
+    expect(html).not.toContain('Feed');
     expect(html).not.toContain('Morale');
     expect(html).not.toContain('Cleanliness');
   });
@@ -183,7 +184,7 @@ describe('collectible card rendering', () => {
     expect(html).toContain('data-expanded="true"');
     expect(html).toContain('is-expanded');
     expect(html).toContain('Inspect');
-    expect(html).toContain('Care / Feed');
+    expect(html).toContain('Feed');
     expect(html).toContain('Set Active');
     expect(html).toContain('Gear / Equip');
     expect(html).toContain('Collapse Pip');
@@ -249,6 +250,8 @@ describe('inspect modal open and close', () => {
     expect(opened).not.toContain('Morale');
     expect(opened).not.toContain('Cleanliness');
     expect(opened).not.toContain('Hunger');
+    expect(opened).toContain('Feed');
+    expect(opened).not.toContain('Care / Feed');
     expect(opened).not.toContain('Happiness');
     expect(opened).not.toMatch(/0x[a-fA-F0-9]{8,}/);
     expect(opened.toLowerCase()).not.toContain('transaction');
@@ -274,6 +277,9 @@ describe('camp and nursery wiring', () => {
     expect(camp).not.toContain('stats-panel');
     expect(camp).not.toContain('care-meters');
     expect(camp).not.toContain('companion-care-panel');
+    expect(camp).not.toContain('sponge');
+    expect(camp).not.toContain('care_kit');
+    expect(camp).not.toContain('Care Kit');
     expect(nursery).toContain('CompanionCollectibleCard');
     expect(nursery).toContain('CompanionInspectModal');
     expect(nursery).toContain('CompanionNurseryCareActions');
@@ -288,5 +294,51 @@ describe('camp and nursery wiring', () => {
     expect(hatchery).not.toContain('stats-panel');
     expect(hatchery).not.toContain('care-meters');
     expect(hatchery).not.toContain('companion-care-panel');
+  });
+
+  it('renders Camp care actions without Clean or Care Kit', () => {
+    const html = renderToStaticMarkup(
+      <CompanionCollectibleCard
+        companion={sample}
+        rosterIndex={0}
+        layout="compact"
+        expandable
+        expanded
+        careSlot={(
+          <CompanionCampCareActions
+            companion={sample}
+            loading={false}
+            onExpedition={false}
+            feeds={[{ item_id: 'berries', name: 'Berries', quantity: 2 }]}
+            elixirQty={1}
+            elixirUsed={false}
+            showFeedMenu={false}
+            confirmElixir={false}
+            locked={false}
+            shardAmount={40}
+            onToggleFeed={() => undefined}
+            onUseItem={() => undefined}
+            onFreeAction={() => undefined}
+            onConfirmElixir={() => undefined}
+            onCancelElixir={() => undefined}
+            onBuyFeed={() => undefined}
+            onRename={() => undefined}
+            onToggleLock={() => undefined}
+            onRelease={() => undefined}
+          />
+        )}
+      />,
+    );
+    expect(html).toContain('data-camp-care');
+    expect(html).toContain('Feed');
+    expect(html).toContain('Imprint');
+    expect(html).toContain('Elixir');
+    expect(html).toContain('Rest');
+    expect(html).toContain('Rename');
+    expect(html).toContain('Release / Burn Card');
+    expect(html).not.toContain('Clean');
+    expect(html).not.toContain('Sponge');
+    expect(html).not.toContain('Care Kit');
+    expect(html).not.toContain('Care / Feed');
   });
 });

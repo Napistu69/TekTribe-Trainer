@@ -74,9 +74,9 @@ const BIOMES: Biome[] = [
   { zone_id: 'verdant_hollow', name: 'Verdant Hollow', description: 'A lush forest clearing with gentle creatures and abundant resources. Perfect for new companions.', resources: ['Dust', 'Meat', 'Berries', 'Common Eggs'], risk_level: 0.125, in_phase1: true, imagePrefix: 'Verdant_Hollow', rewards: ['Dust', 'Meat', 'Berries', 'Common Egg', 'Uncommon Egg'] },
   { zone_id: 'mirelands', name: 'Mirelands', description: 'A swampy wetland teeming with rare herbs and hidden dangers.', resources: ['Dust', 'Shards', 'Jerky', 'Crops', 'Uncommon Eggs'], risk_level: 0.3, in_phase1: false, imagePrefix: 'Mirelands', rewards: ['Dust', 'Shards', 'Jerky', 'Crops', 'Uncommon Egg', 'Rare Egg'], unlock_criteria: { type: 'adult_companions', threshold: 1, description: 'Raise your first Adult companion', icon: '🦕' } },
   { zone_id: 'stonecrest', name: 'Stonecrest', description: 'Mountain peaks offering rare minerals and challenging climbs.', resources: ['Dust', 'Shards', 'Cuboids', 'Rare Eggs'], risk_level: 0.5, in_phase1: false, imagePrefix: 'Stonecrest', rewards: ['Dust', 'Shards', 'Cuboids', 'Rare Egg', 'Epic Egg'], unlock_criteria: { type: 'dust_spent', threshold: 1000, description: 'Spend 1,000 Dust total', icon: '✨' } },
-  { zone_id: 'emberfall', name: 'Emberfall', description: 'Volcanic terrain with rare minerals and extreme hazards.', resources: ['Dust', 'Shards', 'Cuboids', 'Sponge', 'Rare Eggs'], risk_level: 0.7, in_phase1: false, imagePrefix: 'Emberfall', rewards: ['Dust', 'Shards', 'Cuboids', 'Sponge', 'Rare Egg', 'Epic Egg'], unlock_criteria: { type: 'shards_spent', threshold: 1000, description: 'Spend 1,000 Shards total', icon: '💎' } },
+  { zone_id: 'emberfall', name: 'Emberfall', description: 'Volcanic terrain with rare minerals and extreme hazards.', resources: ['Dust', 'Shards', 'Cuboids', 'Rare Eggs'], risk_level: 0.7, in_phase1: false, imagePrefix: 'Emberfall', rewards: ['Dust', 'Shards', 'Cuboids', 'Rare Egg', 'Epic Egg'], unlock_criteria: { type: 'shards_spent', threshold: 1000, description: 'Spend 1,000 Shards total', icon: '💎' } },
   { zone_id: 'tek_ruins', name: 'Tek Ruins', description: 'Ancient ruins filled with Oracle fragments and technological remnants.', resources: ['Dust', 'Shards', 'Cuboids', 'Imprint Boost', 'Epic Eggs'], risk_level: 0.8, in_phase1: false, imagePrefix: 'Tek_Ruins', rewards: ['Dust', 'Shards', 'Cuboids', 'Imprint Boost', 'Epic Egg', 'Ascendant Egg'], unlock_criteria: { type: 'expeditions_completed', threshold: 250, description: 'Complete 250 expeditions', icon: '🗺️' } },
-  { zone_id: 'void_center', name: 'Void Center', description: 'A liminal space between worlds, filled with legacy fragments and rescue signals.', resources: ['Dust', 'Shards', 'Cuboids', 'Care Kit', 'Epic Eggs'], risk_level: 0.9, in_phase1: false, imagePrefix: 'Void_Center', rewards: ['Dust', 'Shards', 'Cuboids', 'Care Kit', 'Epic Egg', 'Ascendant Egg'], unlock_criteria: { type: 'expeditions_completed', threshold: 500, description: 'Complete 500 expeditions', icon: '🌌' } },
+  { zone_id: 'void_center', name: 'Void Center', description: 'A liminal space between worlds, filled with legacy fragments and rescue signals.', resources: ['Dust', 'Shards', 'Cuboids', 'Epic Eggs'], risk_level: 0.9, in_phase1: false, imagePrefix: 'Void_Center', rewards: ['Dust', 'Shards', 'Cuboids', 'Epic Egg', 'Ascendant Egg'], unlock_criteria: { type: 'expeditions_completed', threshold: 500, description: 'Complete 500 expeditions', icon: '🌌' } },
 ];
 
 const COMPANION_IMAGES: Record<string, string> = {
@@ -308,7 +308,7 @@ export function ExploreView() {
   const formatRewards = (rewards: Record<string, number>) => {
     const ITEM_EMOJI: Record<string, string> = {
       meat: '🥩', jerky: '🥓', berries: '🍒', crops: '🥕',
-      sponge: '🧽', imprint_elixir: '🧪', imprint_boost: '🧪', care_kit: '🧰',
+      imprint_elixir: '🧪', imprint_boost: '🧪',
     };
     const EGG_IMAGES: Record<string, string> = {
       'Common Egg': '/assets/Hatch System/Egg_Common.png',
@@ -325,10 +325,8 @@ export function ExploreView() {
     if (rewards.jerky) parts.push(<span key="jerky">{ITEM_EMOJI.jerky} {rewards.jerky} Jerky</span>);
     if (rewards.berries) parts.push(<span key="berries">{ITEM_EMOJI.berries} {rewards.berries} Berries</span>);
     if (rewards.crops) parts.push(<span key="crops">{ITEM_EMOJI.crops} {rewards.crops} Crops</span>);
-    if (rewards.sponge) parts.push(<span key="sponge">{ITEM_EMOJI.sponge} {rewards.sponge} Sponge</span>);
     if (rewards.imprint_elixir) parts.push(<span key="imprint_elixir">{ITEM_EMOJI.imprint_elixir} {rewards.imprint_elixir} Imprint Elixir</span>);
     if (rewards.imprint_boost) parts.push(<span key="imprint_boost">{ITEM_EMOJI.imprint_boost} {rewards.imprint_boost} Imprint Elixir</span>);
-    if (rewards.care_kit) parts.push(<span key="care_kit">{ITEM_EMOJI.care_kit} {rewards.care_kit} Care Kit</span>);
     if (rewards.common_egg) parts.push(<span key="common_egg"><img className="reward-icon" src={EGG_IMAGES['Common Egg']} alt="" /> {rewards.common_egg} Common Egg{rewards.common_egg > 1 ? 's' : ''}</span>);
     if (rewards.uncommon_egg) parts.push(<span key="uncommon_egg"><img className="reward-icon" src={EGG_IMAGES['Uncommon Egg']} alt="" /> {rewards.uncommon_egg} Uncommon Egg{rewards.uncommon_egg > 1 ? 's' : ''}</span>);
     if (rewards.rare_egg) parts.push(<span key="rare_egg"><img className="reward-icon" src={EGG_IMAGES['Rare Egg']} alt="" /> {rewards.rare_egg} Rare Egg{rewards.rare_egg > 1 ? 's' : ''}</span>);
@@ -354,9 +352,7 @@ export function ExploreView() {
     if (reward.startsWith('Berries')) return '🍒';
     if (reward.startsWith('Jerky')) return '🥓';
     if (reward.startsWith('Crops')) return '🥕';
-    if (reward.startsWith('Sponge')) return '🧽';
     if (reward.startsWith('Imprint Boost')) return '💫';
-    if (reward.startsWith('Care Kit')) return '🧰';
     return null;
   };
 

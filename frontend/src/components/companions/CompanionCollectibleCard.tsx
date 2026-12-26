@@ -239,7 +239,7 @@ export function CompanionCollectibleCard({
             }}
             disabled={careDisabled}
           >
-            Care / Feed
+            Feed
           </button>
           {onTrain && (
             <button

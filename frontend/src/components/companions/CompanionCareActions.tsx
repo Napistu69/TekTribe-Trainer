@@ -19,9 +19,7 @@ export interface CompanionCareActionsProps {
   loading: boolean;
   onExpedition: boolean;
   feeds: CareFeedItem[];
-  spongeQty: number;
   elixirQty: number;
-  careKitQty: number;
   elixirUsed: boolean;
   showFeedMenu: boolean;
   confirmElixir: boolean;
@@ -72,9 +70,7 @@ export function CompanionCareActions({
   loading,
   onExpedition,
   feeds,
-  spongeQty,
   elixirQty,
-  careKitQty,
   elixirUsed,
   showFeedMenu,
   confirmElixir,
@@ -132,10 +128,6 @@ export function CompanionCareActions({
             </div>
           )}
         </div>
-        <button className="care-action-btn" type="button" onClick={() => onUseItem('sponge')} disabled={loading || spongeQty === 0 || onExpedition}>
-          <span className="care-icon">🧽</span>
-          <span className="care-label">Clean {spongeQty > 0 ? `(${spongeQty})` : ''}</span>
-        </button>
         <button className="care-action-btn" type="button" onClick={() => onFreeAction('imprint')} disabled={loading || onExpedition}>
           <span className="care-icon">💚</span>
           <span className="care-label">Imprint</span>
@@ -150,10 +142,6 @@ export function CompanionCareActions({
           <span className="care-icon">🧪</span>
           <span className="care-label">Elixir {elixirUsed ? '' : elixirQty > 0 ? `(${elixirQty})` : ''}</span>
           {elixirUsed && <span className="care-used-badge">Used</span>}
-        </button>
-        <button className="care-action-btn" type="button" onClick={() => onUseItem('care_kit')} disabled={loading || careKitQty === 0 || onExpedition}>
-          <span className="care-icon">🧰</span>
-          <span className="care-label">Care Kit {careKitQty > 0 ? `(${careKitQty})` : ''}</span>
         </button>
         <button className="care-action-btn" type="button" onClick={() => onFreeAction('rest')} disabled={loading || onExpedition}>
           <span className="care-icon">💤</span>

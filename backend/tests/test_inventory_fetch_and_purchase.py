@@ -19,7 +19,7 @@ from app.services import session_service
 
 
 MEAT_COST = 15
-SPONGE_COST = 20
+BERRIES_COST = 15
 
 
 async def _ensure_schema() -> None:
@@ -124,7 +124,7 @@ async def test_inventory_get_without_trailing_slash_returns_purchased_items(sche
 
 @pytest.mark.asyncio
 async def test_inventory_get_with_trailing_slash_returns_purchased_items(schema_ready):
-    user = await _create_user(dust=SPONGE_COST)
+    user = await _create_user(dust=BERRIES_COST)
     headers = await _auth_headers(user.id)
 
     transport = ASGITransport(app=app)
@@ -136,7 +136,7 @@ async def test_inventory_get_with_trailing_slash_returns_purchased_items(schema_
         purchased = await client.post(
             "/api/inventory/purchase",
             headers=headers,
-            json={"item_id": "sponge", "quantity": 1},
+            json={"item_id": "berries", "quantity": 1},
         )
         assert purchased.status_code == 200, purchased.text
 
@@ -146,9 +146,62 @@ async def test_inventory_get_with_trailing_slash_returns_purchased_items(schema_
     assert response.status_code != 307
     items = response.json()["items"]
     assert len(items) == 1
-    assert items[0]["item_id"] == "sponge"
+    assert items[0]["item_id"] == "berries"
     assert items[0]["quantity"] == 1
-    assert items[0]["name"] == "Sponge"
+    assert items[0]["name"] == "Berries"
+
+
+async def _grant_item(user_id: str, item_id: str, quantity: int = 1) -> None:
+    async with AsyncSessionLocal() as session:
+        session.add(
+            InventoryItem(
+                user_id=user_id,
+                item_id=item_id,
+                quantity=quantity,
+            )
+        )
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_shop_and_inventory_omit_deprecated_clean_and_care_kit(schema_ready):
+    user = await _create_user(dust=200)
+    headers = await _auth_headers(user.id)
+    await _grant_item(user.id, "sponge", 3)
+    await _grant_item(user.id, "care_kit", 2)
+    await _grant_item(user.id, "meat", 1)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        shop = await client.get("/api/economy/shop")
+        inventory = await client.get("/api/inventory", headers=headers)
+        sponge_buy = await client.post(
+            "/api/inventory/purchase",
+            headers=headers,
+            json={"item_id": "sponge", "quantity": 1},
+        )
+        care_kit_buy = await client.post(
+            "/api/inventory/purchase",
+            headers=headers,
+            json={"item_id": "care_kit", "quantity": 1},
+        )
+
+    assert shop.status_code == 200, shop.text
+    shop_ids = {item["item_id"] for item in shop.json()}
+    assert "sponge" not in shop_ids
+    assert "care_kit" not in shop_ids
+    assert {"meat", "jerky", "berries", "crops", "imprint_elixir"} <= shop_ids
+
+    assert inventory.status_code == 200, inventory.text
+    inventory_ids = {item["item_id"] for item in inventory.json()["items"]}
+    assert inventory_ids == {"meat"}
+    assert await _inventory_quantity(user.id, "sponge") == 3
+    assert await _inventory_quantity(user.id, "care_kit") == 2
+
+    assert sponge_buy.status_code == 402, sponge_buy.text
+    assert care_kit_buy.status_code == 402, care_kit_buy.text
+    assert await _inventory_quantity(user.id, "sponge") == 3
+    assert await _inventory_quantity(user.id, "care_kit") == 2
 
 
 @pytest.mark.asyncio
