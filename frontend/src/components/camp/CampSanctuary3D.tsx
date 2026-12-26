@@ -123,6 +123,24 @@ function fadeClip(
   if (from && from !== to) to.crossFadeFrom(from, 0.18, false);
 }
 
+function dressCampCreature(root: THREE.Object3D, bloomOff: boolean): void {
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    if (!bloomOff) return;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    materials.forEach((entry) => {
+      const standard = entry as THREE.MeshStandardMaterial;
+      if (!standard?.isMeshStandardMaterial) return;
+      standard.emissive.set('#000000');
+      standard.emissiveIntensity = 0;
+      standard.toneMapped = true;
+    });
+  });
+}
+
 function attachMixer(scene: THREE.Object3D, look: CampCreatureLook, clips: THREE.AnimationClip[]): {
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
@@ -500,6 +518,8 @@ export default function CampSanctuary3D({
           if (gltf) {
             const cloned = cloneGltfScene(gltf);
             cloned.scale.setScalar(look.scale);
+            plantOnSurface(cloned, 0);
+            dressCampCreature(cloned, true);
             body.add(cloned);
             const attached = attachMixer(cloned, look, gltf.animations);
             mixer = attached.mixer;
@@ -507,11 +527,15 @@ export default function CampSanctuary3D({
           } else {
             const fallback = buildProceduralCreature(look);
             fallback.scale.setScalar(look.scale);
+            plantOnSurface(fallback, 0);
+            dressCampCreature(fallback, false);
             body.add(fallback);
           }
         } else {
           const fallback = buildProceduralCreature(look);
           fallback.scale.setScalar(look.scale);
+          plantOnSurface(fallback, 0);
+          dressCampCreature(fallback, false);
           body.add(fallback);
         }
 
@@ -641,7 +665,8 @@ export default function CampSanctuary3D({
       } else if (selectedActor) {
         desiredTarget.set(
           selectedActor.sim.x,
-          clearingElevation(selectedActor.sim.x, selectedActor.sim.z, CAMP_CLEARING_RADIUS) + 0.95,
+          clearingElevation(selectedActor.sim.x, selectedActor.sim.z, CAMP_CLEARING_RADIUS)
+            + (selectedActor.look.plan === 'stego' ? 1.12 : 0.95),
           selectedActor.sim.z,
         );
         focusBlend = Math.min(1, focusBlend + dt * 1.8);
@@ -654,7 +679,8 @@ export default function CampSanctuary3D({
         orbit.radius += ((1.72 - orbit.radius) * Math.min(1, dt * 2.1)) * focusBlend;
         orbit.phi += ((1.18 - orbit.phi) * Math.min(1, dt * 1.6)) * focusBlend;
       } else if (selectedActor) {
-        orbit.radius += ((6.6 - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
+        const focusRadius = selectedActor.look.plan === 'stego' ? 5.15 : 6.6;
+        orbit.radius += ((focusRadius - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
       }
 
       live.forEach((actor) => {

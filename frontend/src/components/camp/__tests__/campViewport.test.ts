@@ -42,6 +42,8 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).toContain('buildProceduralCreature');
     expect(viewport).toContain('CAMP_SHEPHERD_GUIDES');
     expect(viewport).toContain('AnimationMixer');
+    expect(viewport).toContain('dressCampCreature');
+    expect(viewport).toContain('plantOnSurface');
     expect(viewport).toContain('campShepherd');
     expect(viewport).toContain('data-camp-shepherd-callout');
     expect(viewport).toContain('dressCampPropGlbs');

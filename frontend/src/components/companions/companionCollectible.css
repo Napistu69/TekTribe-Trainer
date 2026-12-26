@@ -12,11 +12,22 @@
   margin: 0.15rem 0 0.35rem;
 }
 
+.camp-view h1.camp-roster-heading {
+  font-size: 1.05rem;
+  margin: 0.05rem 0 0.2rem;
+}
+
 .companion-card-deck {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 1rem;
   margin: 0.75rem 0 1.25rem;
+}
+
+.companion-card-deck.is-compact {
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 0.55rem;
+  margin: 0.35rem 0 0.65rem;
 }
 
 .camp-roster-viewport {
@@ -259,6 +270,146 @@
   cursor: not-allowed;
 }
 
+.companion-expand-toggle {
+  appearance: none;
+  margin-left: auto;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--card-rarity) 45%, var(--border));
+  background: color-mix(in srgb, var(--card-rarity) 16%, var(--field-bg));
+  color: var(--card-ink);
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.companion-collectible.is-compact {
+  min-height: 0;
+  transition: min-height 0.22s ease, padding 0.22s ease, box-shadow 0.22s ease;
+}
+
+.companion-collectible.is-compact.is-collapsed {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-areas:
+    'portrait header'
+    'portrait name'
+    'portrait swatches';
+  column-gap: 0.65rem;
+  row-gap: 0.18rem;
+  align-items: center;
+  padding: 0.5rem 0.55rem 0.55rem;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-collectible-header {
+  grid-area: header;
+  margin-bottom: 0;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-collectible-name {
+  grid-area: name;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-collectible-portrait {
+  grid-area: portrait;
+  min-height: 72px;
+  margin: 0;
+  border-radius: 12px;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-collectible-portrait img {
+  width: 62px;
+  height: 62px;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-portrait-chips {
+  left: 0.2rem;
+  right: 0.2rem;
+  bottom: 0.2rem;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-level-chip,
+.companion-collectible.is-compact.is-collapsed .companion-stage-chip {
+  padding: 0.08rem 0.28rem;
+  font-size: 0.58rem;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-collectible-swatches {
+  grid-area: swatches;
+  justify-content: flex-start;
+  gap: 0.22rem;
+  margin: 0;
+}
+
+.companion-collectible.is-compact.is-collapsed .companion-swatch {
+  width: 14px;
+  height: 14px;
+}
+
+.companion-card-deck.is-compact > [data-camp-card]:has(.companion-collectible.is-expanded) {
+  grid-column: span 2;
+}
+
+.companion-collectible.is-compact.is-expanded {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  grid-template-areas:
+    'header header'
+    'portrait name'
+    'portrait swatches'
+    'portrait pills'
+    'actions actions';
+  column-gap: 0.65rem;
+  row-gap: 0.28rem;
+  align-items: center;
+  padding: 0.55rem 0.6rem 0.6rem;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-header {
+  grid-area: header;
+  margin-bottom: 0;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-name {
+  grid-area: name;
+  margin: 0;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-portrait {
+  grid-area: portrait;
+  min-height: 92px;
+  margin: 0;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-portrait img {
+  width: 76px;
+  height: 76px;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-swatches {
+  grid-area: swatches;
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-pills {
+  grid-area: pills;
+  margin: 0;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-actions {
+  grid-area: actions;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 0.15rem;
+}
+
+.companion-collectible.is-compact.is-expanded .companion-collectible-actions button {
+  padding: 0.3rem 0.35rem;
+}
+
 .companion-collectible.is-showcase {
   width: min(320px, 100%);
   margin: 0 auto;
@@ -420,6 +571,29 @@
     grid-template-columns: 1fr;
   }
 
+  .companion-card-deck.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .companion-collectible.is-compact.is-collapsed {
+    grid-template-columns: 58px minmax(0, 1fr);
+    padding: 0.4rem 0.42rem 0.42rem;
+  }
+
+  .companion-collectible.is-compact.is-collapsed .companion-collectible-portrait {
+    min-height: 58px;
+  }
+
+  .companion-collectible.is-compact.is-collapsed .companion-collectible-portrait img {
+    width: 50px;
+    height: 50px;
+  }
+
+  .companion-collectible.is-compact.is-expanded {
+    grid-column: 1 / -1;
+  }
+
   .companion-inspect-layout,
   .companion-inspect-grid,
   .companion-inspect-regions {
@@ -434,6 +608,7 @@
 @media (prefers-reduced-motion: reduce) {
   .companion-collectible,
   .companion-collectible.is-showcase,
+  .companion-collectible.is-compact,
   .companion-collectible-foil {
     animation: none !important;
     transform: none !important;

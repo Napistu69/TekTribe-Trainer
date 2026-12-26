@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react';
+import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from 'react';
 import {
   carePercent,
   colorRegionSwatches,
@@ -15,6 +15,8 @@ import {
 } from './companionCollectible';
 import './companionCollectible.css';
 
+export type CompanionCollectibleLayout = 'full' | 'compact';
+
 export interface CompanionCollectibleCardProps {
   companion: CollectibleCompanion;
   rosterIndex?: number;
@@ -23,10 +25,19 @@ export interface CompanionCollectibleCardProps {
   equippedGear?: string[];
   showcase?: boolean;
   careDisabled?: boolean;
+  layout?: CompanionCollectibleLayout;
+  expandable?: boolean;
+  expanded?: boolean;
+  defaultExpanded?: boolean;
   onInspect?: (companion: CollectibleCompanion) => void;
   onSetActive?: (companion: CollectibleCompanion) => void;
   onCare?: (companion: CollectibleCompanion) => void;
   onGear?: (companion: CollectibleCompanion) => void;
+  onToggleExpand?: (companion: CollectibleCompanion, expanded: boolean) => void;
+}
+
+export function nextCollectibleExpanded(current: boolean): boolean {
+  return !current;
 }
 
 export function CompanionCollectibleCard({
@@ -37,11 +48,22 @@ export function CompanionCollectibleCard({
   equippedGear,
   showcase = false,
   careDisabled = false,
+  layout = 'full',
+  expandable = false,
+  expanded,
+  defaultExpanded,
   onInspect,
   onSetActive,
   onCare,
   onGear,
+  onToggleExpand,
 }: CompanionCollectibleCardProps) {
+  const compact = layout === 'compact' && !showcase;
+  const canExpand = compact && expandable;
+  const [uncontrolledExpanded, setUncontrolledExpanded] = useState(
+    defaultExpanded ?? (!compact || !expandable),
+  );
+  const isExpanded = canExpand ? (expanded ?? uncontrolledExpanded) : true;
   const rarity = resolveCollectibleRarity(companion.rarity, companion.life_stage);
   const serial = formatEditionSerial(companion.uuid, rosterIndex);
   const swatches = colorRegionSwatches(companion);
@@ -56,11 +78,27 @@ export function CompanionCollectibleCard({
 
   const inspect = () => onInspect?.(companion);
 
+  const toggleExpand = () => {
+    if (!canExpand) return;
+    const next = nextCollectibleExpanded(isExpanded);
+    if (expanded === undefined) setUncontrolledExpanded(next);
+    onToggleExpand?.(companion, next);
+  };
+
+  const onCardActivate = () => {
+    if (showcase) return;
+    if (canExpand) {
+      toggleExpand();
+      return;
+    }
+    inspect();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (showcase) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      inspect();
+      onCardActivate();
     }
   };
 
@@ -74,13 +112,19 @@ export function CompanionCollectibleCard({
         'companion-collectible',
         selected ? 'is-selected' : '',
         showcase ? 'is-showcase' : '',
+        compact ? 'is-compact' : '',
+        compact && isExpanded ? 'is-expanded' : '',
+        compact && !isExpanded ? 'is-collapsed' : '',
       ].filter(Boolean).join(' ')}
       style={style}
       data-rarity={rarity.key}
       data-serial={serial}
+      data-layout={compact ? 'compact' : 'full'}
+      data-expanded={isExpanded ? 'true' : 'false'}
       tabIndex={showcase ? -1 : 0}
+      aria-expanded={canExpand ? isExpanded : undefined}
       aria-label={`${companionDisplayName(companion)} collectible card ${serial}`}
-      onClick={showcase ? undefined : inspect}
+      onClick={showcase ? undefined : onCardActivate}
       onKeyDown={onKeyDown}
     >
       <div className="companion-collectible-foil" aria-hidden="true" />
@@ -88,6 +132,20 @@ export function CompanionCollectibleCard({
         <span className="companion-edition-pill">{serial}</span>
         <span className="companion-rarity-badge">{rarity.label}</span>
         {active && <span className="companion-active-pill">Active</span>}
+        {canExpand && (
+          <button
+            type="button"
+            className="companion-expand-toggle"
+            aria-expanded={isExpanded}
+            aria-label={isExpanded ? `Collapse ${companionDisplayName(companion)}` : `Expand ${companionDisplayName(companion)}`}
+            onClick={(event) => {
+              stop(event);
+              toggleExpand();
+            }}
+          >
+            <span aria-hidden="true">{isExpanded ? '▴' : '▾'}</span>
+          </button>
+        )}
       </header>
       <h3 className="companion-collectible-name">{companionDisplayName(companion)}</h3>
       <div className="companion-collectible-portrait">
@@ -109,15 +167,17 @@ export function CompanionCollectibleCard({
           />
         ))}
       </div>
-      <div className="companion-collectible-pills">
-        <span className="companion-stat-pill">{titleCase(companion.species)}</span>
-        {companion.diet && <span className="companion-stat-pill">{titleCase(companion.diet)}</span>}
-        <span className="companion-stat-pill">Bond {companion.imprint_level}</span>
-        <span className="companion-stat-pill">Energy {carePercent(companion.care_state?.energy)}%</span>
-        <span className="companion-stat-pill">Joy {carePercent(companion.care_state?.morale)}%</span>
-        <span className="companion-stat-pill">{gear || 'No gear'}</span>
-      </div>
-      {!showcase && (
+      {isExpanded && (
+        <div className="companion-collectible-pills">
+          <span className="companion-stat-pill">{titleCase(companion.species)}</span>
+          {companion.diet && <span className="companion-stat-pill">{titleCase(companion.diet)}</span>}
+          <span className="companion-stat-pill">Bond {companion.imprint_level}</span>
+          <span className="companion-stat-pill">Energy {carePercent(companion.care_state?.energy)}%</span>
+          <span className="companion-stat-pill">Joy {carePercent(companion.care_state?.morale)}%</span>
+          <span className="companion-stat-pill">{gear || 'No gear'}</span>
+        </div>
+      )}
+      {!showcase && isExpanded && (
         <div className="companion-collectible-actions">
           <button
             type="button"

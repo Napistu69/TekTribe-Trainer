@@ -3,7 +3,11 @@
 html,
 body,
 #root {
+  height: 100vh;
+  height: 100dvh;
   min-height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   background-color: var(--bg-base);
   color: var(--text);
 }
@@ -16,7 +20,7 @@ body {
     var(--glow-3),
     var(--glow-4),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
-  background-attachment: fixed;
+  background-attachment: scroll;
   color: var(--text);
 }
 
@@ -51,7 +55,7 @@ h1, h2, h3, h4, h5, h6 {
     var(--glow-3),
     var(--glow-4),
     linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
-  background-attachment: fixed;
+  background-attachment: scroll;
 }
 
 .glass-panel,
@@ -506,7 +510,8 @@ textarea:focus {
 /* /world HUD — frosted glass over the live 3D scene */
 .world-view {
   position: relative;
-  min-height: calc(100vh - 140px);
+  min-height: 100%;
+  height: 100%;
   background: transparent;
   color: var(--text);
 }
@@ -586,7 +591,7 @@ textarea:focus {
 
 .world-canvas {
   width: 100%;
-  height: calc(100vh - 140px);
+  height: 100%;
   min-height: 360px;
 }
 
