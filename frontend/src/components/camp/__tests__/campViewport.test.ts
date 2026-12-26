@@ -14,6 +14,12 @@ describe('lazy camp sanctuary viewport', () => {
     expect(camp).toContain("lazy(() => import('../components/camp/CampSanctuary3D'))");
     expect(camp).toContain('<Suspense');
     expect(camp).toContain('<CampSanctuary3D');
+    expect(camp).toContain('companions={habitatCompanions}');
+    expect(camp).toContain('onToggleHabitat');
+    expect(camp).toContain('camp-habitat-bar');
+    expect(camp).toContain('filterHabitatCompanions');
+    const habitat = readSrc('components/camp/campHabitatSelection.ts');
+    expect(habitat).toContain('tektribe.camp.habitatIds.v1');
     expect(camp).not.toMatch(/from ['"]three['"]/);
     expect(camp).not.toMatch(/@react-three\/fiber/);
     expect(camp).not.toMatch(/import CampSanctuary3D/);
@@ -48,6 +54,10 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).toContain('data-camp-shepherd-callout');
     expect(viewport).toContain('dressCampPropGlbs');
     expect(viewport).toContain('shadowMap.enabled = true');
+    expect(viewport).toContain('syncActors');
+    expect(viewport).toContain('disposeLiveActor');
+    expect(viewport).toContain('0 in habitat');
+    expect(viewport).toContain('emptyPrompt');
     expect(guides).toContain('feathered-shepherd_v02.glb');
     expect(guides).toContain('furry-shepherd_v02.glb');
     expect(scene).toContain('ember-hearth-clearing');

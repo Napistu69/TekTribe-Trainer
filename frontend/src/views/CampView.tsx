@@ -14,6 +14,22 @@ import {
 } from '../components/companions/companionCollectible';
 import { useFieldLoadout } from '../components/companions/useFieldLoadout';
 import type { CampCarePulse } from '../components/camp/campRoaming';
+import {
+  CAMP_HABITAT_EMPTY_HINT,
+  filterHabitatCompanions,
+  readSavedHabitatIds,
+  resolveActiveCompanionUuid,
+  resolveHabitatIds,
+  toggleHabitatId,
+  writeSavedHabitatIds,
+} from '../components/camp/campHabitatSelection';
+import {
+  LOCKED_BURN_HINT,
+  canBurnCompanion,
+  nextSelectedAfterBurn,
+  pruneBurnedCompanionFromHabitat,
+  releaseCompanionRequest,
+} from '../components/companions/companionBurn';
 import '../components/camp/campSanctuary.css';
 
 const CampSanctuary3D = lazy(() => import('../components/camp/CampSanctuary3D'));
@@ -114,6 +130,8 @@ export function CampView() {
   const [rosterReady, setRosterReady] = useState(false);
   const [carePulse, setCarePulse] = useState<CampCarePulse | null>(null);
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
+  const [habitatIds, setHabitatIds] = useState<string[] | null>(null);
+  const habitatTouchedRef = useRef(false);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-camp');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
@@ -212,6 +230,27 @@ export function CampView() {
     }
   }, [selectedCompanion, companions]);
 
+  useEffect(() => {
+    if (!rosterReady) return;
+    const activeUuid = resolveActiveCompanionUuid(companions, loadout.activeFieldCompanion);
+    if (habitatTouchedRef.current) {
+      setHabitatIds((current) => {
+        const next = resolveHabitatIds({
+          saved: current ?? [],
+          roster: companions,
+          activeUuid,
+        });
+        writeSavedHabitatIds(next);
+        return next;
+      });
+      return;
+    }
+    const saved = readSavedHabitatIds();
+    const next = resolveHabitatIds({ saved, roster: companions, activeUuid });
+    setHabitatIds(next);
+    if (saved !== null) writeSavedHabitatIds(next);
+  }, [rosterReady, companions, loadout.activeFieldCompanion]);
+
   const getItemQuantity = (itemId: string): number => {
     return inventory.find(item => item.item_id === itemId)?.quantity || 0;
   };
@@ -292,46 +331,52 @@ export function CampView() {
   };
 
   const handleRelease = async (companionUuid: string) => {
-    if (!sessionToken) return;
-    if (!confirm('Are you sure you want to release this companion? This cannot be undone.')) return;
+    if (!sessionToken || loading) return;
+    const target = companions.find((item) => item.uuid === companionUuid) ?? null;
+    if (!canBurnCompanion(target)) {
+      setMessage(LOCKED_BURN_HINT);
+      return;
+    }
     setLoading(true);
     setMessage(null);
-    try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/companions/${companionUuid}/release`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${sessionToken}` },
-      });
-      if (!mountedRef.current) return;
-      if (response.ok) {
-        try {
-          const result = await response.json();
-          setMessage(`Released! +${result.shards_gained} shards`);
-        } catch {
-          setMessage('Released!');
-        }
-        const updatedResponse = await fetch(`${import.meta.env.VITE_API_URL}/api/companions`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (updatedResponse.ok && mountedRef.current) {
-          const data = await updatedResponse.json();
-          const filtered = data.filter((c: Companion) => c.life_stage === 'adult');
-          setCompanions(filtered);
-          if (filtered.length > 0) {
-            setSelectedCompanion(filtered[0].uuid);
-            setCompanion(filtered[0]);
-          } else {
-            setSelectedCompanion(null);
-            setCompanion(null);
-          }
-        }
-      } else {
-        try { const err = await response.json(); setMessage(err.detail || 'Release failed'); } catch { setMessage('Release failed'); }
-      }
-    } catch (err) {
-      if (mountedRef.current) setMessage('Network error');
-    } finally {
-      if (mountedRef.current) setLoading(false);
+    const result = await releaseCompanionRequest(import.meta.env.VITE_API_URL, sessionToken, companionUuid);
+    if (!mountedRef.current) return;
+    if (!result.ok) {
+      setMessage(result.message);
+      setLoading(false);
+      return;
     }
+    setMessage(result.message);
+    const updatedResponse = await fetch(`${import.meta.env.VITE_API_URL}/api/companions`, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    });
+    if (updatedResponse.ok && mountedRef.current) {
+      const data = await updatedResponse.json();
+      const filtered = data.filter((c: Companion) => c.life_stage === 'adult') as Companion[];
+      setCompanions(filtered);
+      const remainingUuids = filtered.map((item: Companion) => item.uuid);
+      const nextHabitat = pruneBurnedCompanionFromHabitat(habitatIds ?? [], companionUuid, remainingUuids);
+      habitatTouchedRef.current = true;
+      setHabitatIds(nextHabitat);
+      writeSavedHabitatIds(nextHabitat);
+      const nextSelected = nextSelectedAfterBurn<Companion>(filtered, companionUuid, selectedCompanion);
+      setSelectedCompanion(nextSelected?.uuid ?? null);
+      setCompanion(nextSelected);
+      if (expandedCard === companionUuid) setExpandedCard(nextSelected?.uuid ?? null);
+      if (inspect.uuid === companionUuid) setInspect(CLOSED_INSPECT_MODAL);
+    } else if (mountedRef.current) {
+      setCompanions((current) => current.filter((item) => item.uuid !== companionUuid));
+      const nextHabitat = pruneBurnedCompanionFromHabitat(
+        habitatIds ?? [],
+        companionUuid,
+        companions.filter((item) => item.uuid !== companionUuid).map((item) => item.uuid),
+      );
+      habitatTouchedRef.current = true;
+      setHabitatIds(nextHabitat);
+      writeSavedHabitatIds(nextHabitat);
+      if (inspect.uuid === companionUuid) setInspect(CLOSED_INSPECT_MODAL);
+    }
+    if (mountedRef.current) setLoading(false);
   };
 
   const handleToggleLock = async (companionUuid: string) => {
@@ -421,20 +466,49 @@ export function CampView() {
     if (expanded) setSelectedCompanion(target.uuid);
   };
 
+  const commitHabitatIds = (next: string[]) => {
+    habitatTouchedRef.current = true;
+    setHabitatIds(next);
+    writeSavedHabitatIds(next);
+  };
+
+  const handleToggleHabitat = (uuid: string) => {
+    const current = habitatIds ?? [];
+    commitHabitatIds(toggleHabitatId(current, uuid));
+  };
+
+  const habitatCompanions = filterHabitatCompanions(companions, habitatIds ?? []);
+  const habitatIdle = rosterReady && companions.length > 0 && habitatCompanions.length === 0;
+
   const sanctuaryViewport = (
     <section className="camp-roster-viewport" data-camp-viewport="roster" aria-label="Ember-Hearth Clearing">
       <Suspense fallback={<div className="camp-sanctuary-shell"><p className="camp-sanctuary-loading">Kindling the Ember-Hearth…</p></div>}>
         <CampSanctuary3D
-          companions={companions}
+          companions={habitatCompanions}
           selectedUuid={selectedCompanion}
           activeSpecies={loadout.activeFieldCompanion}
           loading={!rosterReady}
           carePulse={carePulse}
+          emptyPrompt={habitatIdle ? CAMP_HABITAT_EMPTY_HINT : null}
           onSelect={handleViewportSelect}
         />
       </Suspense>
     </section>
   );
+
+  const habitatBar = companions.length > 0 ? (
+    <div className="camp-habitat-bar" data-camp-habitat-bar="" aria-label="Habitat selection">
+      <span className="camp-habitat-count">
+        Habitat: {habitatCompanions.length} / {companions.length}
+      </span>
+      <button type="button" className="camp-habitat-bar-btn" onClick={() => commitHabitatIds(companions.map((item) => item.uuid))}>
+        All
+      </button>
+      <button type="button" className="camp-habitat-bar-btn" onClick={() => commitHabitatIds([])}>
+        Clear
+      </button>
+    </div>
+  ) : null;
 
   const handleGear = () => {
     navigate('/economy?tab=forge');
@@ -445,6 +519,7 @@ export function CampView() {
       <div className="camp-view">
         {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
         {sanctuaryViewport}
+        {habitatBar}
         <h1>Camp</h1>
         <div className="empty-camp">
           <p>No adult companions yet. Raise a companion to adulthood to unlock the Camp!</p>
@@ -457,6 +532,7 @@ export function CampView() {
     <div className="camp-view">
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
       {sanctuaryViewport}
+      {habitatBar}
       <h1 className="camp-roster-heading">Camp</h1>
       {message && <div className="game-message">{message}</div>}
       <section className="camp-roster-section" aria-label="Roster and Care">
@@ -473,6 +549,8 @@ export function CampView() {
               layout="compact"
               expandable
               expanded={expandedCard === item.uuid}
+              inHabitat={(habitatIds ?? []).includes(item.uuid)}
+              onToggleHabitat={() => handleToggleHabitat(item.uuid)}
               onToggleExpand={handleToggleCard}
               onInspect={openInspect}
               onSetActive={handleSetActive}
