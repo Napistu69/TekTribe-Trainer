@@ -219,7 +219,11 @@ const SPECIES_BASELINES: Record<string, SpeciesBaseline> = {
   argent: { health: 130, stamina: 140, oxygen: 150, food: 650, water: 550, weight: 260, melee_damage: 100, movement_speed: 115, fortitude: 16, crafting_skill: 100, torpidity: 260 },
   allo: { health: 110, stamina: 110, oxygen: 150, food: 700, water: 600, weight: 280, melee_damage: 100, movement_speed: 110, fortitude: 15, crafting_skill: 100, torpidity: 300 },
   mantis: { health: 80, stamina: 100, oxygen: 150, food: 450, water: 400, weight: 220, melee_damage: 100, movement_speed: 110, fortitude: 14, crafting_skill: 120, torpidity: 200 },
-  rex: { health: 200, stamina: 90, oxygen: 150, food: 1200, water: 800, weight: 500, melee_damage: 100, movement_speed: 100, fortitude: 22, crafting_skill: 100, torpidity: 800 },
+  rex: { health: 280, stamina: 90, oxygen: 150, food: 1400, water: 800, weight: 500, melee_damage: 120, movement_speed: 100, fortitude: 22, crafting_skill: 100, torpidity: 900 },
+  t_rex: { health: 280, stamina: 90, oxygen: 150, food: 1400, water: 800, weight: 500, melee_damage: 120, movement_speed: 100, fortitude: 22, crafting_skill: 100, torpidity: 900 },
+  trex: { health: 280, stamina: 90, oxygen: 150, food: 1400, water: 800, weight: 500, melee_damage: 120, movement_speed: 100, fortitude: 22, crafting_skill: 100, torpidity: 900 },
+  tyrannosaurus: { health: 280, stamina: 90, oxygen: 150, food: 1400, water: 800, weight: 500, melee_damage: 120, movement_speed: 100, fortitude: 22, crafting_skill: 100, torpidity: 900 },
+  tyrannosaurus_rex: { health: 280, stamina: 90, oxygen: 150, food: 1400, water: 800, weight: 500, melee_damage: 120, movement_speed: 100, fortitude: 22, crafting_skill: 100, torpidity: 900 },
   spino: { health: 180, stamina: 100, oxygen: 650, food: 1000, water: 900, weight: 350, melee_damage: 100, movement_speed: 105, fortitude: 20, crafting_skill: 100, torpidity: 700 },
 };
 
@@ -337,8 +341,9 @@ export function isMechanicalCompanion(species: string | undefined): boolean {
 }
 
 function speciesBaseline(species: string | undefined): SpeciesBaseline {
-  const key = (species || '').trim().toLowerCase();
-  return SPECIES_BASELINES[key] || DEFAULT_BASELINE;
+  const raw = (species || '').trim().toLowerCase();
+  const compact = raw.replace(/[\s-]+/g, '_');
+  return SPECIES_BASELINES[raw] || SPECIES_BASELINES[compact] || DEFAULT_BASELINE;
 }
 
 function rarityScale(rarity: string | undefined): number {

@@ -9,7 +9,7 @@ export interface CampCreatureLook {
   body: string;
   accent: string;
   belly: string;
-  plan: 'biped' | 'quad' | 'flyer' | 'dodo' | 'raptor' | 'parasaur' | 'ankylo' | 'stego';
+  plan: 'biped' | 'quad' | 'flyer' | 'dodo' | 'raptor' | 'parasaur' | 'ankylo' | 'stego' | 'rex';
 }
 
 export const CAMP_STEGO_GLB = '/assets/3d/creatures/stego_v03.glb';
@@ -20,6 +20,14 @@ export const CAMP_STEGO_WALK = 'Stego_Walk';
 export const CAMP_STEGO_TAIL_SWIPE = 'Stego_TailSwipe';
 export const CAMP_STEGO_SOURCE_SIZE_M = { width: 0.995, length: 4.466, height: 1.919 } as const;
 export const CAMP_STEGO_SCALE = 0.56;
+export const CAMP_REX_GLB = '/assets/3d/creatures/rex_v04.glb';
+export const CAMP_REX_SHA256 = 'ad04f3195cfeceefd73e47b171d8d71bc6d8c3e7848fc208f0f5ca2770de9c45';
+export const CAMP_REX_FILE = 'rex_v04.glb';
+export const CAMP_REX_IDLE = 'Rex_Idle';
+export const CAMP_REX_WALK = 'Rex_Walk';
+export const CAMP_REX_ROAR_BITE = 'Rex_RoarBite';
+export const CAMP_REX_SOURCE_SIZE_M = { width: 2.145, length: 6.187, height: 2.648 } as const;
+export const CAMP_REX_SCALE = 0.54;
 export const CAMP_DEFAULT_ROAM_PADDING = 0.22;
 
 const SPECIES_ALIASES: Record<string, string> = {
@@ -35,6 +43,10 @@ const SPECIES_ALIASES: Record<string, string> = {
   parasaurolophus: 'parasaur',
   ankylo: 'ankylo',
   ankylosaurus: 'ankylo',
+  rex: 'rex',
+  trex: 'rex',
+  tyrannosaurus: 'rex',
+  tyrannosaurusrex: 'rex',
 };
 
 const LOOKS: Record<string, CampCreatureLook> = {
@@ -196,16 +208,16 @@ const LOOKS: Record<string, CampCreatureLook> = {
   },
   rex: {
     species: 'rex',
-    glb: null,
-    idle: null,
-    walk: null,
-    greet: null,
-    scale: 1.02,
-    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
+    glb: CAMP_REX_GLB,
+    idle: CAMP_REX_IDLE,
+    walk: CAMP_REX_WALK,
+    greet: CAMP_REX_ROAR_BITE,
+    scale: CAMP_REX_SCALE,
+    roamPadding: 1.72,
     body: '#5A4030',
     accent: '#E08A2E',
     belly: '#C4A46A',
-    plan: 'biped',
+    plan: 'rex',
   },
   spino: {
     species: 'spino',
@@ -250,4 +262,4 @@ export function campActorPadding(species: string): number {
   return campCreatureLook(species).roamPadding;
 }
 
-export const CAMP_GLB_SPECIES = ['raptor', 'dodo', 'parasaur', 'ankylo', 'stego'] as const;
+export const CAMP_GLB_SPECIES = ['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex'] as const;

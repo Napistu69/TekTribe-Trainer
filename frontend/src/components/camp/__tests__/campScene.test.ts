@@ -3,6 +3,11 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import * as THREE from 'three';
 import {
+  CAMP_REX_FILE,
+  CAMP_REX_IDLE,
+  CAMP_REX_ROAR_BITE,
+  CAMP_REX_SHA256,
+  CAMP_REX_WALK,
   CAMP_STEGO_FILE,
   CAMP_STEGO_IDLE,
   CAMP_STEGO_SHA256,
@@ -196,6 +201,32 @@ describe('Stegosaurus v03 camp asset', () => {
   });
 });
 
+describe('Tyrannosaurus Rex v04 camp asset', () => {
+  it('ships rex_v04.glb with the Form Forger SHA-256 and clip names', () => {
+    const filePath = resolve(__dirname, '../../../../public/assets/3d/creatures', CAMP_REX_FILE);
+    const bytes = readFileSync(filePath);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    expect(digest).toBe(CAMP_REX_SHA256);
+    expect(bytes.byteLength).toBe(1_489_800);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const jsonLength = bytes.readUInt32LE(12);
+    const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')) as {
+      animations?: Array<{ name?: string }>;
+      materials?: Array<{ name?: string; emissiveFactor?: number[] }>;
+      skins?: Array<{ joints?: number[] }>;
+    };
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_REX_IDLE,
+      CAMP_REX_WALK,
+      CAMP_REX_ROAR_BITE,
+    ]);
+    expect(json.materials?.map((material) => material.name)).toEqual(['M_Rex', 'M_Rex_Teeth']);
+    expect(json.materials?.[0]?.emissiveFactor).toBeUndefined();
+    expect(json.skins?.[0]?.joints?.length).toBeGreaterThanOrEqual(31);
+    expect(campCreatureLook('rex').glb).toContain(CAMP_REX_FILE);
+  });
+});
+
 describe('non-GLB creature fallbacks', () => {
   it('builds a recognizable Stego silhouette with plates, legs, head, and tail', () => {
     const look = campCreatureLook('stego');
@@ -221,5 +252,6 @@ describe('non-GLB creature fallbacks', () => {
     });
     expect(proceduralCreatureHasLimbs(buildProceduralCreature(campCreatureLook('trike')))).toBe(true);
     expect(proceduralCreatureHasLimbs(buildProceduralCreature(campCreatureLook('rex')))).toBe(true);
+    expect(campCreatureLook('rex').plan).toBe('rex');
   });
 });

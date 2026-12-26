@@ -717,7 +717,7 @@ export default function CampSanctuary3D({
         desiredTarget.set(
           selectedActor.sim.x,
           clearingElevation(selectedActor.sim.x, selectedActor.sim.z, CAMP_CLEARING_RADIUS)
-            + (selectedActor.look.plan === 'stego' ? 1.12 : 0.95),
+            + (selectedActor.look.plan === 'rex' ? 1.28 : selectedActor.look.plan === 'stego' ? 1.12 : 0.95),
           selectedActor.sim.z,
         );
         focusBlend = Math.min(1, focusBlend + dt * 1.8);
@@ -730,7 +730,11 @@ export default function CampSanctuary3D({
         orbit.radius += ((1.72 - orbit.radius) * Math.min(1, dt * 2.1)) * focusBlend;
         orbit.phi += ((1.18 - orbit.phi) * Math.min(1, dt * 1.6)) * focusBlend;
       } else if (selectedActor) {
-        const focusRadius = selectedActor.look.plan === 'stego' ? 5.15 : 6.6;
+        const focusRadius = selectedActor.look.plan === 'rex'
+          ? 5.55
+          : selectedActor.look.plan === 'stego'
+            ? 5.15
+            : 6.6;
         orbit.radius += ((focusRadius - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
       }
 
