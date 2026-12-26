@@ -370,7 +370,8 @@
   grid-area: glance;
 }
 
-.companion-card-deck.is-compact > [data-camp-card]:has(.companion-collectible.is-expanded) {
+.companion-card-deck.is-compact > [data-camp-card]:has(.companion-collectible.is-expanded),
+.companion-card-deck.is-compact > [data-nursery-card]:has(.companion-collectible.is-expanded) {
   grid-column: span 2;
 }
 
@@ -676,12 +677,15 @@
   margin-top: 0.15rem;
 }
 
-.companion-camp-care .care-actions {
+.companion-camp-care .care-actions,
+.companion-nursery-care .care-actions,
+.companion-roster-care .care-actions {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
-.companion-camp-admin {
+.companion-camp-admin,
+.companion-roster-admin {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
@@ -788,7 +792,9 @@
     grid-template-columns: 1fr;
   }
 
-  .companion-camp-care .care-actions {
+  .companion-camp-care .care-actions,
+  .companion-nursery-care .care-actions,
+  .companion-roster-care .care-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
