@@ -762,12 +762,15 @@
   margin-top: 0.55rem;
 }
 
-.companion-burn-confirm {
-  align-items: center;
+.companion-burn-confirm,
+.care-confirm.companion-burn-confirm {
+  align-items: stretch;
   text-align: center;
 }
 
-.companion-burn-confirm p {
+.companion-burn-confirm p,
+.care-confirm.companion-burn-confirm p {
+  width: 100%;
   text-align: center;
 }
 

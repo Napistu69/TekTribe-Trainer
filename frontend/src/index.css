@@ -802,10 +802,11 @@ body::before {
 
 .egg-destroy-confirm,
 .companion-burn-confirm,
-.bulk-destroy-confirm {
+.bulk-destroy-confirm,
+.care-confirm.companion-burn-confirm {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   gap: 0.55rem;
   width: 100%;
   padding: 0.75rem 0.85rem;
@@ -818,8 +819,10 @@ body::before {
 .egg-destroy-confirm p,
 .companion-burn-confirm p,
 .bulk-destroy-confirm p,
+.care-confirm.companion-burn-confirm p,
 .companion-burn-locked {
   margin: 0;
+  width: 100%;
   color: var(--text);
   font-size: 0.86rem;
   line-height: 1.35;
