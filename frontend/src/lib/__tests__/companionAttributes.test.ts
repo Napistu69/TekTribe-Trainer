@@ -141,6 +141,51 @@ describe('ARK companion attribute resolver', () => {
     expect(raptor.attributes.find((entry) => entry.key === 'health')?.value)
       .not.toBe(first.attributes.find((entry) => entry.key === 'health')?.value);
   });
+
+  it('gives Rex apex-predator Health, Melee, Weight, and Torpidity baselines', () => {
+    const rex = resolveCompanionAttributes({
+      ...dodo,
+      uuid: 'rex-apex-uuid',
+      species: 'rex',
+      rarity: 'common',
+      imprint_level: 1,
+      base_stats: {},
+      mutated_stats: {},
+    });
+    const ankylo = resolveCompanionAttributes({
+      ...dodo,
+      uuid: 'rex-apex-uuid',
+      species: 'ankylo',
+      rarity: 'common',
+      imprint_level: 1,
+      base_stats: {},
+      mutated_stats: {},
+    });
+    const health = rex.attributes.find((entry) => entry.key === 'health')?.value ?? 0;
+    const melee = rex.attributes.find((entry) => entry.key === 'melee_damage')?.value ?? 0;
+    const weight = rex.attributes.find((entry) => entry.key === 'weight')?.value ?? 0;
+    const torpor = rex.attributes.find((entry) => entry.key === 'torpidity')?.value ?? 0;
+    expect(health).toBeGreaterThan(ankylo.attributes.find((entry) => entry.key === 'health')?.value ?? 0);
+    expect(melee).toBeGreaterThan(ankylo.attributes.find((entry) => entry.key === 'melee_damage')?.value ?? 0);
+    expect(weight).toBeGreaterThan(ankylo.attributes.find((entry) => entry.key === 'weight')?.value ?? 0);
+    expect(torpor).toBeGreaterThan(ankylo.attributes.find((entry) => entry.key === 'torpidity')?.value ?? 0);
+    expect(health).toBeGreaterThan(240);
+    expect(melee).toBeGreaterThan(110);
+    expect(weight).toBeGreaterThan(450);
+    expect(torpor).toBeGreaterThan(800);
+
+    const aliased = resolveCompanionAttributes({
+      ...dodo,
+      uuid: 'rex-apex-uuid',
+      species: 't_rex',
+      rarity: 'common',
+      imprint_level: 1,
+      base_stats: {},
+      mutated_stats: {},
+    });
+    expect(aliased.attributes.find((entry) => entry.key === 'health')?.value).toBe(health);
+    expect(aliased.attributes.find((entry) => entry.key === 'weight')?.value).toBe(weight);
+  });
 });
 
 describe('XP progression, imprint, and maturity', () => {

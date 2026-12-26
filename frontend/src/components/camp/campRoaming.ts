@@ -395,11 +395,11 @@ export function tickCampRoaming(
     actor.stateAge += clamped;
     if (actor.greetAge >= 0) {
       actor.greetAge += clamped;
-      if (actor.greetAge > 1.35) actor.greetAge = -1;
+      if (actor.greetAge > 1.55) actor.greetAge = -1;
     }
     if (actor.careAge >= 0) {
       actor.careAge += clamped;
-      if (actor.careAge > 1.45) actor.careAge = -1;
+      if (actor.careAge > 1.55) actor.careAge = -1;
     }
 
     const arrived = dist(actor, { x: actor.targetX, z: actor.targetZ }) <= CAMP_ARRIVE_RADIUS;

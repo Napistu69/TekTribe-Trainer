@@ -16,6 +16,12 @@ import {
 } from '../campRoaming';
 import {
   CAMP_GLB_SPECIES,
+  CAMP_REX_GLB,
+  CAMP_REX_IDLE,
+  CAMP_REX_ROAR_BITE,
+  CAMP_REX_SCALE,
+  CAMP_REX_SOURCE_SIZE_M,
+  CAMP_REX_WALK,
   CAMP_STEGO_GLB,
   CAMP_STEGO_IDLE,
   CAMP_STEGO_SCALE,
@@ -109,7 +115,7 @@ describe('camp roaming state machine', () => {
 
 describe('camp creature catalog', () => {
   it('wires Raptor v02 beside the existing GLB companions and falls back for other species', () => {
-    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego']);
+    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex']);
     expect(campCreatureLook('raptor').glb).toBe('/assets/3d/creatures/raptor_v02.glb');
     expect(campCreatureLook('raptor').idle).toBe('Raptor_Idle');
     expect(campCreatureLook('raptor').walk).toBe('Raptor_Run');
@@ -117,8 +123,8 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('dodo').glb).toContain('dodo_v01_animated.glb');
     expect(campCreatureLook('parasaur').glb).toContain('parasaur_v03_animated.glb');
     expect(campCreatureLook('ankylo').glb).toContain('ankylo_v02.glb');
-    expect(campCreatureLook('rex').glb).toBeNull();
-    expect(campCreatureLook('rex').plan).toBe('biped');
+    expect(campCreatureLook('rex').glb).toBe(CAMP_REX_GLB);
+    expect(campCreatureLook('rex').plan).toBe('rex');
     expect(campCreatureLook('stego').plan).toBe('stego');
   });
 
@@ -136,6 +142,51 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('stego').scale).toBe(CAMP_STEGO_SCALE);
     expect(CAMP_STEGO_SOURCE_SIZE_M).toEqual({ width: 0.995, length: 4.466, height: 1.919 });
     expect(campActorPadding('stego')).toBeGreaterThan(CAMP_STEGO_SOURCE_SIZE_M.length * CAMP_STEGO_SCALE * 0.45);
+  });
+
+  it('maps Tyrannosaurus aliases onto rex_v04 clips and a camp-scale footprint', () => {
+    expect(resolveCampSpecies('Tyrannosaurus')).toBe('rex');
+    expect(resolveCampSpecies('t_rex')).toBe('rex');
+    expect(resolveCampSpecies('t-rex')).toBe('rex');
+    expect(resolveCampSpecies('T Rex')).toBe('rex');
+    expect(resolveCampSpecies('tyrannosaurus_rex')).toBe('rex');
+    expect(campCreatureLook('tyrannosaurus').glb).toBe(CAMP_REX_GLB);
+    expect(campCreatureLook('t_rex').glb).toBe('/assets/3d/creatures/rex_v04.glb');
+    expect(campCreatureLook('rex').idle).toBe(CAMP_REX_IDLE);
+    expect(campCreatureLook('rex').walk).toBe(CAMP_REX_WALK);
+    expect(campCreatureLook('rex').greet).toBe(CAMP_REX_ROAR_BITE);
+    expect(campCreatureLook('rex').idle).toBe('Rex_Idle');
+    expect(campCreatureLook('rex').walk).toBe('Rex_Walk');
+    expect(campCreatureLook('rex').greet).toBe('Rex_RoarBite');
+    expect(campCreatureLook('rex').scale).toBe(CAMP_REX_SCALE);
+    expect(CAMP_REX_SOURCE_SIZE_M).toEqual({ width: 2.145, length: 6.187, height: 2.648 });
+    expect(campActorPadding('rex')).toBeGreaterThan(CAMP_REX_SOURCE_SIZE_M.length * CAMP_REX_SCALE * 0.45);
+    expect(campCreatureLook('rex').scale * CAMP_REX_SOURCE_SIZE_M.height).toBeGreaterThan(
+      CAMP_STEGO_SOURCE_SIZE_M.height * CAMP_STEGO_SCALE,
+    );
+  });
+});
+
+describe('Tyrannosaurus roaming clearance', () => {
+  it('keeps Crown the Rex from clipping the hearth, trough, shelter, or standing stones', () => {
+    const rng = mulberry32(27);
+    const actors = spawnCampActors(
+      [
+        { uuid: 'crown', species: 'tyrannosaurus_rex', name: 'Crown' },
+        { uuid: 'a', species: 'dodo', name: 'Pip' },
+        { uuid: 'e', species: 'stego', name: 'Moss' },
+      ],
+      'rex',
+      rng,
+    );
+    expect(actors[0].species).toBe('tyrannosaurus_rex');
+    for (let step = 0; step < 520; step += 1) {
+      tickCampRoaming(actors, 0.05, rng);
+      actors.forEach((actor) => {
+        expect(actorInsideKeepOut(actor)).toBe(false);
+        expect(isBlocked(actor, CAMP_WORLD, campActorPadding(actor.species))).toBe(false);
+      });
+    }
   });
 });
 
