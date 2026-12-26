@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { CompanionCollectibleCard } from '../CompanionCollectibleCard';
+import { CompanionCollectibleCard, nextCollectibleExpanded } from '../CompanionCollectibleCard';
 import { CompanionInspectModal } from '../CompanionInspectModal';
 import {
   CLOSED_INSPECT_MODAL,
@@ -113,6 +113,54 @@ describe('collectible card rendering', () => {
     expect(html).toContain('data-rarity="epic"');
     expect(html).toContain('--card-rarity:#E23CFF');
   });
+
+  it('renders compact Camp cards collapsed by default with aria-expanded false', () => {
+    const html = renderToStaticMarkup(
+      <CompanionCollectibleCard
+        companion={sample}
+        rosterIndex={0}
+        active
+        layout="compact"
+        expandable
+        expanded={false}
+      />,
+    );
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('data-layout="compact"');
+    expect(html).toContain('data-expanded="false"');
+    expect(html).toContain('is-collapsed');
+    expect(html).toContain(formatEditionSerial(sample.uuid));
+    expect(html).toContain('Rare');
+    expect(html).toContain('Active');
+    expect(html).toContain('Pip');
+    expect(html).toContain('Lv 42');
+    expect(html).toContain('R0 Body');
+    expect(html).toContain('Expand Pip');
+    expect(html).not.toContain('Inspect');
+    expect(html).not.toContain('Care / Feed');
+  });
+
+  it('expands compact cards in place and toggles aria-expanded', () => {
+    expect(nextCollectibleExpanded(false)).toBe(true);
+    expect(nextCollectibleExpanded(true)).toBe(false);
+    const html = renderToStaticMarkup(
+      <CompanionCollectibleCard
+        companion={sample}
+        rosterIndex={0}
+        layout="compact"
+        expandable
+        expanded
+      />,
+    );
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('data-expanded="true"');
+    expect(html).toContain('is-expanded');
+    expect(html).toContain('Inspect');
+    expect(html).toContain('Care / Feed');
+    expect(html).toContain('Set Active');
+    expect(html).toContain('Gear / Equip');
+    expect(html).toContain('Collapse Pip');
+  });
 });
 
 describe('inspect modal open and close', () => {
@@ -154,7 +202,10 @@ describe('camp and nursery wiring', () => {
     expect(camp).toContain('CompanionCollectibleCard');
     expect(camp).toContain('data-camp-viewport="roster"');
     expect(camp).toContain('camp-roster-section');
+    expect(camp).toContain('layout="compact"');
+    expect(camp).toContain('expandable');
     expect(nursery).toContain('CompanionCollectibleCard');
     expect(nursery).toContain('CompanionInspectModal');
+    expect(nursery).not.toContain('layout="compact"');
   });
 });

@@ -5,11 +5,37 @@ export interface CampCreatureLook {
   walk: string | null;
   greet: string | null;
   scale: number;
+  roamPadding: number;
   body: string;
   accent: string;
   belly: string;
   plan: 'biped' | 'quad' | 'flyer' | 'dodo' | 'raptor' | 'parasaur' | 'ankylo' | 'stego';
 }
+
+export const CAMP_STEGO_GLB = '/assets/3d/creatures/stego_v03.glb';
+export const CAMP_STEGO_SHA256 = '90e0384a3d925a46fde58ea586dea492cd80ddb9d45af476f3f3b2b336cecc35';
+export const CAMP_STEGO_FILE = 'stego_v03.glb';
+export const CAMP_STEGO_IDLE = 'Stego_Idle';
+export const CAMP_STEGO_WALK = 'Stego_Walk';
+export const CAMP_STEGO_TAIL_SWIPE = 'Stego_TailSwipe';
+export const CAMP_STEGO_SOURCE_SIZE_M = { width: 0.995, length: 4.466, height: 1.919 } as const;
+export const CAMP_STEGO_SCALE = 0.56;
+export const CAMP_DEFAULT_ROAM_PADDING = 0.22;
+
+const SPECIES_ALIASES: Record<string, string> = {
+  stego: 'stego',
+  stegosaurus: 'stego',
+  stegosaur: 'stego',
+  stegasaurus: 'stego',
+  raptor: 'raptor',
+  velociraptor: 'raptor',
+  dodo: 'dodo',
+  raphus: 'dodo',
+  parasaur: 'parasaur',
+  parasaurolophus: 'parasaur',
+  ankylo: 'ankylo',
+  ankylosaurus: 'ankylo',
+};
 
 const LOOKS: Record<string, CampCreatureLook> = {
   raptor: {
@@ -19,6 +45,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: 'Raptor_Run',
     greet: 'Raptor_PounceSlash',
     scale: 1.08,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#C45A32',
     accent: '#E8C46A',
     belly: '#E8C9A0',
@@ -31,6 +58,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 1.18,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#C9B48A',
     accent: '#C47A3A',
     belly: '#D8C49A',
@@ -43,6 +71,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: 'Parasaur_Walk',
     greet: 'Parasaur_SonarPing',
     scale: 0.52,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#C4843A',
     accent: '#48E5DC',
     belly: '#D8A05A',
@@ -55,6 +84,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: 'Ankylo_Walk',
     greet: 'Ankylo_TailSlam',
     scale: 0.74,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#6B7340',
     accent: '#8A6A32',
     belly: '#C4A46A',
@@ -67,6 +97,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 0.95,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#7A8A3A',
     accent: '#D9A441',
     belly: '#C4B48A',
@@ -79,6 +110,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 0.92,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#8A6A42',
     accent: '#D8C49A',
     belly: '#C4A46A',
@@ -91,6 +123,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 0.9,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#6A7A8A',
     accent: '#E8C46A',
     belly: '#C9D0D6',
@@ -98,11 +131,12 @@ const LOOKS: Record<string, CampCreatureLook> = {
   },
   stego: {
     species: 'stego',
-    glb: null,
-    idle: null,
-    walk: null,
-    greet: null,
-    scale: 1.14,
+    glb: CAMP_STEGO_GLB,
+    idle: CAMP_STEGO_IDLE,
+    walk: CAMP_STEGO_WALK,
+    greet: CAMP_STEGO_TAIL_SWIPE,
+    scale: CAMP_STEGO_SCALE,
+    roamPadding: 1.38,
     body: '#5E6A3A',
     accent: '#C45A32',
     belly: '#C4A46A',
@@ -115,6 +149,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 0.96,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#8A3A32',
     accent: '#E8C46A',
     belly: '#C4A090',
@@ -127,6 +162,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 0.9,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#8A8478',
     accent: '#E8C46A',
     belly: '#D8D0C4',
@@ -139,6 +175,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 0.98,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#6A4A32',
     accent: '#C45A32',
     belly: '#C4A46A',
@@ -151,6 +188,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 0.88,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#3A6A48',
     accent: '#7CFFB8',
     belly: '#A8C4A0',
@@ -163,6 +201,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 1.02,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#5A4030',
     accent: '#E08A2E',
     belly: '#C4A46A',
@@ -175,6 +214,7 @@ const LOOKS: Record<string, CampCreatureLook> = {
     walk: null,
     greet: null,
     scale: 1.0,
+    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
     body: '#3A5A62',
     accent: '#48E5DC',
     belly: '#A8C4C0',
@@ -189,14 +229,25 @@ const FALLBACK: CampCreatureLook = {
   walk: null,
   greet: null,
   scale: 0.92,
+  roamPadding: CAMP_DEFAULT_ROAM_PADDING,
   body: '#8A6A42',
   accent: '#E8C46A',
   belly: '#C4A46A',
   plan: 'quad',
 };
 
-export function campCreatureLook(species: string): CampCreatureLook {
-  return LOOKS[species] ?? { ...FALLBACK, species };
+export function resolveCampSpecies(species: string): string {
+  const key = species.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return SPECIES_ALIASES[key] ?? key;
 }
 
-export const CAMP_GLB_SPECIES = ['raptor', 'dodo', 'parasaur', 'ankylo'] as const;
+export function campCreatureLook(species: string): CampCreatureLook {
+  const resolved = resolveCampSpecies(species);
+  return LOOKS[resolved] ?? { ...FALLBACK, species: resolved };
+}
+
+export function campActorPadding(species: string): number {
+  return campCreatureLook(species).roamPadding;
+}
+
+export const CAMP_GLB_SPECIES = ['raptor', 'dodo', 'parasaur', 'ankylo', 'stego'] as const;

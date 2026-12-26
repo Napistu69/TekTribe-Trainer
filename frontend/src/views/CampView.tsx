@@ -131,6 +131,7 @@ export function CampView() {
   const [inspect, setInspect] = useState(CLOSED_INSPECT_MODAL);
   const [rosterReady, setRosterReady] = useState(false);
   const [carePulse, setCarePulse] = useState<CampCarePulse | null>(null);
+  const [expandedCard, setExpandedCard] = useState<string | null>(null);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-camp');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
@@ -417,8 +418,14 @@ export function CampView() {
 
   const handleViewportSelect = (uuid: string) => {
     setSelectedCompanion(uuid);
+    setExpandedCard(uuid);
     const card = document.querySelector(`[data-camp-card="${uuid}"]`);
     card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+
+  const handleToggleCard = (target: CollectibleCompanion, expanded: boolean) => {
+    setExpandedCard(expanded ? target.uuid : null);
+    if (expanded) setSelectedCompanion(target.uuid);
   };
 
   const sanctuaryViewport = (
@@ -464,10 +471,10 @@ export function CampView() {
     <div className="camp-view">
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
       {sanctuaryViewport}
-      <h1>Camp</h1>
+      <h1 className="camp-roster-heading">Camp</h1>
       {message && <div className="game-message">{message}</div>}
       <section className="camp-roster-section" aria-label="Roster and Care">
-        <div className="companion-card-deck">
+        <div className="companion-card-deck is-compact">
           {companions.map((item, index) => (
             <div key={item.uuid} data-camp-card={item.uuid}>
             <CompanionCollectibleCard
@@ -477,6 +484,10 @@ export function CampView() {
               active={loadout.activeFieldCompanion === item.species}
               equippedGear={loadout.equippedGear}
               careDisabled={loading}
+              layout="compact"
+              expandable
+              expanded={expandedCard === item.uuid}
+              onToggleExpand={handleToggleCard}
               onInspect={openInspect}
               onSetActive={handleSetActive}
               onCare={handleCare}

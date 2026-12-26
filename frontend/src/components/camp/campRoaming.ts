@@ -1,5 +1,7 @@
 /** Pure camp roaming simulation — no Three.js, unit-testable. */
 
+import { campActorPadding } from './campCreatureCatalog';
+
 export type CampRoamState = 'roaming' | 'warming' | 'foraging' | 'social';
 
 export interface CampVec2 {
@@ -110,6 +112,17 @@ export const CAMP_WAYPOINTS: CampWaypoint[] = [
   { id: 'trough-a', x: 2.42, z: 1.42, kind: 'trough' },
   { id: 'trough-b', x: 3.05, z: 0.72, kind: 'trough' },
   { id: 'shelter-a', x: -1.55, z: -1.05, kind: 'shelter' },
+  { id: 'hearth-outer-n', x: 0.18, z: 3.12, kind: 'hearth' },
+  { id: 'hearth-outer-e', x: 3.08, z: 0.22, kind: 'hearth' },
+  { id: 'hearth-outer-s', x: -0.22, z: -3.08, kind: 'hearth' },
+  { id: 'hearth-outer-w', x: -3.12, z: 0.18, kind: 'hearth' },
+  { id: 'trough-outer-a', x: 1.72, z: 1.18, kind: 'trough' },
+  { id: 'trough-outer-b', x: 2.18, z: 0.28, kind: 'trough' },
+  { id: 'shelter-outer-a', x: -1.15, z: -0.42, kind: 'shelter' },
+  { id: 'roam-outer-n', x: 0.15, z: 4.55, kind: 'roam' },
+  { id: 'roam-outer-e', x: 4.85, z: -1.55, kind: 'roam' },
+  { id: 'roam-outer-s', x: -0.35, z: -4.35, kind: 'roam' },
+  { id: 'roam-outer-w', x: -4.85, z: 1.85, kind: 'roam' },
 ];
 
 export const CAMP_WORLD: CampRoamWorld = {
@@ -228,12 +241,13 @@ export function pickWaypoint(
   rng: () => number,
   kind?: CampWaypoint['kind'],
 ): CampWaypoint {
+  const padding = campActorPadding(actor.species);
   const pool = world.waypoints.filter((waypoint) => {
     if (kind && waypoint.kind !== kind) return false;
-    if (isBlocked(waypoint, world, 0.05)) return false;
+    if (isBlocked(waypoint, world, padding)) return false;
     return dist(actor, waypoint) > 0.55;
   });
-  const fallback = world.waypoints.filter((waypoint) => !isBlocked(waypoint, world, 0.05));
+  const fallback = world.waypoints.filter((waypoint) => !isBlocked(waypoint, world, padding));
   const choices = pool.length > 0 ? pool : fallback;
   return choices[pickIndex(rng, choices.length)] ?? world.waypoints[0];
 }
@@ -275,7 +289,7 @@ function assignTarget(actor: CampActor, world: CampRoamWorld, rng: () => number,
       const offset = pushOutOfObstacles({
         x: neighbor.x + (actor.x - neighbor.x) * 0.35,
         z: neighbor.z + (actor.z - neighbor.z) * 0.35,
-      }, world);
+      }, world, campActorPadding(actor.species));
       actor.targetX = offset.x;
       actor.targetZ = offset.z;
       return;
@@ -294,12 +308,13 @@ export function spawnCampActors(
 ): CampActor[] {
   const visible = selectVisibleCampCompanions(roster, activeSpecies);
   return visible.map((companion, index) => {
+    const padding = campActorPadding(companion.species);
     const angle = (index / Math.max(1, visible.length)) * Math.PI * 2 + 0.35;
-    const radius = 2.55 + (index % 3) * 0.42;
+    const radius = 2.55 + padding * 0.42 + (index % 3) * 0.42;
     const spawn = pushOutOfObstacles({
       x: Math.sin(angle) * radius,
       z: Math.cos(angle) * radius,
-    }, world);
+    }, world, padding);
     const actor: CampActor = {
       uuid: companion.uuid,
       species: companion.species,
@@ -323,6 +338,7 @@ export function spawnCampActors(
 }
 
 function steerToward(actor: CampActor, world: CampRoamWorld, dt: number): void {
+  const padding = campActorPadding(actor.species);
   const target = { x: actor.targetX, z: actor.targetZ };
   const remaining = dist(actor, target);
   const desired = headingToward(actor, target);
@@ -341,7 +357,7 @@ function steerToward(actor: CampActor, world: CampRoamWorld, dt: number): void {
     z: actor.z + Math.cos(actor.heading) * step,
   };
 
-  if (isBlocked(next, world)) {
+  if (isBlocked(next, world, padding)) {
     const left = actor.heading + 0.7;
     const right = actor.heading - 0.7;
     const leftPoint = {
@@ -352,18 +368,18 @@ function steerToward(actor: CampActor, world: CampRoamWorld, dt: number): void {
       x: actor.x + Math.sin(right) * step,
       z: actor.z + Math.cos(right) * step,
     };
-    if (!isBlocked(leftPoint, world)) {
+    if (!isBlocked(leftPoint, world, padding)) {
       actor.heading = lerpAngle(actor.heading, left, 0.65);
       next = leftPoint;
-    } else if (!isBlocked(rightPoint, world)) {
+    } else if (!isBlocked(rightPoint, world, padding)) {
       actor.heading = lerpAngle(actor.heading, right, 0.65);
       next = rightPoint;
     } else {
-      next = pushOutOfObstacles(actor, world);
+      next = pushOutOfObstacles(actor, world, padding);
     }
   }
 
-  const cleared = pushOutOfObstacles(next, world);
+  const cleared = pushOutOfObstacles(next, world, padding);
   actor.x = cleared.x;
   actor.z = cleared.z;
 }
@@ -379,7 +395,7 @@ export function tickCampRoaming(
     actor.stateAge += clamped;
     if (actor.greetAge >= 0) {
       actor.greetAge += clamped;
-      if (actor.greetAge > 1.15) actor.greetAge = -1;
+      if (actor.greetAge > 1.35) actor.greetAge = -1;
     }
     if (actor.careAge >= 0) {
       actor.careAge += clamped;
@@ -425,6 +441,7 @@ export function triggerCampCare(actors: CampActor[], uuid: string): void {
 }
 
 export function actorInsideKeepOut(actor: CampActor, world: CampRoamWorld = CAMP_WORLD): boolean {
-  return dist(actor, world.hearth) < world.hearthKeepOut - 0.02
-    || world.obstacles.some((obstacle) => obstacle.id !== 'hearth' && pointInObstacle(actor, obstacle, 0.02));
+  const padding = Math.max(0.02, campActorPadding(actor.species) - 0.08);
+  return dist(actor, world.hearth) < world.hearthKeepOut + padding - 0.02
+    || world.obstacles.some((obstacle) => obstacle.id !== 'hearth' && pointInObstacle(actor, obstacle, padding));
 }

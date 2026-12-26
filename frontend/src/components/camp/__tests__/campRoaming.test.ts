@@ -14,7 +14,18 @@ import {
   triggerCampGreeting,
   type CampCompanionSeed,
 } from '../campRoaming';
-import { campCreatureLook, CAMP_GLB_SPECIES } from '../campCreatureCatalog';
+import {
+  CAMP_GLB_SPECIES,
+  CAMP_STEGO_GLB,
+  CAMP_STEGO_IDLE,
+  CAMP_STEGO_SCALE,
+  CAMP_STEGO_SOURCE_SIZE_M,
+  CAMP_STEGO_TAIL_SWIPE,
+  CAMP_STEGO_WALK,
+  campActorPadding,
+  campCreatureLook,
+  resolveCampSpecies,
+} from '../campCreatureCatalog';
 
 const roster: CampCompanionSeed[] = [
   { uuid: 'a', species: 'dodo', name: 'Pip' },
@@ -61,6 +72,7 @@ describe('camp roaming state machine', () => {
       actors.forEach((actor) => {
         expect(dist(actor, CAMP_WORLD.hearth)).toBeGreaterThan(CAMP_HEARTH_KEEP_OUT - 0.05);
         expect(actorInsideKeepOut(actor)).toBe(false);
+        expect(isBlocked(actor, CAMP_WORLD, campActorPadding(actor.species))).toBe(false);
         expect(Math.hypot(actor.x, actor.z)).toBeLessThan(CAMP_WORLD.clearingRadius);
       });
     }
@@ -97,7 +109,7 @@ describe('camp roaming state machine', () => {
 
 describe('camp creature catalog', () => {
   it('wires Raptor v02 beside the existing GLB companions and falls back for other species', () => {
-    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo']);
+    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego']);
     expect(campCreatureLook('raptor').glb).toBe('/assets/3d/creatures/raptor_v02.glb');
     expect(campCreatureLook('raptor').idle).toBe('Raptor_Idle');
     expect(campCreatureLook('raptor').walk).toBe('Raptor_Run');
@@ -107,7 +119,45 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('ankylo').glb).toContain('ankylo_v02.glb');
     expect(campCreatureLook('rex').glb).toBeNull();
     expect(campCreatureLook('rex').plan).toBe('biped');
-    expect(campCreatureLook('stego').glb).toBeNull();
     expect(campCreatureLook('stego').plan).toBe('stego');
+  });
+
+  it('maps Stegosaurus aliases onto stego_v03 clips and a camp-scale footprint', () => {
+    expect(resolveCampSpecies('Stegosaurus')).toBe('stego');
+    expect(resolveCampSpecies('stego-saurus')).toBe('stego');
+    expect(campCreatureLook('stegosaurus').glb).toBe(CAMP_STEGO_GLB);
+    expect(campCreatureLook('stego').glb).toBe('/assets/3d/creatures/stego_v03.glb');
+    expect(campCreatureLook('stego').idle).toBe(CAMP_STEGO_IDLE);
+    expect(campCreatureLook('stego').walk).toBe(CAMP_STEGO_WALK);
+    expect(campCreatureLook('stego').greet).toBe(CAMP_STEGO_TAIL_SWIPE);
+    expect(campCreatureLook('stego').idle).toBe('Stego_Idle');
+    expect(campCreatureLook('stego').walk).toBe('Stego_Walk');
+    expect(campCreatureLook('stego').greet).toBe('Stego_TailSwipe');
+    expect(campCreatureLook('stego').scale).toBe(CAMP_STEGO_SCALE);
+    expect(CAMP_STEGO_SOURCE_SIZE_M).toEqual({ width: 0.995, length: 4.466, height: 1.919 });
+    expect(campActorPadding('stego')).toBeGreaterThan(CAMP_STEGO_SOURCE_SIZE_M.length * CAMP_STEGO_SCALE * 0.45);
+  });
+});
+
+describe('Stegosaurus roaming clearance', () => {
+  it('keeps Moss the Stegosaurus from clipping the hearth, trough, shelter, or standing stones', () => {
+    const rng = mulberry32(21);
+    const actors = spawnCampActors(
+      [
+        { uuid: 'moss', species: 'stegosaurus', name: 'Moss' },
+        { uuid: 'a', species: 'dodo', name: 'Pip' },
+        { uuid: 'd', species: 'ankylo', name: 'Bastion' },
+      ],
+      'stego',
+      rng,
+    );
+    expect(actors[0].species).toBe('stegosaurus');
+    for (let step = 0; step < 520; step += 1) {
+      tickCampRoaming(actors, 0.05, rng);
+      actors.forEach((actor) => {
+        expect(actorInsideKeepOut(actor)).toBe(false);
+        expect(isBlocked(actor, CAMP_WORLD, campActorPadding(actor.species))).toBe(false);
+      });
+    }
   });
 });

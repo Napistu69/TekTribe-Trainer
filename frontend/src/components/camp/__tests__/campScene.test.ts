@@ -2,7 +2,14 @@ import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import * as THREE from 'three';
-import { campCreatureLook } from '../campCreatureCatalog';
+import {
+  CAMP_STEGO_FILE,
+  CAMP_STEGO_IDLE,
+  CAMP_STEGO_SHA256,
+  CAMP_STEGO_TAIL_SWIPE,
+  CAMP_STEGO_WALK,
+  campCreatureLook,
+} from '../campCreatureCatalog';
 import { plantOnSurface, plantRelicHover } from '../campGltfPlant';
 import {
   CAMP_BEACON_PLINTH_TOP_Y,
@@ -163,6 +170,29 @@ describe('GLB planting helpers', () => {
     expect(root.rotation.z).toBe(0);
     expect(planted.height).toBeCloseTo(0.46, 3);
     expect((planted.minY + planted.maxY) / 2).toBeCloseTo(0, 3);
+  });
+});
+
+describe('Stegosaurus v03 camp asset', () => {
+  it('ships stego_v03.glb with the Form Forger SHA-256 and clip names', () => {
+    const filePath = resolve(__dirname, '../../../../public/assets/3d/creatures', CAMP_STEGO_FILE);
+    const bytes = readFileSync(filePath);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    expect(digest).toBe(CAMP_STEGO_SHA256);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const jsonLength = bytes.readUInt32LE(12);
+    const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')) as {
+      animations?: Array<{ name?: string }>;
+      materials?: Array<{ name?: string; emissiveFactor?: number[] }>;
+    };
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_STEGO_IDLE,
+      CAMP_STEGO_WALK,
+      CAMP_STEGO_TAIL_SWIPE,
+    ]);
+    expect(json.materials?.[0]?.name).toBe('M_Stego');
+    expect(json.materials?.[0]?.emissiveFactor).toBeUndefined();
+    expect(campCreatureLook('stego').glb).toContain(CAMP_STEGO_FILE);
   });
 });
 

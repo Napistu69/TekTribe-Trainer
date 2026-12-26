@@ -29,8 +29,10 @@ export function AppShell() {
     return () => window.removeEventListener('tektribe-open-wallet', onOpenWallet);
   }, []);
 
+  const worldFullscreen = location.pathname === '/world';
+
   return (
-    <div className="app-shell">
+    <div className={`app-shell${worldFullscreen ? ' is-world' : ''}`}>
       <header className="app-header">
         <div className="header-left">
           <div className="overseer-avatar-small" />
