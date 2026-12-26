@@ -5,6 +5,7 @@ import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverl
 import { useNavigate } from 'react-router-dom';
 import { CompanionCollectibleCard } from '../components/companions/CompanionCollectibleCard';
 import { CompanionInspectModal } from '../components/companions/CompanionInspectModal';
+import { CompanionNurseryCareActions } from '../components/companions/CompanionNurseryCareActions';
 import {
   CLOSED_INSPECT_MODAL,
   isFieldCompanionSpecies,
@@ -15,26 +16,9 @@ import { useFieldLoadout } from '../components/companions/useFieldLoadout';
 
 const TUTORIAL_STEPS = [
   { title: 'Welcome to the Nursery', text: 'This is where babies, juveniles, and adolescents are cared for. Feed, clean, imprint, and rest your young companions.' },
-  { title: 'Care Actions', text: 'Use items from your inventory to care for companions. Imprint and Rest are always free.' },
+  { title: 'Care Actions', text: 'Expand a companion card to feed, imprint, rest, or use items from your inventory. Imprint and Rest are always free.' },
   { title: 'Growth', text: 'As your companion grows, they will eventually become adults and move to the Camp!' },
 ];
-
-const RARITY_COLORS: Record<string, string> = {
-  common: '#808080',
-  uncommon: '#00ff00',
-  rare: '#3D8BFF',
-  epic: '#E23CFF',
-  ascendant: '#4a9b8f',
-  legendary: '#d4a84b',
-  mythic: '#ff4444',
-};
-
-const DIET_COLORS: Record<string, string> = {
-  carnivore: '#ff4444',
-  herbivore: '#00c853',
-  omnivore: '#D9A441',
-  aquatic: '#00bcd4',
-};
 
 interface Companion {
   uuid: string;
@@ -65,6 +49,8 @@ interface Companion {
   parent_a_uuid?: string | null;
   parent_b_uuid?: string | null;
   creation_timestamp?: string;
+  xp?: number;
+  experience?: number;
 }
 
 interface InventoryItem {
@@ -88,10 +74,6 @@ function getShardAmount(rarity: string): number {
   return SHARD_AMOUNTS[rarity] || 10;
 }
 
-function elixirAlreadyUsed(companion: Companion | null): boolean {
-  return Boolean(companion?.origin_metadata?._imprint_elixir_used);
-}
-
 function formatUseItemMessage(itemId: string, dustGained: number): string {
   const dustSuffix = dustGained > 0 ? ` (+${dustGained} Dust)` : '';
   switch (itemId) {
@@ -99,17 +81,17 @@ function formatUseItemMessage(itemId: string, dustGained: number): string {
     case 'imprint_boost':
       return 'Used Imprint Elixir: +50 Imprint!';
     case 'care_kit':
-      return `Used Care Kit: +70% all meters${dustSuffix}`;
+      return `Used Care Kit: care restored${dustSuffix}`;
     case 'sponge':
-      return `Used Sponge: Cleanliness restored${dustSuffix}`;
+      return `Used Sponge: companion cleaned${dustSuffix}`;
     case 'meat':
-      return `Used Meat: Hunger restored${dustSuffix}`;
+      return `Used Meat: Food restored${dustSuffix}`;
     case 'jerky':
-      return `Used Jerky: Hunger restored${dustSuffix}`;
+      return `Used Jerky: Food restored${dustSuffix}`;
     case 'berries':
-      return `Used Berries: Hunger restored${dustSuffix}`;
+      return `Used Berries: Food restored${dustSuffix}`;
     case 'crops':
-      return `Used Crops: Hunger restored${dustSuffix}`;
+      return `Used Crops: Food restored${dustSuffix}`;
     default:
       return dustGained > 0 ? `Item used${dustSuffix}` : 'Item used';
   }
@@ -125,12 +107,12 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
   const [showFeedMenu, setShowFeedMenu] = useState(false);
   const [confirmElixir, setConfirmElixir] = useState(false);
   const [inspect, setInspect] = useState(CLOSED_INSPECT_MODAL);
+  const [expandedCard, setExpandedCard] = useState<string | null>(null);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-nursery');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
   const { loadout, setActiveFieldCompanion } = useFieldLoadout(sessionToken);
   const mountedRef = useRef(true);
-  const carePanelRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -219,29 +201,12 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
     }
   }, [selectedCompanion, companions]);
 
-  const getCompatibleFeeds = (): InventoryItem[] => {
-    if (!companion) return [];
-    const diet = companion.diet || 'omnivore';
-    const feedIds: Record<string, string[]> = {
-      carnivore: ['meat', 'jerky'],
-      herbivore: ['berries', 'crops'],
-      omnivore: ['meat', 'jerky', 'berries', 'crops'],
-      aquatic: [],
-    };
-    const ids = feedIds[diet] || [];
-    return inventory.filter(item => ids.includes(item.item_id) && item.quantity > 0);
-  };
-
-  const getSponges = (): InventoryItem[] => {
-    return inventory.filter(item => item.item_id === 'sponge' && item.quantity > 0);
-  };
-
   const getItemQuantity = (itemId: string): number => {
     return inventory.find(item => item.item_id === itemId)?.quantity || 0;
   };
 
-  const handleUseItem = async (itemId: string) => {
-    if (!sessionToken || !selectedCompanion || loading) return;
+  const handleUseItem = async (itemId: string, companionUuid = selectedCompanion) => {
+    if (!sessionToken || !companionUuid || loading) return;
     setLoading(true);
     setMessage(null);
     setShowFeedMenu(false);
@@ -253,7 +218,7 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
           Authorization: `Bearer ${sessionToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ companion_uuid: selectedCompanion, item_id: itemId }),
+        body: JSON.stringify({ companion_uuid: companionUuid, item_id: itemId }),
       });
       if (!mountedRef.current) return;
       if (response.ok) {
@@ -271,8 +236,8 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
     }
   };
 
-  const handleFreeAction = async (action: string) => {
-    if (!sessionToken || !selectedCompanion || loading) return;
+  const handleFreeAction = async (action: string, companionUuid = selectedCompanion) => {
+    if (!sessionToken || !companionUuid || loading) return;
     setLoading(true);
     setMessage(null);
     try {
@@ -282,19 +247,25 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
           Authorization: `Bearer ${sessionToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ companion_uuid: selectedCompanion, action }),
+        body: JSON.stringify({ companion_uuid: companionUuid, action }),
       });
       if (!mountedRef.current) return;
       if (response.ok) {
         const data = await response.json();
         setMessage(`+${data.dust_gained || 0} dust`);
-        if (companion) {
-          setCompanion({
-            ...companion,
-            care_state: data.care_state,
-            imprint_level: data.imprint_level ?? companion.imprint_level,
-            maturation_progress: data.maturation_progress ?? companion.maturation_progress,
-          });
+        if (data.care_state) {
+          const patch = (entry: Companion): Companion => (
+            entry.uuid === companionUuid
+              ? {
+                  ...entry,
+                  care_state: data.care_state,
+                  imprint_level: data.imprint_level ?? entry.imprint_level,
+                  maturation_progress: data.maturation_progress ?? entry.maturation_progress,
+                }
+              : entry
+          );
+          setCompanions((current) => current.map(patch));
+          setCompanion((current) => (current ? patch(current) : current));
         }
       } else {
         const err = await response.json();
@@ -335,9 +306,11 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
           if (filtered.length > 0) {
             setSelectedCompanion(filtered[0].uuid);
             setCompanion(filtered[0]);
+            setExpandedCard(filtered[0].uuid);
           } else {
             setSelectedCompanion(null);
             setCompanion(null);
+            setExpandedCard(null);
           }
         }
       } else {
@@ -396,9 +369,35 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
 
   const handleCare = (target: CollectibleCompanion) => {
     setSelectedCompanion(target.uuid);
+    setExpandedCard(target.uuid);
     setShowFeedMenu(true);
     setInspect(CLOSED_INSPECT_MODAL);
-    window.setTimeout(() => carePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    window.setTimeout(() => {
+      document.querySelector(`[data-nursery-card="${target.uuid}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }, 0);
+  };
+
+  const handleRename = (target: Companion) => {
+    const newName = prompt('Enter a name for your companion:', target.name || target.species);
+    if (newName && newName.trim()) {
+      fetch(`${import.meta.env.VITE_API_URL}/api/companions/${target.uuid}/name`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName.trim() }),
+      }).then(r => r.json()).then(() => {
+        if (mountedRef.current) {
+          setCompanion((current) => (current && current.uuid === target.uuid ? { ...current, name: newName.trim() } : current));
+          setCompanions((current) => current.map((entry) => (
+            entry.uuid === target.uuid ? { ...entry, name: newName.trim() } : entry
+          )));
+        }
+      });
+    }
+  };
+
+  const handleToggleCard = (target: CollectibleCompanion, expanded: boolean) => {
+    setExpandedCard(expanded ? target.uuid : null);
+    if (expanded) setSelectedCompanion(target.uuid);
   };
 
   const handleGear = () => {
@@ -417,199 +416,82 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
     );
   }
 
-  const compatibleFeeds = getCompatibleFeeds();
-  const sponges = getSponges();
-  const elixirQty = getItemQuantity('imprint_elixir');
-  const careKitQty = getItemQuantity('care_kit');
-  const elixirUsed = elixirAlreadyUsed(companion);
-  const onExpedition = companion.current_state === 'on_expedition' || companion.current_state === 'expedition';
-
   return (
     <div className={`nursery-view ${embedded ? 'is-embedded' : ''}`}>
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-nursery" onComplete={completeTutorial} />}
       {!embedded && <h1>Nursery</h1>}
       {message && <div className="game-message">{message}</div>}
       <section className="nursery-roster-section" aria-label="Nursery companions">
-        <div className="companion-card-deck">
+        <div className="companion-card-deck is-compact">
           {companions.map((item, index) => (
-            <CompanionCollectibleCard
-              key={item.uuid}
-              companion={item}
-              rosterIndex={index}
-              selected={selectedCompanion === item.uuid}
-              active={loadout.activeFieldCompanion === item.species}
-              equippedGear={loadout.equippedGear}
-              careDisabled={loading}
-              onInspect={openInspect}
-              onSetActive={handleSetActive}
-              onCare={handleCare}
-              onGear={handleGear}
-            />
+            <div key={item.uuid} data-nursery-card={item.uuid}>
+              <CompanionCollectibleCard
+                companion={item}
+                rosterIndex={index}
+                selected={selectedCompanion === item.uuid}
+                active={loadout.activeFieldCompanion === item.species}
+                equippedGear={loadout.equippedGear}
+                careDisabled={loading}
+                layout="compact"
+                expandable
+                expanded={expandedCard === item.uuid}
+                onToggleExpand={handleToggleCard}
+                onInspect={openInspect}
+                onSetActive={handleSetActive}
+                onCare={handleCare}
+                onGear={handleGear}
+                careSlot={expandedCard === item.uuid ? (
+                  <CompanionNurseryCareActions
+                    companion={item}
+                    loading={loading}
+                    onExpedition={item.current_state === 'on_expedition' || item.current_state === 'expedition'}
+                    feeds={(() => {
+                      const diet = item.diet || 'omnivore';
+                      const feedIds: Record<string, string[]> = {
+                        carnivore: ['meat', 'jerky'],
+                        herbivore: ['berries', 'crops'],
+                        omnivore: ['meat', 'jerky', 'berries', 'crops'],
+                        aquatic: [],
+                      };
+                      const ids = feedIds[diet] || [];
+                      return inventory.filter(entry => ids.includes(entry.item_id) && entry.quantity > 0);
+                    })()}
+                    spongeQty={getItemQuantity('sponge')}
+                    elixirQty={getItemQuantity('imprint_elixir')}
+                    careKitQty={getItemQuantity('care_kit')}
+                    elixirUsed={Boolean(item.origin_metadata?._imprint_elixir_used)}
+                    showFeedMenu={showFeedMenu && selectedCompanion === item.uuid}
+                    confirmElixir={confirmElixir && selectedCompanion === item.uuid}
+                    locked={item.is_locked}
+                    shardAmount={getShardAmount(item.rarity)}
+                    onToggleFeed={() => {
+                      setSelectedCompanion(item.uuid);
+                      setShowFeedMenu(!showFeedMenu || selectedCompanion !== item.uuid);
+                    }}
+                    onUseItem={(itemId) => {
+                      setSelectedCompanion(item.uuid);
+                      void handleUseItem(itemId, item.uuid);
+                    }}
+                    onFreeAction={(action) => {
+                      setSelectedCompanion(item.uuid);
+                      void handleFreeAction(action, item.uuid);
+                    }}
+                    onConfirmElixir={() => {
+                      setSelectedCompanion(item.uuid);
+                      setConfirmElixir(true);
+                    }}
+                    onCancelElixir={() => setConfirmElixir(false)}
+                    onBuyFeed={() => navigate('/economy')}
+                    onRename={() => handleRename(item)}
+                    onToggleLock={() => { void handleToggleLock(item.uuid); }}
+                    onRelease={() => { void handleRelease(item.uuid); }}
+                  />
+                ) : undefined}
+              />
+            </div>
           ))}
         </div>
       </section>
-      <div className="companion-display companion-care-panel" ref={carePanelRef}>
-        <div className="companion-visual">
-          <div className="companion-info">
-            <div className="companion-name-row">
-              <h2>{companion.name || companion.species.charAt(0).toUpperCase() + companion.species.slice(1)}</h2>
-              <button className="btn-rename" onClick={() => {
-                const newName = prompt('Enter a name for your companion:', companion.name || companion.species);
-                if (newName && newName.trim()) {
-                  fetch(`${import.meta.env.VITE_API_URL}/api/companions/${companion.uuid}/name`, {
-                    method: 'PATCH',
-                    headers: { Authorization: `Bearer ${sessionToken}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name: newName.trim() }),
-                  }).then(r => r.json()).then(() => {
-                    if (mountedRef.current) {
-                      setCompanion({ ...companion, name: newName.trim() });
-                    }
-                  });
-                }
-              }}>✏️</button>
-            </div>
-            <span className="life-stage">{companion.life_stage.charAt(0).toUpperCase() + companion.life_stage.slice(1)}</span>
-            <span className="diet-tag" style={{ color: DIET_COLORS[companion.diet] || '#D9A441' }}>{companion.diet ? companion.diet.charAt(0).toUpperCase() + companion.diet.slice(1) : 'Unknown'}</span>
-            <span className="sex-tag">{companion.biological_sex === 'male' ? '♂' : companion.biological_sex === 'female' ? '♀' : '?'}</span>
-            <div className="imprint-bar">
-              <span>Imprint: {companion.imprint_level}/100</span>
-              <div className="meter">
-                <div className="meter-fill" style={{ width: `${(companion.imprint_level / 100) * 100}%` }} />
-              </div>
-            </div>
-            <div className="rarity-row">
-              <div className="rarity-tag" style={{ color: RARITY_COLORS[companion.rarity] }}>{companion.rarity}</div>
-              {companion.current_state === 'on_expedition' && (
-                <span className="expedition-badge">🗺️ On Expedition</span>
-              )}
-            </div>
-            {companion.display_life_stage !== 'adult' && (
-              <div className="maturation-bar">
-                <span>Maturation: {Math.round((companion.maturation_progress || 0) * 100)}%</span>
-                <div className="meter"><div className="meter-fill" style={{ width: `${(companion.maturation_progress || 0) * 100}%` }} /></div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="companion-actions">
-          <button 
-            className={`btn-icon ${companion.is_locked ? 'locked' : ''}`} 
-            onClick={() => handleToggleLock(companion.uuid)}
-            title={companion.is_locked ? 'Unlock' : 'Lock'}
-          >
-            {companion.is_locked ? '🔒' : '🔓'}
-          </button>
-          {!companion.is_locked && (
-            <button className="btn-secondary release-btn" onClick={() => handleRelease(companion.uuid)}>
-              Release ({getShardAmount(companion.rarity)} shards)
-            </button>
-          )}
-        </div>
-
-        <div className="stats-panel">
-          <h3>Stats</h3>
-          {Object.entries(companion.mutated_stats).length > 0 ? (
-            <div className="stats-grid">
-              {Object.entries(companion.mutated_stats).map(([stat, value]) => (
-                <div key={stat} className="stat-item">
-                  <span className="stat-name">{stat.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>
-                  <span className="stat-value">{typeof value === 'number' ? value.toFixed(1) : value}</span>
-                </div>
-              ))}
-            </div>
-          ) : Object.entries(companion.base_stats).length > 0 ? (
-            <div className="stats-grid">
-              {Object.entries(companion.base_stats).map(([stat, value]) => (
-                <div key={stat} className="stat-item">
-                  <span className="stat-name">{stat.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}</span>
-                  <span className="stat-value">{typeof value === 'number' ? value.toFixed(1) : value}</span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="no-stats">No stats yet — train your companion!</p>
-          )}
-        </div>
-
-        <div className="care-meters">
-          <div className="care-meter">
-            <div className="care-meter-label"><span>Hunger</span><span>{Math.round((companion.care_state?.hunger ?? 0) * 100)}%</span></div>
-            <div className="meter"><div className="meter-fill" style={{ width: `${(companion.care_state?.hunger ?? 0) * 100}%`, background: '#ff6b6b' }} /></div>
-          </div>
-          <div className="care-meter">
-            <div className="care-meter-label"><span>Energy</span><span>{Math.round((companion.care_state?.energy ?? 0) * 100)}%</span></div>
-            <div className="meter"><div className="meter-fill" style={{ width: `${(companion.care_state?.energy ?? 0) * 100}%`, background: '#ffd93d' }} /></div>
-          </div>
-          <div className="care-meter">
-            <div className="care-meter-label"><span>Morale</span><span>{Math.round((companion.care_state?.morale ?? 0) * 100)}%</span></div>
-            <div className="meter"><div className="meter-fill" style={{ width: `${(companion.care_state?.morale ?? 0) * 100}%`, background: '#6bcb77' }} /></div>
-          </div>
-          <div className="care-meter">
-            <div className="care-meter-label"><span>Cleanliness</span><span>{Math.round((companion.care_state?.cleanliness ?? 0) * 100)}%</span></div>
-            <div className="meter"><div className="meter-fill" style={{ width: `${(companion.care_state?.cleanliness ?? 0) * 100}%`, background: '#1FB88A' }} /></div>
-          </div>
-        </div>
-        <div className="care-actions">
-          <div className="care-action-group">
-            <button className="care-action-btn" onClick={() => setShowFeedMenu(!showFeedMenu)} disabled={loading || onExpedition}>
-              <span className="care-icon">🥩</span>
-              <span className="care-label">Feed</span>
-            </button>
-            {showFeedMenu && (
-              <div className="feed-menu">
-                {compatibleFeeds.length > 0 ? (
-                  compatibleFeeds.map(item => (
-                    <button key={item.item_id} className="feed-option" onClick={() => handleUseItem(item.item_id)}>
-                      {item.name} ×{item.quantity}
-                    </button>
-                  ))
-                ) : (
-                  <div className="feed-empty">
-                    <p>No feed in inventory</p>
-                    <button className="btn-buy-link" onClick={() => navigate('/economy')}>Buy from Shop</button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-          <button className="care-action-btn" onClick={() => handleUseItem('sponge')} disabled={loading || sponges.length === 0 || onExpedition}>
-            <span className="care-icon">🧽</span>
-            <span className="care-label">Clean {sponges.length > 0 && `(${sponges[0].quantity})`}</span>
-          </button>
-          <button className="care-action-btn" onClick={() => handleFreeAction('imprint')} disabled={loading || onExpedition}>
-            <span className="care-icon">💚</span>
-            <span className="care-label">Imprint</span>
-          </button>
-          <button
-            className="care-action-btn"
-            onClick={() => setConfirmElixir(true)}
-            disabled={loading || elixirQty === 0 || onExpedition || elixirUsed}
-            title={elixirUsed ? 'Imprint Elixir already used on this companion' : 'Use Imprint Elixir (+50 Imprint, one-time)'}
-          >
-            <span className="care-icon">🧪</span>
-            <span className="care-label">Elixir {elixirUsed ? '' : elixirQty > 0 ? `(${elixirQty})` : ''}</span>
-            {elixirUsed && <span className="care-used-badge">Used</span>}
-          </button>
-          <button className="care-action-btn" onClick={() => handleUseItem('care_kit')} disabled={loading || careKitQty === 0 || onExpedition}>
-            <span className="care-icon">🧰</span>
-            <span className="care-label">Care Kit {careKitQty > 0 ? `(${careKitQty})` : ''}</span>
-          </button>
-          <button className="care-action-btn" onClick={() => handleFreeAction('rest')} disabled={loading || onExpedition}>
-            <span className="care-icon">💤</span>
-            <span className="care-label">Rest</span>
-          </button>
-        </div>
-        {confirmElixir && (
-          <div className="care-confirm" ref={(node) => node?.scrollIntoView({ block: 'center' })}>
-            <p>Use Imprint Elixir on this companion? It costs one elixir, grants +50 Imprint, and can only be used once per companion.</p>
-            <div className="care-confirm-actions">
-              <button className="btn-secondary" onClick={() => setConfirmElixir(false)} disabled={loading}>Cancel</button>
-              <button className="btn-primary" onClick={() => handleUseItem('imprint_elixir')} disabled={loading}>Confirm Elixir</button>
-            </div>
-          </div>
-        )}
-      </div>
       <CompanionInspectModal
         companion={inspectCompanion}
         open={inspect.open}

@@ -239,6 +239,7 @@ describe('camp and nursery wiring', () => {
   it('uses the shared collectible card in Camp roster and Nursery', () => {
     const camp = readFileSync(resolve(srcRoot, 'views/CampView.tsx'), 'utf8');
     const nursery = readFileSync(resolve(srcRoot, 'views/NurseryView.tsx'), 'utf8');
+    const hatchery = readFileSync(resolve(srcRoot, 'views/HatcheryView.tsx'), 'utf8');
     expect(camp).toContain('CompanionCollectibleCard');
     expect(camp).toContain('data-camp-viewport="roster"');
     expect(camp).toContain('camp-roster-section');
@@ -249,6 +250,17 @@ describe('camp and nursery wiring', () => {
     expect(camp).not.toContain('companion-care-panel');
     expect(nursery).toContain('CompanionCollectibleCard');
     expect(nursery).toContain('CompanionInspectModal');
-    expect(nursery).not.toContain('layout="compact"');
+    expect(nursery).toContain('CompanionNurseryCareActions');
+    expect(nursery).toContain('layout="compact"');
+    expect(nursery).toContain('expandable');
+    expect(nursery).toContain('data-nursery-card');
+    expect(nursery).not.toContain('stats-panel');
+    expect(nursery).not.toContain('care-meters');
+    expect(nursery).not.toContain('companion-care-panel');
+    expect(nursery).not.toContain('Morale');
+    expect(nursery).not.toContain('Cleanliness');
+    expect(hatchery).not.toContain('stats-panel');
+    expect(hatchery).not.toContain('care-meters');
+    expect(hatchery).not.toContain('companion-care-panel');
   });
 });
