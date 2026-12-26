@@ -14,6 +14,15 @@ import {
 } from '../components/companions/companionCollectible';
 import { useFieldLoadout } from '../components/companions/useFieldLoadout';
 import type { CampCarePulse } from '../components/camp/campRoaming';
+import {
+  CAMP_HABITAT_EMPTY_HINT,
+  filterHabitatCompanions,
+  readSavedHabitatIds,
+  resolveActiveCompanionUuid,
+  resolveHabitatIds,
+  toggleHabitatId,
+  writeSavedHabitatIds,
+} from '../components/camp/campHabitatSelection';
 import '../components/camp/campSanctuary.css';
 
 const CampSanctuary3D = lazy(() => import('../components/camp/CampSanctuary3D'));
@@ -114,6 +123,8 @@ export function CampView() {
   const [rosterReady, setRosterReady] = useState(false);
   const [carePulse, setCarePulse] = useState<CampCarePulse | null>(null);
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
+  const [habitatIds, setHabitatIds] = useState<string[] | null>(null);
+  const habitatTouchedRef = useRef(false);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-camp');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
@@ -211,6 +222,27 @@ export function CampView() {
       if (c) setCompanion(c);
     }
   }, [selectedCompanion, companions]);
+
+  useEffect(() => {
+    if (!rosterReady) return;
+    const activeUuid = resolveActiveCompanionUuid(companions, loadout.activeFieldCompanion);
+    if (habitatTouchedRef.current) {
+      setHabitatIds((current) => {
+        const next = resolveHabitatIds({
+          saved: current ?? [],
+          roster: companions,
+          activeUuid,
+        });
+        writeSavedHabitatIds(next);
+        return next;
+      });
+      return;
+    }
+    const saved = readSavedHabitatIds();
+    const next = resolveHabitatIds({ saved, roster: companions, activeUuid });
+    setHabitatIds(next);
+    if (saved !== null) writeSavedHabitatIds(next);
+  }, [rosterReady, companions, loadout.activeFieldCompanion]);
 
   const getItemQuantity = (itemId: string): number => {
     return inventory.find(item => item.item_id === itemId)?.quantity || 0;
@@ -421,20 +453,49 @@ export function CampView() {
     if (expanded) setSelectedCompanion(target.uuid);
   };
 
+  const commitHabitatIds = (next: string[]) => {
+    habitatTouchedRef.current = true;
+    setHabitatIds(next);
+    writeSavedHabitatIds(next);
+  };
+
+  const handleToggleHabitat = (uuid: string) => {
+    const current = habitatIds ?? [];
+    commitHabitatIds(toggleHabitatId(current, uuid));
+  };
+
+  const habitatCompanions = filterHabitatCompanions(companions, habitatIds ?? []);
+  const habitatIdle = rosterReady && companions.length > 0 && habitatCompanions.length === 0;
+
   const sanctuaryViewport = (
     <section className="camp-roster-viewport" data-camp-viewport="roster" aria-label="Ember-Hearth Clearing">
       <Suspense fallback={<div className="camp-sanctuary-shell"><p className="camp-sanctuary-loading">Kindling the Ember-Hearth…</p></div>}>
         <CampSanctuary3D
-          companions={companions}
+          companions={habitatCompanions}
           selectedUuid={selectedCompanion}
           activeSpecies={loadout.activeFieldCompanion}
           loading={!rosterReady}
           carePulse={carePulse}
+          emptyPrompt={habitatIdle ? CAMP_HABITAT_EMPTY_HINT : null}
           onSelect={handleViewportSelect}
         />
       </Suspense>
     </section>
   );
+
+  const habitatBar = companions.length > 0 ? (
+    <div className="camp-habitat-bar" data-camp-habitat-bar="" aria-label="Habitat selection">
+      <span className="camp-habitat-count">
+        Habitat: {habitatCompanions.length} / {companions.length}
+      </span>
+      <button type="button" className="camp-habitat-bar-btn" onClick={() => commitHabitatIds(companions.map((item) => item.uuid))}>
+        All
+      </button>
+      <button type="button" className="camp-habitat-bar-btn" onClick={() => commitHabitatIds([])}>
+        Clear
+      </button>
+    </div>
+  ) : null;
 
   const handleGear = () => {
     navigate('/economy?tab=forge');
@@ -445,6 +506,7 @@ export function CampView() {
       <div className="camp-view">
         {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
         {sanctuaryViewport}
+        {habitatBar}
         <h1>Camp</h1>
         <div className="empty-camp">
           <p>No adult companions yet. Raise a companion to adulthood to unlock the Camp!</p>
@@ -457,6 +519,7 @@ export function CampView() {
     <div className="camp-view">
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-camp" onComplete={completeTutorial} />}
       {sanctuaryViewport}
+      {habitatBar}
       <h1 className="camp-roster-heading">Camp</h1>
       {message && <div className="game-message">{message}</div>}
       <section className="camp-roster-section" aria-label="Roster and Care">
@@ -473,6 +536,8 @@ export function CampView() {
               layout="compact"
               expandable
               expanded={expandedCard === item.uuid}
+              inHabitat={(habitatIds ?? []).includes(item.uuid)}
+              onToggleHabitat={() => handleToggleHabitat(item.uuid)}
               onToggleExpand={handleToggleCard}
               onInspect={openInspect}
               onSetActive={handleSetActive}

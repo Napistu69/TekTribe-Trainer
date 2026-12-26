@@ -37,6 +37,8 @@ export interface CompanionCollectibleCardProps {
   expanded?: boolean;
   defaultExpanded?: boolean;
   careSlot?: ReactNode;
+  inHabitat?: boolean;
+  onToggleHabitat?: () => void;
   onInspect?: (companion: CollectibleCompanion) => void;
   onSetActive?: (companion: CollectibleCompanion) => void;
   onCare?: (companion: CollectibleCompanion) => void;
@@ -62,6 +64,8 @@ export function CompanionCollectibleCard({
   expanded,
   defaultExpanded,
   careSlot,
+  inHabitat = false,
+  onToggleHabitat,
   onInspect,
   onSetActive,
   onCare,
@@ -145,6 +149,23 @@ export function CompanionCollectibleCard({
         <span className="companion-edition-pill">{serial}</span>
         <span className="companion-rarity-badge">{rarity.label}</span>
         {active && <span className="companion-active-pill">Active</span>}
+        {onToggleHabitat && (
+          <button
+            type="button"
+            className={`companion-habitat-toggle${inHabitat ? ' is-on' : ''}`}
+            aria-pressed={inHabitat}
+            aria-label={inHabitat
+              ? `Remove ${companionDisplayName(companion)} from habitat`
+              : `Place ${companionDisplayName(companion)} in habitat`}
+            data-in-habitat={inHabitat ? 'true' : 'false'}
+            onClick={(event) => {
+              stop(event);
+              onToggleHabitat();
+            }}
+          >
+            In Habitat
+          </button>
+        )}
         {canExpand && (
           <button
             type="button"

@@ -1,7 +1,40 @@
 .camp-roster-viewport {
   position: relative;
   min-height: 0;
-  margin: 0 0 0.85rem;
+  margin: 0 0 0.45rem;
+}
+
+.camp-habitat-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.55rem;
+  min-height: 1.7rem;
+}
+
+.camp-habitat-count {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+  letter-spacing: 0.01em;
+}
+
+.camp-habitat-bar-btn {
+  appearance: none;
+  border: 1px solid var(--border);
+  background: var(--panel-bg);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 0.18rem 0.62rem;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.camp-habitat-bar-btn:hover,
+.camp-habitat-bar-btn:focus-visible {
+  border-color: var(--border-hot);
+  color: var(--accent-fg);
 }
 
 .camp-sanctuary-shell {

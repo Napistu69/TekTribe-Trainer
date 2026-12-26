@@ -140,6 +140,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.4rem;
   margin-bottom: 0.55rem;
 }
@@ -279,6 +280,37 @@
   cursor: not-allowed;
 }
 
+.companion-habitat-toggle {
+  appearance: none;
+  border-radius: 999px;
+  padding: 0.14rem 0.48rem;
+  font-size: 0.64rem;
+  letter-spacing: 0.03em;
+  font-weight: 700;
+  border: 1px solid color-mix(in srgb, var(--card-rarity) 40%, var(--border));
+  background: color-mix(in srgb, var(--field-bg) 82%, transparent);
+  color: var(--text-dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.companion-habitat-toggle.is-on {
+  color: var(--accent-text);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.companion-habitat-toggle:hover,
+.companion-habitat-toggle:focus-visible {
+  border-color: var(--border-hot);
+  color: var(--text);
+}
+
+.companion-habitat-toggle.is-on:hover,
+.companion-habitat-toggle.is-on:focus-visible {
+  color: var(--accent-text);
+}
+
 .companion-expand-toggle {
   appearance: none;
   margin-left: auto;
@@ -314,6 +346,11 @@
 .companion-collectible.is-compact.is-collapsed .companion-collectible-header {
   grid-area: header;
   margin-bottom: 0;
+}
+
+.companion-collectible.is-compact .companion-habitat-toggle {
+  padding: 0.1rem 0.38rem;
+  font-size: 0.58rem;
 }
 
 .companion-collectible.is-compact.is-collapsed .companion-collectible-name {

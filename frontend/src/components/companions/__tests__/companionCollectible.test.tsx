@@ -154,6 +154,7 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Lv 42');
     expect(html).toContain('R0 Body');
     expect(html).toContain('Expand Pip');
+    expect(html).not.toContain('In Habitat');
     expect(html).toContain('HP ');
     expect(html).toContain('Food ');
     expect(html).not.toContain('Inspect');
@@ -182,6 +183,21 @@ describe('collectible card rendering', () => {
     expect(html).toContain('Set Active');
     expect(html).toContain('Gear / Equip');
     expect(html).toContain('Collapse Pip');
+    const habitatHtml = renderToStaticMarkup(
+      <CompanionCollectibleCard
+        companion={sample}
+        rosterIndex={0}
+        layout="compact"
+        expandable
+        expanded={false}
+        inHabitat
+        onToggleHabitat={() => undefined}
+      />,
+    );
+    expect(habitatHtml).toContain('In Habitat');
+    expect(habitatHtml).toContain('data-in-habitat="true"');
+    expect(habitatHtml).toContain('aria-pressed="true"');
+    expect(habitatHtml).toContain('Remove Pip from habitat');
     expect(html).toContain('Health');
     expect(html).toContain('Torpidity');
     expect(html).toContain('Imprint');
@@ -245,6 +261,9 @@ describe('camp and nursery wiring', () => {
     expect(camp).toContain('camp-roster-section');
     expect(camp).toContain('layout="compact"');
     expect(camp).toContain('expandable');
+    expect(camp).toContain('inHabitat=');
+    expect(camp).toContain('onToggleHabitat');
+    expect(camp).toContain('companions={habitatCompanions}');
     expect(camp).not.toContain('stats-panel');
     expect(camp).not.toContain('care-meters');
     expect(camp).not.toContain('companion-care-panel');

@@ -47,6 +47,7 @@ export interface CampSanctuary3DProps {
   activeSpecies: string | null;
   loading?: boolean;
   carePulse?: CampCarePulse | null;
+  emptyPrompt?: string | null;
   onSelect?: (uuid: string) => void;
 }
 
@@ -185,6 +186,7 @@ export default function CampSanctuary3D({
   activeSpecies,
   loading = false,
   carePulse = null,
+  emptyPrompt = null,
   onSelect,
 }: CampSanctuary3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -239,6 +241,8 @@ export default function CampSanctuary3D({
     let lastCareSeq = careRef.current?.seq ?? 0;
     let lastReset = resetRef.current;
     let lastRosterKey = '';
+    let syncingActors = false;
+    let pendingActorSync = false;
     let focusBlend = 0;
 
     let renderer: THREE.WebGLRenderer;
@@ -466,71 +470,61 @@ export default function CampSanctuary3D({
       }
     };
 
+    const disposeLiveActor = (actor: LiveActor) => {
+      actor.mixer?.stopAllAction();
+      scene.remove(actor.group);
+      disposeObject3D(actor.group);
+    };
+
     const clearActors = () => {
-      live.forEach((actor) => {
-        actor.mixer?.stopAllAction();
-        scene.remove(actor.group);
-        disposeObject3D(actor.group);
-      });
+      live.forEach(disposeLiveActor);
       live.length = 0;
     };
 
-    const spawnActors = async () => {
-      const roster = companionsRef.current;
-      const key = `${activeRef.current ?? ''}|${roster.map((item) => item.uuid).join(',')}`;
-      if (key === lastRosterKey) return;
-      lastRosterKey = key;
-      clearActors();
-      const sims = spawnCampActors(roster, activeRef.current);
-      for (const sim of sims) {
-        if (disposed) return;
-        const look = campCreatureLook(sim.species);
-        const group = new THREE.Group();
-        group.userData.campUuid = sim.uuid;
-        const body = new THREE.Group();
-        group.add(body);
-        const shadow = new THREE.Mesh(
-          new THREE.CircleGeometry(0.42, 16),
-          new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.38, depthWrite: false }),
-        );
-        shadow.rotation.x = -Math.PI / 2;
-        shadow.position.y = 0.03;
-        group.add(shadow);
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.48, 0.66, 28),
-          new THREE.MeshBasicMaterial({
-            color: CAMP_GOLD,
-            transparent: true,
-            opacity: 0,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          }),
-        );
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.04;
-        group.add(ring);
+    const buildLiveActor = async (sim: CampActor): Promise<LiveActor | null> => {
+      const look = campCreatureLook(sim.species);
+      const group = new THREE.Group();
+      group.userData.campUuid = sim.uuid;
+      const body = new THREE.Group();
+      group.add(body);
+      const shadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.42, 16),
+        new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.38, depthWrite: false }),
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.03;
+      group.add(shadow);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.48, 0.66, 28),
+        new THREE.MeshBasicMaterial({
+          color: CAMP_GOLD,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.04;
+      group.add(ring);
 
-        let mixer: THREE.AnimationMixer | null = null;
-        let actions: Record<string, THREE.AnimationAction> = {};
-        if (look.glb) {
-          const gltf = await loadOptionalGLB(look.glb);
-          if (disposed) return;
-          if (gltf) {
-            const cloned = cloneGltfScene(gltf);
-            cloned.scale.setScalar(look.scale);
-            plantOnSurface(cloned, 0);
-            dressCampCreature(cloned, true);
-            body.add(cloned);
-            const attached = attachMixer(cloned, look, gltf.animations);
-            mixer = attached.mixer;
-            actions = attached.actions;
-          } else {
-            const fallback = buildProceduralCreature(look);
-            fallback.scale.setScalar(look.scale);
-            plantOnSurface(fallback, 0);
-            dressCampCreature(fallback, false);
-            body.add(fallback);
-          }
+      let mixer: THREE.AnimationMixer | null = null;
+      let actions: Record<string, THREE.AnimationAction> = {};
+      if (look.glb) {
+        const gltf = await loadOptionalGLB(look.glb);
+        if (disposed) {
+          disposeObject3D(group);
+          return null;
+        }
+        if (gltf) {
+          const cloned = cloneGltfScene(gltf);
+          cloned.scale.setScalar(look.scale);
+          plantOnSurface(cloned, 0);
+          dressCampCreature(cloned, true);
+          body.add(cloned);
+          const attached = attachMixer(cloned, look, gltf.animations);
+          mixer = attached.mixer;
+          actions = attached.actions;
         } else {
           const fallback = buildProceduralCreature(look);
           fallback.scale.setScalar(look.scale);
@@ -538,23 +532,80 @@ export default function CampSanctuary3D({
           dressCampCreature(fallback, false);
           body.add(fallback);
         }
+      } else {
+        const fallback = buildProceduralCreature(look);
+        fallback.scale.setScalar(look.scale);
+        plantOnSurface(fallback, 0);
+        dressCampCreature(fallback, false);
+        body.add(fallback);
+      }
 
-        group.traverse((child) => {
-          child.userData.campUuid = sim.uuid;
-        });
-        scene.add(group);
-        live.push({
-          sim,
-          group,
-          body,
-          mixer,
-          actions,
-          currentClip: look.idle ?? '',
-          look,
-          ring,
-          gait: Math.random() * 4,
-          greetPlayed: true,
-        });
+      group.traverse((child) => {
+        child.userData.campUuid = sim.uuid;
+      });
+      return {
+        sim,
+        group,
+        body,
+        mixer,
+        actions,
+        currentClip: look.idle ?? '',
+        look,
+        ring,
+        gait: Math.random() * 4,
+        greetPlayed: true,
+      };
+    };
+
+    const syncActors = async () => {
+      if (syncingActors) {
+        pendingActorSync = true;
+        return;
+      }
+      syncingActors = true;
+      try {
+        do {
+          pendingActorSync = false;
+          const roster = companionsRef.current;
+          const key = roster.map((item) => item.uuid).join(',');
+          lastRosterKey = key;
+          const desired = new Set(roster.map((item) => item.uuid));
+
+          for (let index = live.length - 1; index >= 0; index -= 1) {
+            const actor = live[index];
+            if (desired.has(actor.sim.uuid)) continue;
+            disposeLiveActor(actor);
+            live.splice(index, 1);
+          }
+
+          const present = new Set(live.map((actor) => actor.sim.uuid));
+          const missing = roster.filter((item) => !present.has(item.uuid));
+          if (missing.length === 0) continue;
+
+          const sims = spawnCampActors(roster, activeRef.current);
+          for (const companion of missing) {
+            if (disposed) return;
+            if (!companionsRef.current.some((item) => item.uuid === companion.uuid)) continue;
+            if (live.some((actor) => actor.sim.uuid === companion.uuid)) continue;
+            const sim = sims.find((item) => item.uuid === companion.uuid)
+              ?? spawnCampActors([companion], activeRef.current)[0];
+            if (!sim) continue;
+            const actor = await buildLiveActor(sim);
+            if (!actor) return;
+            if (disposed || !companionsRef.current.some((item) => item.uuid === sim.uuid)) {
+              disposeLiveActor(actor);
+              continue;
+            }
+            if (live.some((item) => item.sim.uuid === sim.uuid)) {
+              disposeLiveActor(actor);
+              continue;
+            }
+            scene.add(actor.group);
+            live.push(actor);
+          }
+        } while (pendingActorSync && !disposed);
+      } finally {
+        syncingActors = false;
       }
     };
 
@@ -627,8 +678,8 @@ export default function CampSanctuary3D({
       const elapsed = clock.elapsedTime;
       hearth.tick(elapsed);
 
-      const rosterKey = `${activeRef.current ?? ''}|${companionsRef.current.map((item) => item.uuid).join(',')}`;
-      if (rosterKey !== lastRosterKey) void spawnActors();
+      const rosterKey = companionsRef.current.map((item) => item.uuid).join(',');
+      if (rosterKey !== lastRosterKey) void syncActors();
 
       if (resetRef.current !== lastReset) {
         lastReset = resetRef.current;
@@ -748,7 +799,7 @@ export default function CampSanctuary3D({
       projectShepherd('furry-shepherd');
     };
 
-    void spawnActors();
+    void syncActors();
     void plantGuides();
     frame = window.requestAnimationFrame(tick);
 
@@ -794,7 +845,13 @@ export default function CampSanctuary3D({
       <div ref={hostRef} className="camp-sanctuary-canvas" />
       <div className="camp-sanctuary-overlay">
         <div className="camp-sanctuary-pill">
-          {callout ? callout.title : selected ? displayName(selected) : empty ? 'Hearth at rest' : 'Sanctuary roster'}
+          {callout
+            ? callout.title
+            : selected
+              ? displayName(selected)
+              : empty
+                ? (emptyPrompt ? '0 in habitat' : 'Hearth at rest')
+                : 'Sanctuary roster'}
         </div>
         <button
           type="button"
@@ -820,7 +877,9 @@ export default function CampSanctuary3D({
       )}
       {(empty || loading) && !callout && (
         <p className="camp-sanctuary-prompt">
-          {loading ? 'Gathering companions by the hearth…' : 'The clearing is quiet. Raise a companion to share the fire.'}
+          {loading
+            ? 'Gathering companions by the hearth…'
+            : (emptyPrompt || 'The clearing is quiet. Raise a companion to share the fire.')}
         </p>
       )}
     </div>
