@@ -15,6 +15,12 @@ import {
   type CampCompanionSeed,
 } from '../campRoaming';
 import {
+  CAMP_DILO_GLB,
+  CAMP_DILO_IDLE,
+  CAMP_DILO_SCALE,
+  CAMP_DILO_SOURCE_SIZE_M,
+  CAMP_DILO_SPIT,
+  CAMP_DILO_WALK,
   CAMP_GLB_SPECIES,
   CAMP_PARASAUR_GLB,
   CAMP_PARASAUR_IDLE,
@@ -121,7 +127,7 @@ describe('camp roaming state machine', () => {
 
 describe('camp creature catalog', () => {
   it('wires Raptor v02 beside the existing GLB companions and falls back for other species', () => {
-    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex']);
+    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex', 'dilo']);
     expect(campCreatureLook('raptor').glb).toBe('/assets/3d/creatures/raptor_v02.glb');
     expect(campCreatureLook('raptor').idle).toBe('Raptor_Idle');
     expect(campCreatureLook('raptor').walk).toBe('Raptor_Run');
@@ -132,6 +138,8 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('rex').glb).toBe(CAMP_REX_GLB);
     expect(campCreatureLook('rex').plan).toBe('rex');
     expect(campCreatureLook('stego').plan).toBe('stego');
+    expect(campCreatureLook('dilo').glb).toBe(CAMP_DILO_GLB);
+    expect(campCreatureLook('dilo').plan).toBe('dilo');
   });
 
   it('maps Parasaurolophus aliases onto parasaur_v08 clips and a camp-scale footprint', () => {
@@ -187,6 +195,29 @@ describe('camp creature catalog', () => {
       CAMP_STEGO_SOURCE_SIZE_M.height * CAMP_STEGO_SCALE,
     );
   });
+
+  it('maps Dilophosaurus aliases onto dilo_v03 clips and a camp-scale footprint', () => {
+    expect(resolveCampSpecies('Dilophosaurus')).toBe('dilo');
+    expect(resolveCampSpecies('dilo-phosaur')).toBe('dilo');
+    expect(resolveCampSpecies('Dilophosaur')).toBe('dilo');
+    expect(campCreatureLook('dilophosaurus').glb).toBe(CAMP_DILO_GLB);
+    expect(campCreatureLook('dilo').glb).toBe('/assets/3d/creatures/dilo_v03.glb');
+    expect(campCreatureLook('dilo').idle).toBe(CAMP_DILO_IDLE);
+    expect(campCreatureLook('dilo').walk).toBe(CAMP_DILO_WALK);
+    expect(campCreatureLook('dilo').greet).toBe(CAMP_DILO_SPIT);
+    expect(campCreatureLook('dilo').idle).toBe('Dilo_Idle');
+    expect(campCreatureLook('dilo').walk).toBe('Dilo_Walk');
+    expect(campCreatureLook('dilo').greet).toBe('Dilo_Spit');
+    expect(campCreatureLook('dilo').scale).toBe(CAMP_DILO_SCALE);
+    expect(CAMP_DILO_SOURCE_SIZE_M).toEqual({ width: 0.843, length: 2.401, height: 1.177 });
+    expect(campCreatureLook('dilo').scale * CAMP_DILO_SOURCE_SIZE_M.height).toBeGreaterThan(1.05);
+    expect(campCreatureLook('dilo').scale * CAMP_DILO_SOURCE_SIZE_M.height).toBeLessThan(
+      campCreatureLook('raptor').scale * 1.539,
+    );
+    expect(campCreatureLook('dilo').scale * CAMP_DILO_SOURCE_SIZE_M.height).toBeLessThan(
+      CAMP_PARASAUR_SOURCE_SIZE_M.height * CAMP_PARASAUR_SCALE,
+    );
+  });
 });
 
 describe('Parasaur roaming clearance', () => {
@@ -225,6 +256,29 @@ describe('Tyrannosaurus roaming clearance', () => {
       rng,
     );
     expect(actors[0].species).toBe('tyrannosaurus_rex');
+    for (let step = 0; step < 520; step += 1) {
+      tickCampRoaming(actors, 0.05, rng);
+      actors.forEach((actor) => {
+        expect(actorInsideKeepOut(actor)).toBe(false);
+        expect(isBlocked(actor, CAMP_WORLD, campActorPadding(actor.species))).toBe(false);
+      });
+    }
+  });
+});
+
+describe('Dilophosaurus roaming clearance', () => {
+  it('keeps Frill the Dilophosaurus from clipping the hearth, trough, shelter, or standing stones', () => {
+    const rng = mulberry32(33);
+    const actors = spawnCampActors(
+      [
+        { uuid: 'frill', species: 'dilophosaurus', name: 'Frill' },
+        { uuid: 'a', species: 'dodo', name: 'Pip' },
+        { uuid: 'b', species: 'raptor', name: 'Kite' },
+      ],
+      'dilo',
+      rng,
+    );
+    expect(actors[0].species).toBe('dilophosaurus');
     for (let step = 0; step < 520; step += 1) {
       tickCampRoaming(actors, 0.05, rng);
       actors.forEach((actor) => {

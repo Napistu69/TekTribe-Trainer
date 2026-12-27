@@ -497,7 +497,10 @@ export default function CampSanctuary3D({
       const body = new THREE.Group();
       group.add(body);
       const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(look.plan === 'parasaur' ? 0.78 : 0.42, 16),
+        new THREE.CircleGeometry(
+          look.plan === 'parasaur' ? 0.78 : look.plan === 'dilo' ? 0.62 : 0.42,
+          16,
+        ),
         new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.38, depthWrite: false }),
       );
       shadow.rotation.x = -Math.PI / 2;
@@ -734,7 +737,9 @@ export default function CampSanctuary3D({
               ? 1.12
               : selectedActor.look.plan === 'parasaur'
                 ? 1.08
-                : 0.95),
+                : selectedActor.look.plan === 'dilo'
+                  ? 1.02
+                  : 0.95),
           selectedActor.sim.z,
         );
         focusBlend = Math.min(1, focusBlend + dt * 1.8);
@@ -753,7 +758,9 @@ export default function CampSanctuary3D({
             ? 5.15
             : selectedActor.look.plan === 'parasaur'
               ? 5.85
-              : 6.6;
+              : selectedActor.look.plan === 'dilo'
+                ? 6.15
+                : 6.6;
         orbit.radius += ((focusRadius - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
       }
 
@@ -789,10 +796,16 @@ export default function CampSanctuary3D({
             const holdingGreet = Boolean(greetName && actor.currentClip === greetName && clipStillPlaying(greetAction));
             if (holdingGreet) {
               actor.flourishAge = Math.max(actor.flourishAge, 0);
-            } else if (actor.look.plan === 'parasaur' && greetName && greetAction && !actor.sim.walking) {
+            } else if (
+              (actor.look.plan === 'parasaur' || actor.look.plan === 'dilo')
+              && greetName
+              && greetAction
+              && !actor.sim.walking
+            ) {
               if (actor.flourishAge >= 0) {
                 actor.flourishAge += dt;
-                if (!clipStillPlaying(greetAction) || actor.flourishAge > 2.15) {
+                const flourishHold = actor.look.plan === 'dilo' ? 2.2 : 2.15;
+                if (!clipStillPlaying(greetAction) || actor.flourishAge > flourishHold) {
                   actor.flourishAge = -1;
                   actor.flourishWait = 7.5 + Math.random() * 6;
                 }
