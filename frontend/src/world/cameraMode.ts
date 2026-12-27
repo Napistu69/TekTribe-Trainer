@@ -1,14 +1,17 @@
+import { WORLD_CAMERA_FAR } from './stonecrestContainment';
+
 export const FP_EYE_HEIGHT = 1.65;
 export const FP_FOV = 68;
 export const FP_NEAR = 0.08;
-export const FP_FAR = 220;
+export const FP_FAR = WORLD_CAMERA_FAR;
 export const FP_WALK_SPEED = 5.2;
 export const FP_SPRINT_SPEED = 7.4;
 export const FP_HARVEST_RANGE = 4.5;
 export const FP_PITCH_MIN = (-75 * Math.PI) / 180;
 export const FP_PITCH_MAX = (70 * Math.PI) / 180;
 export const FP_LOOK_SENS = 0.0022;
-export const FP_FOG = '#D9C3A3';
+export const FP_FOG = '#6E7380';
+export const FP_FOG_DENSITY = 0.0138;
 export const FP_FOG_NEAR = 35;
 export const FP_FOG_FAR = 160;
 
