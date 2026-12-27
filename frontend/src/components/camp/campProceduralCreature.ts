@@ -166,7 +166,7 @@ export function buildProceduralCreature(look: CampCreatureLook): THREE.Group {
   } else {
     addLegs(group, limb, [[-0.1, 0.2, 0.04], [0.1, 0.2, 0.04]], 0.4, 0.05);
   }
-  if (look.plan === 'raptor' || look.plan === 'biped' || look.plan === 'rex') {
+  if (look.plan === 'raptor' || look.plan === 'biped' || look.plan === 'rex' || look.plan === 'dilo') {
     const crest = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 5), accent);
     crest.position.set(0, 1.28, 0.1);
     group.add(crest);

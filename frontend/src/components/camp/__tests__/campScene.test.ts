@@ -3,6 +3,13 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import * as THREE from 'three';
 import {
+  CAMP_DILO_BONES,
+  CAMP_DILO_FILE,
+  CAMP_DILO_IDLE,
+  CAMP_DILO_MORPH,
+  CAMP_DILO_SHA256,
+  CAMP_DILO_SPIT,
+  CAMP_DILO_WALK,
   CAMP_PARASAUR_FILE,
   CAMP_PARASAUR_IDLE,
   CAMP_PARASAUR_SHA256,
@@ -255,6 +262,41 @@ describe('Tyrannosaurus Rex v04 camp asset', () => {
     expect(json.materials?.[0]?.emissiveFactor).toBeUndefined();
     expect(json.skins?.[0]?.joints?.length).toBeGreaterThanOrEqual(31);
     expect(campCreatureLook('rex').glb).toContain(CAMP_REX_FILE);
+  });
+});
+
+describe('Dilophosaurus v03 camp asset', () => {
+  it('ships dilo_v03.glb with the Form Forger SHA-256, clips, 38-bone rig, and Frill_Flare morph', () => {
+    const filePath = resolve(__dirname, '../../../../public/assets/3d/creatures', CAMP_DILO_FILE);
+    const bytes = readFileSync(filePath);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    expect(digest).toBe(CAMP_DILO_SHA256);
+    expect(bytes.byteLength).toBe(1_486_340);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const jsonLength = bytes.readUInt32LE(12);
+    const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')) as {
+      animations?: Array<{ name?: string }>;
+      materials?: Array<{ name?: string; emissiveFactor?: number[] }>;
+      skins?: Array<{ joints?: number[] }>;
+      nodes?: Array<{ name?: string }>;
+      meshes?: Array<{ extras?: { targetNames?: string[] }; primitives?: Array<{ targets?: unknown[] }> }>;
+    };
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_DILO_IDLE,
+      CAMP_DILO_WALK,
+      CAMP_DILO_SPIT,
+    ]);
+    expect(json.materials?.[0]?.name).toBe('M_Dilo');
+    expect(json.materials?.[0]?.emissiveFactor).toBeUndefined();
+    expect(json.skins?.[0]?.joints?.length).toBe(37);
+    expect(json.nodes?.some((node) => node.name === 'Dilo_Rig')).toBe(true);
+    expect((json.skins?.[0]?.joints?.length ?? 0) + 1).toBe(CAMP_DILO_BONES);
+    expect(json.meshes?.[0]?.extras?.targetNames).toEqual([CAMP_DILO_MORPH]);
+    expect(json.meshes?.[0]?.primitives?.[0]?.targets).toHaveLength(1);
+    expect(campCreatureLook('dilo').glb).toContain(CAMP_DILO_FILE);
+    expect(campCreatureLook('dilo').idle).toBe(CAMP_DILO_IDLE);
+    expect(campCreatureLook('dilo').walk).toBe(CAMP_DILO_WALK);
+    expect(campCreatureLook('dilo').greet).toBe(CAMP_DILO_SPIT);
   });
 });
 
