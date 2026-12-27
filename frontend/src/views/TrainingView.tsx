@@ -251,7 +251,7 @@ export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) 
           {!playing && (
             <div className="minigame-grid">
               {games.map(game => (
-                <div key={game.id} className={`minigame-card ${selectedGame?.id === game.id ? 'selected' : ''}`} onClick={() => { setSelectedGame(game); setSubmitError(null); }}>
+                <div key={game.id} className={`minigame-card ${selectedGame?.id === game.id ? 'selected' : ''}`} onClick={() => { setSelectedGame(game); setSubmitError(null); document.querySelector('.app-content')?.scrollTo({ top: 0, behavior: 'smooth' }); window.scrollTo?.(0, 0); }}>
                   <span className="minigame-icon">
                     <UiIcon src={getTrainingGameIcon(game.id)} alt="" size={44} />
                   </span>

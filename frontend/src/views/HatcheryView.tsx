@@ -738,6 +738,8 @@ export function HatcheryView() {
                   setSelectedEgg(egg.uuid);
                   setConfirmDestroy(false);
                   setConfirmBulkDestroy(false);
+                  document.querySelector('.app-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+                  window.scrollTo?.(0, 0);
                 }}
                 style={{
                   borderColor: look.uiBorder,

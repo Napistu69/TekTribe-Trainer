@@ -17,14 +17,46 @@ describe('mobile UX polish', () => {
     expect(incubatorAt).toBeLessThan(shelfAt);
   });
 
-  it('pins the Expeditions dispatch panel above the biome grid', () => {
+  it('routes the biome grid to dedicated expedition pages', () => {
     const explore = readSrc('views/ExploreView.tsx');
-    const dispatchAt = explore.indexOf('data-dispatch-panel');
-    const gridAt = explore.indexOf('className="biome-grid"');
-    expect(dispatchAt).toBeGreaterThan(-1);
-    expect(gridAt).toBeGreaterThan(-1);
-    expect(dispatchAt).toBeLessThan(gridAt);
-    expect(explore).not.toContain("view === 'detail'");
+    const catalog = readSrc('lib/expeditionCatalog.ts');
+    expect(explore).toContain('className="biome-grid"');
+    expect(explore).toContain('biomeExpeditionPath');
+    expect(explore).not.toContain('data-dispatch-panel');
+    expect(catalog).toContain('/camp/expeditions/${zoneId}');
+    expect(explore).toContain("document.querySelector('.app-content')?.scrollTo({ top: 0 })");
+  });
+
+  it('renders the dedicated biome page with the Landscape hero before dispatch controls', () => {
+    const biome = readSrc('views/BiomeExpeditionView.tsx');
+    const catalog = readSrc('lib/expeditionCatalog.ts');
+    const app = readSrc('App.tsx');
+    const heroAt = biome.indexOf('biome-detail-hero');
+    const landscapeAt = biome.indexOf('biomeLandscapeSrc');
+    const lockAt = biome.indexOf('data-lock-panel');
+    const dispatchAt = biome.indexOf('data-dispatch-panel');
+    const historyAt = biome.indexOf('Expedition History');
+    expect(app).toContain('path="camp/expeditions/:biomeId"');
+    expect(heroAt).toBeGreaterThan(-1);
+    expect(landscapeAt).toBeGreaterThan(-1);
+    expect(catalog).toContain('_Landscape.avif');
+    expect(heroAt).toBeLessThan(lockAt);
+    expect(lockAt).toBeLessThan(dispatchAt);
+    expect(dispatchAt).toBeLessThan(historyAt);
+    expect(biome).toContain('← Back');
+    expect(biome).toContain('/camp?tab=expeditions');
+    expect(biome).toContain("document.querySelector('.app-content')?.scrollTo({ top: 0 })");
+    expect(biome).toContain('2h');
+    expect(biome).toContain('Possible Rewards');
+    expect(biome).not.toContain('$ELE');
+    expect(biome).not.toContain('Cuboids');
+  });
+
+  it('scrolls Hatchery and Training .app-content to the top on selection', () => {
+    const hatchery = readSrc('views/HatcheryView.tsx');
+    const training = readSrc('views/TrainingView.tsx');
+    expect(hatchery).toContain("document.querySelector('.app-content')?.scrollTo({ top: 0, behavior: 'smooth' })");
+    expect(training).toContain("document.querySelector('.app-content')?.scrollTo({ top: 0, behavior: 'smooth' })");
   });
 
   it('pins the Training detail panel above the minigame grid', () => {

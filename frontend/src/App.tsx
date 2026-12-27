@@ -6,6 +6,7 @@ import { registerServiceWorker } from './service-worker-registration';
 import { OverseerDialog } from './components/overseer/OverseerDialog';
 import { HatcheryHubView } from './views/HatcheryHubView';
 import { CampHubView } from './views/CampHubView';
+import { BiomeExpeditionView } from './views/BiomeExpeditionView';
 import { EconomyHubView } from './views/EconomyHubView';
 import { OverseerView } from './views/OverseerView';
 import { MapView } from './views/MapView';
@@ -48,6 +49,7 @@ function App() {
           <Route index element={<MapView />} />
           <Route path="hatchery" element={<HatcheryHubView />} />
           <Route path="camp" element={<CampHubView />} />
+          <Route path="camp/expeditions/:biomeId" element={<BiomeExpeditionView />} />
           <Route path="nursery" element={<Navigate to={LEGACY_REDIRECTS['/nursery']} replace />} />
           <Route path="training" element={<Navigate to={LEGACY_REDIRECTS['/training']} replace />} />
           <Route path="explore" element={<Navigate to={LEGACY_REDIRECTS['/explore']} replace />} />

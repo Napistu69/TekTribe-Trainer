@@ -51,7 +51,7 @@ export function isPillarActive(id: PillarId, pathname: string): boolean {
     case 'hatchery':
       return pathname === '/hatchery' || pathname === '/nursery';
     case 'camp':
-      return pathname === '/camp' || pathname === '/training';
+      return pathname === '/camp' || pathname.startsWith('/camp/') || pathname === '/training';
     case 'shop':
       return pathname === '/economy' || pathname === '/forge';
     default:
