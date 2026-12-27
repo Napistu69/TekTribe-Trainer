@@ -23,3 +23,26 @@ Contracts: PAUSED (not evaluated).
 
 ## Next action
 Push decision: 8 unpushed commits incl. backend/** changes (`fix(backend)` ×2) — pushing triggers the Fly deploy per 12-26 note; confirm the Fly release is intended, then push. Also fill or delete the empty shared/ dirs.
+
+---
+
+## ADDENDUM (later same day): origin/main moved 30 more; rebased and green at 134
+
+`origin/main` advanced another 30 commits (PRs #35-#47: tiered per-egg incubators,
+Camp Expeditions tab, Parasaur v08, mobile UX polish, remove Clean/Care Kit) —
+local was `ahead 8, behind 30`.
+
+- Rebased the 8 commits onto origin/main — **no conflicts** this time.
+- Post-rebase verification:
+  - `npx tsc --noEmit` exit 0; `npm run build` exit 0 (10.00s, precache 17 entries
+    / 3085.06 KiB)
+  - `npm test`: **18 suites / 106 tests passed** (up from 4 / 29)
+  - `pytest tests -q`: **134 passed, EXIT=0** (10.24s) after recreating the test DB
+    and applying 6 migrations. First run gave 13 failed / 121 passed because the
+    test run had created tables outside Alembic (`relation "user_incubators"
+    already exists` on upgrade); dropping + recreating `tektribe` and running
+    `alembic upgrade head` (6 revisions, new head `e7f2a9c4d1b8`) fixed it.
+- Push decision deferred: `git push` to main triggers `ci.yml` + `fly-deploy.yml`
+  (`backend/**` incl. requirements.txt python-jose 3.4.0). Pushed instead to a
+  feature branch (no deploy — both workflows trigger on main only).
+
