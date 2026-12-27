@@ -16,6 +16,12 @@ import {
 } from '../campRoaming';
 import {
   CAMP_GLB_SPECIES,
+  CAMP_PARASAUR_GLB,
+  CAMP_PARASAUR_IDLE,
+  CAMP_PARASAUR_SCALE,
+  CAMP_PARASAUR_SONAR_PING,
+  CAMP_PARASAUR_SOURCE_SIZE_M,
+  CAMP_PARASAUR_WALK,
   CAMP_REX_GLB,
   CAMP_REX_IDLE,
   CAMP_REX_ROAR_BITE,
@@ -121,11 +127,27 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('raptor').walk).toBe('Raptor_Run');
     expect(campCreatureLook('raptor').greet).toBe('Raptor_PounceSlash');
     expect(campCreatureLook('dodo').glb).toContain('dodo_v01_animated.glb');
-    expect(campCreatureLook('parasaur').glb).toContain('parasaur_v03_animated.glb');
+    expect(campCreatureLook('parasaur').glb).toBe(CAMP_PARASAUR_GLB);
     expect(campCreatureLook('ankylo').glb).toContain('ankylo_v02.glb');
     expect(campCreatureLook('rex').glb).toBe(CAMP_REX_GLB);
     expect(campCreatureLook('rex').plan).toBe('rex');
     expect(campCreatureLook('stego').plan).toBe('stego');
+  });
+
+  it('maps Parasaurolophus aliases onto parasaur_v08 clips and a camp-scale footprint', () => {
+    expect(resolveCampSpecies('Parasaurolophus')).toBe('parasaur');
+    expect(resolveCampSpecies('para-saur')).toBe('parasaur');
+    expect(campCreatureLook('parasaurolophus').glb).toBe(CAMP_PARASAUR_GLB);
+    expect(campCreatureLook('parasaur').glb).toBe('/assets/3d/creatures/parasaur_v08.glb');
+    expect(campCreatureLook('parasaur').idle).toBe(CAMP_PARASAUR_IDLE);
+    expect(campCreatureLook('parasaur').walk).toBe(CAMP_PARASAUR_WALK);
+    expect(campCreatureLook('parasaur').greet).toBe(CAMP_PARASAUR_SONAR_PING);
+    expect(campCreatureLook('parasaur').idle).toBe('Parasaur_Idle');
+    expect(campCreatureLook('parasaur').walk).toBe('Parasaur_Walk');
+    expect(campCreatureLook('parasaur').greet).toBe('Parasaur_SonarPing');
+    expect(campCreatureLook('parasaur').scale).toBe(CAMP_PARASAUR_SCALE);
+    expect(CAMP_PARASAUR_SOURCE_SIZE_M).toEqual({ width: 1.576, length: 4.738, height: 2.976 });
+    expect(campActorPadding('parasaur')).toBeGreaterThan(CAMP_PARASAUR_SOURCE_SIZE_M.length * CAMP_PARASAUR_SCALE * 0.45);
   });
 
   it('maps Stegosaurus aliases onto stego_v03 clips and a camp-scale footprint', () => {
@@ -164,6 +186,29 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('rex').scale * CAMP_REX_SOURCE_SIZE_M.height).toBeGreaterThan(
       CAMP_STEGO_SOURCE_SIZE_M.height * CAMP_STEGO_SCALE,
     );
+  });
+});
+
+describe('Parasaur roaming clearance', () => {
+  it('keeps Lumen the Parasaur from clipping the hearth, trough, shelter, or standing stones', () => {
+    const rng = mulberry32(19);
+    const actors = spawnCampActors(
+      [
+        { uuid: 'lumen', species: 'parasaurolophus', name: 'Lumen' },
+        { uuid: 'a', species: 'dodo', name: 'Pip' },
+        { uuid: 'd', species: 'ankylo', name: 'Bastion' },
+      ],
+      'parasaur',
+      rng,
+    );
+    expect(actors[0].species).toBe('parasaurolophus');
+    for (let step = 0; step < 520; step += 1) {
+      tickCampRoaming(actors, 0.05, rng);
+      actors.forEach((actor) => {
+        expect(actorInsideKeepOut(actor)).toBe(false);
+        expect(isBlocked(actor, CAMP_WORLD, campActorPadding(actor.species))).toBe(false);
+      });
+    }
   });
 });
 

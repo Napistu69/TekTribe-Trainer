@@ -62,6 +62,8 @@ interface LiveActor {
   ring: THREE.Mesh;
   gait: number;
   greetPlayed: boolean;
+  flourishAge: number;
+  flourishWait: number;
 }
 
 interface LiveShepherd {
@@ -116,12 +118,19 @@ function fadeClip(
   to.setEffectiveWeight(1);
   if (loopOnce) {
     to.setLoop(THREE.LoopOnce, 1);
-    to.clampWhenFinished = false;
+    to.clampWhenFinished = true;
   } else {
     to.setLoop(THREE.LoopRepeat, Infinity);
+    to.clampWhenFinished = false;
   }
   to.play();
   if (from && from !== to) to.crossFadeFrom(from, 0.18, false);
+}
+
+function clipStillPlaying(action: THREE.AnimationAction | undefined): boolean {
+  if (!action) return false;
+  const duration = action.getClip().duration;
+  return action.isRunning() && action.time < duration - 0.04;
 }
 
 function dressCampCreature(root: THREE.Object3D, bloomOff: boolean): void {
@@ -488,7 +497,7 @@ export default function CampSanctuary3D({
       const body = new THREE.Group();
       group.add(body);
       const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(0.42, 16),
+        new THREE.CircleGeometry(look.plan === 'parasaur' ? 0.78 : 0.42, 16),
         new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.38, depthWrite: false }),
       );
       shadow.rotation.x = -Math.PI / 2;
@@ -554,6 +563,8 @@ export default function CampSanctuary3D({
         ring,
         gait: Math.random() * 4,
         greetPlayed: true,
+        flourishAge: -1,
+        flourishWait: 5.5 + Math.random() * 6.5,
       };
     };
 
@@ -717,7 +728,13 @@ export default function CampSanctuary3D({
         desiredTarget.set(
           selectedActor.sim.x,
           clearingElevation(selectedActor.sim.x, selectedActor.sim.z, CAMP_CLEARING_RADIUS)
-            + (selectedActor.look.plan === 'rex' ? 1.28 : selectedActor.look.plan === 'stego' ? 1.12 : 0.95),
+            + (selectedActor.look.plan === 'rex'
+            ? 1.28
+            : selectedActor.look.plan === 'stego'
+              ? 1.12
+              : selectedActor.look.plan === 'parasaur'
+                ? 1.08
+                : 0.95),
           selectedActor.sim.z,
         );
         focusBlend = Math.min(1, focusBlend + dt * 1.8);
@@ -734,7 +751,9 @@ export default function CampSanctuary3D({
           ? 5.55
           : selectedActor.look.plan === 'stego'
             ? 5.15
-            : 6.6;
+            : selectedActor.look.plan === 'parasaur'
+              ? 5.85
+              : 6.6;
         orbit.radius += ((focusRadius - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
       }
 
@@ -757,17 +776,43 @@ export default function CampSanctuary3D({
         if (actor.mixer) {
           actor.mixer.update(dt);
           const greetName = actor.look.greet;
-          if ((actor.sim.greetAge >= 0 || actor.sim.careAge >= 0) && greetName && actor.actions[greetName] && !actor.greetPlayed) {
+          const greetAction = greetName ? actor.actions[greetName] : undefined;
+          if ((actor.sim.greetAge >= 0 || actor.sim.careAge >= 0) && greetName && greetAction && !actor.greetPlayed) {
             fadeClip(actor.actions, actor.currentClip, greetName, true);
             actor.currentClip = greetName;
             actor.greetPlayed = true;
+            actor.flourishAge = -1;
           }
-          if (actor.sim.greetAge < 0 && actor.sim.careAge < 0) {
+          const greeting = actor.sim.greetAge >= 0 || actor.sim.careAge >= 0;
+          if (!greeting) {
             actor.greetPlayed = false;
-            const desired = actor.sim.walking && actor.look.walk ? actor.look.walk : (actor.look.idle ?? actor.currentClip);
-            if (desired && desired !== actor.currentClip && actor.actions[desired]) {
-              fadeClip(actor.actions, actor.currentClip, desired, false);
-              actor.currentClip = desired;
+            const holdingGreet = Boolean(greetName && actor.currentClip === greetName && clipStillPlaying(greetAction));
+            if (holdingGreet) {
+              actor.flourishAge = Math.max(actor.flourishAge, 0);
+            } else if (actor.look.plan === 'parasaur' && greetName && greetAction && !actor.sim.walking) {
+              if (actor.flourishAge >= 0) {
+                actor.flourishAge += dt;
+                if (!clipStillPlaying(greetAction) || actor.flourishAge > 2.15) {
+                  actor.flourishAge = -1;
+                  actor.flourishWait = 7.5 + Math.random() * 6;
+                }
+              } else {
+                actor.flourishWait -= dt;
+                if (actor.flourishWait <= 0) {
+                  fadeClip(actor.actions, actor.currentClip, greetName, true);
+                  actor.currentClip = greetName;
+                  actor.flourishAge = 0;
+                }
+              }
+            } else if (actor.flourishAge >= 0) {
+              actor.flourishAge = -1;
+            }
+            if (actor.flourishAge < 0 && !holdingGreet) {
+              const desired = actor.sim.walking && actor.look.walk ? actor.look.walk : (actor.look.idle ?? actor.currentClip);
+              if (desired && desired !== actor.currentClip && actor.actions[desired]) {
+                fadeClip(actor.actions, actor.currentClip, desired, false);
+                actor.currentClip = desired;
+              }
             }
           }
         } else {

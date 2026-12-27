@@ -28,6 +28,14 @@ export const CAMP_REX_WALK = 'Rex_Walk';
 export const CAMP_REX_ROAR_BITE = 'Rex_RoarBite';
 export const CAMP_REX_SOURCE_SIZE_M = { width: 2.145, length: 6.187, height: 2.648 } as const;
 export const CAMP_REX_SCALE = 0.54;
+export const CAMP_PARASAUR_GLB = '/assets/3d/creatures/parasaur_v08.glb';
+export const CAMP_PARASAUR_SHA256 = '7f1c01c0ebba81e4aa1e9c98db3fec890ee1d91d0f80a5ddbae60c2a67333a1b';
+export const CAMP_PARASAUR_FILE = 'parasaur_v08.glb';
+export const CAMP_PARASAUR_IDLE = 'Parasaur_Idle';
+export const CAMP_PARASAUR_WALK = 'Parasaur_Walk';
+export const CAMP_PARASAUR_SONAR_PING = 'Parasaur_SonarPing';
+export const CAMP_PARASAUR_SOURCE_SIZE_M = { width: 1.576, length: 4.738, height: 2.976 } as const;
+export const CAMP_PARASAUR_SCALE = 0.44;
 export const CAMP_DEFAULT_ROAM_PADDING = 0.22;
 
 const SPECIES_ALIASES: Record<string, string> = {
@@ -78,12 +86,12 @@ const LOOKS: Record<string, CampCreatureLook> = {
   },
   parasaur: {
     species: 'parasaur',
-    glb: '/assets/3d/creatures/parasaur_v03_animated.glb',
-    idle: 'Parasaur_Idle',
-    walk: 'Parasaur_Walk',
-    greet: 'Parasaur_SonarPing',
-    scale: 0.52,
-    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
+    glb: CAMP_PARASAUR_GLB,
+    idle: CAMP_PARASAUR_IDLE,
+    walk: CAMP_PARASAUR_WALK,
+    greet: CAMP_PARASAUR_SONAR_PING,
+    scale: CAMP_PARASAUR_SCALE,
+    roamPadding: 1.12,
     body: '#C4843A',
     accent: '#48E5DC',
     belly: '#D8A05A',
