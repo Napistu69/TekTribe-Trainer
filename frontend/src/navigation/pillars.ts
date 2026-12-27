@@ -16,7 +16,7 @@ export const PILLAR_TABS: PillarTab[] = [
 ];
 
 export const HATCHERY_TABS = ['incubator', 'nursery'] as const;
-export const CAMP_TABS = ['roster', 'training'] as const;
+export const CAMP_TABS = ['roster', 'training', 'expeditions'] as const;
 export const SHOP_TABS = ['shop', 'forge', 'wallet'] as const;
 
 export type HatcheryTab = (typeof HATCHERY_TABS)[number];
