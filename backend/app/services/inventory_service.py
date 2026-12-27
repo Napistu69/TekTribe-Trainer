@@ -138,6 +138,13 @@ async def purchase_item(db: AsyncSession, user_id: str, item_id: str, quantity: 
     Dust is deducted and the inventory row is upserted on ``db`` so a failure
     rolls both writes back. ``spend_dust`` must succeed before the item is granted.
     """
+    from app.services.purchase_quantity import normalize_purchase_quantity
+
+    try:
+        quantity = normalize_purchase_quantity(quantity)
+    except ValueError as exc:
+        return {"success": False, "error": str(exc), "status_code": 400}
+
     if item_id in DEPRECATED_CARE_ITEM_IDS or item_id not in ITEM_MAP:
         return {"success": False, "error": "Item not found"}
     

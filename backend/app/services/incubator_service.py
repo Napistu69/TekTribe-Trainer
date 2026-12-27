@@ -185,8 +185,31 @@ async def _count_owned(db: AsyncSession, user_id: str, incubator_type: str) -> i
     return int(result.scalar_one() or 0)
 
 
-async def purchase_incubator(db: AsyncSession, user_id: str, incubator_type: str) -> UserIncubator:
+async def purchase_incubator(
+    db: AsyncSession,
+    user_id: str,
+    incubator_type: str,
+    quantity: int = 1,
+) -> UserIncubator:
     """Buy a purchasable incubator tier and deduct the listed currency."""
+    incubators = await purchase_incubators(db, user_id, incubator_type, quantity)
+    return incubators[0]
+
+
+async def purchase_incubators(
+    db: AsyncSession,
+    user_id: str,
+    incubator_type: str,
+    quantity: int = 1,
+) -> list[UserIncubator]:
+    """Buy one or more incubators of a purchasable tier in a single transaction."""
+    from app.services.purchase_quantity import normalize_purchase_quantity
+
+    try:
+        quantity = normalize_purchase_quantity(quantity)
+    except ValueError as exc:
+        raise IncubatorError(str(exc), status_code=400) from exc
+
     tier = get_tier(incubator_type)
     if not tier.get("purchasable"):
         raise IncubatorError("This incubator is not purchasable")
@@ -194,7 +217,7 @@ async def purchase_incubator(db: AsyncSession, user_id: str, incubator_type: str
     max_owned = tier.get("max_owned")
     if max_owned is not None:
         owned = await _count_owned(db, user_id, incubator_type)
-        if owned >= int(max_owned):
+        if owned + quantity > int(max_owned):
             raise IncubatorError(f"Ownership cap reached ({owned} / {max_owned})")
 
     currency = tier.get("currency")
@@ -204,13 +227,14 @@ async def purchase_incubator(db: AsyncSession, user_id: str, incubator_type: str
 
     from app.services import currency_service
 
+    total_cost = cost * quantity
     sink = f"incubator_{incubator_type}"
     if currency == "dust":
-        success, _ = await currency_service.spend_dust(user_id, cost, sink, session=db)
+        success, _ = await currency_service.spend_dust(user_id, total_cost, sink, session=db)
     elif currency == "shard":
-        success, _ = await currency_service.spend_shards(user_id, cost, sink, session=db)
+        success, _ = await currency_service.spend_shards(user_id, total_cost, sink, session=db)
     else:
-        success, _ = await currency_service.spend_cuboids(user_id, cost, sink, session=db)
+        success, _ = await currency_service.spend_cuboids(user_id, total_cost, sink, session=db)
 
     if not success:
         raise IncubatorError(
@@ -220,23 +244,27 @@ async def purchase_incubator(db: AsyncSession, user_id: str, incubator_type: str
 
     now = _now()
     uses_total = tier.get("uses_total")
-    incubator = UserIncubator(
-        user_id=user_id,
-        incubator_type=incubator_type,
-        tier=tier["tier"],
-        is_permanent=bool(tier.get("is_permanent")),
-        uses_total=uses_total,
-        uses_remaining=uses_total,
-        status="idle",
-        current_egg_uuid=None,
-        source="shop",
-        acquired_at=now,
-        updated_at=now,
-    )
-    db.add(incubator)
+    incubators: list[UserIncubator] = []
+    for _ in range(quantity):
+        incubator = UserIncubator(
+            user_id=user_id,
+            incubator_type=incubator_type,
+            tier=tier["tier"],
+            is_permanent=bool(tier.get("is_permanent")),
+            uses_total=uses_total,
+            uses_remaining=uses_total,
+            status="idle",
+            current_egg_uuid=None,
+            source="shop",
+            acquired_at=now,
+            updated_at=now,
+        )
+        db.add(incubator)
+        incubators.append(incubator)
     await db.commit()
-    await db.refresh(incubator)
-    return incubator
+    for incubator in incubators:
+        await db.refresh(incubator)
+    return incubators
 
 
 def _release_status(incubator: UserIncubator) -> str:

@@ -1,17 +1,19 @@
 """Incubator API router — catalog, ownership, and purchases."""
 from fastapi import APIRouter, Depends, Header, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.services import incubator_service, session_service
 from app.services.incubator_service import IncubatorError
+from app.services.purchase_quantity import MAX_PURCHASE_QUANTITY
 
 router = APIRouter(prefix="/incubators", tags=["incubators"])
 
 
 class IncubatorPurchaseRequest(BaseModel):
     incubator_type: str
+    quantity: int = Field(default=1, ge=1, le=MAX_PURCHASE_QUANTITY)
 
 
 async def get_current_user_id(authorization: str = Header(None, alias="Authorization")) -> str:
@@ -64,9 +66,17 @@ async def purchase_incubator(
     """Purchase a disposable or permanent incubator tier."""
     user_id = await get_current_user_id(authorization)
     try:
-        incubator = await incubator_service.purchase_incubator(
-            db, user_id, request.incubator_type
+        incubators = await incubator_service.purchase_incubators(
+            db, user_id, request.incubator_type, request.quantity
         )
     except IncubatorError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc))
-    return incubator_service.serialize_incubator(incubator)
+    payload = incubator_service.serialize_incubator(incubators[0])
+    if request.quantity > 1:
+        tier = incubator_service.get_tier(request.incubator_type)
+        payload["quantity"] = request.quantity
+        payload["incubators"] = [
+            incubator_service.serialize_incubator(item) for item in incubators
+        ]
+        payload["total_cost"] = int(tier.get("cost") or 0) * request.quantity
+    return payload
