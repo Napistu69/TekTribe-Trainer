@@ -3,6 +3,11 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import * as THREE from 'three';
 import {
+  CAMP_PARASAUR_FILE,
+  CAMP_PARASAUR_IDLE,
+  CAMP_PARASAUR_SHA256,
+  CAMP_PARASAUR_SONAR_PING,
+  CAMP_PARASAUR_WALK,
   CAMP_REX_FILE,
   CAMP_REX_IDLE,
   CAMP_REX_ROAR_BITE,
@@ -175,6 +180,32 @@ describe('GLB planting helpers', () => {
     expect(root.rotation.z).toBe(0);
     expect(planted.height).toBeCloseTo(0.46, 3);
     expect((planted.minY + planted.maxY) / 2).toBeCloseTo(0, 3);
+  });
+});
+
+describe('Parasaur v08 camp asset', () => {
+  it('ships parasaur_v08.glb with the Form Forger SHA-256 and clip names', () => {
+    const filePath = resolve(__dirname, '../../../../public/assets/3d/creatures', CAMP_PARASAUR_FILE);
+    const bytes = readFileSync(filePath);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    expect(digest).toBe(CAMP_PARASAUR_SHA256);
+    expect(bytes.byteLength).toBe(1_413_332);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const jsonLength = bytes.readUInt32LE(12);
+    const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')) as {
+      animations?: Array<{ name?: string }>;
+      materials?: Array<{ name?: string; emissiveFactor?: number[] }>;
+      skins?: Array<{ joints?: number[] }>;
+    };
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_PARASAUR_IDLE,
+      CAMP_PARASAUR_WALK,
+      CAMP_PARASAUR_SONAR_PING,
+    ]);
+    expect(json.materials?.[0]?.name).toBe('M_Parasaur');
+    expect(json.materials?.[0]?.emissiveFactor).toBeUndefined();
+    expect(json.skins?.[0]?.joints?.length).toBeGreaterThanOrEqual(29);
+    expect(campCreatureLook('parasaur').glb).toContain(CAMP_PARASAUR_FILE);
   });
 });
 

@@ -190,7 +190,7 @@ export function pushOutOfObstacles(
 ): CampVec2 {
   let x = point.x;
   let z = point.z;
-  for (let pass = 0; pass < 4; pass += 1) {
+  for (let pass = 0; pass < 12; pass += 1) {
     for (const obstacle of world.obstacles) {
       const dx = x - obstacle.x;
       const dz = z - obstacle.z;
@@ -311,10 +311,17 @@ export function spawnCampActors(
     const padding = campActorPadding(companion.species);
     const angle = (index / Math.max(1, visible.length)) * Math.PI * 2 + 0.35;
     const radius = 2.55 + padding * 0.42 + (index % 3) * 0.42;
-    const spawn = pushOutOfObstacles({
+    let spawn = pushOutOfObstacles({
       x: Math.sin(angle) * radius,
       z: Math.cos(angle) * radius,
     }, world, padding);
+    for (let attempt = 0; attempt < 8 && isBlocked(spawn, world, padding); attempt += 1) {
+      const grow = 1.08 + attempt * 0.04;
+      spawn = pushOutOfObstacles({
+        x: spawn.x * grow,
+        z: spawn.z * grow,
+      }, world, padding);
+    }
     const actor: CampActor = {
       uuid: companion.uuid,
       species: companion.species,

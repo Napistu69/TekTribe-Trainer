@@ -4,17 +4,22 @@ import * as THREE from 'three';
 import { cloneSkinnedGltfScene, useGLB } from './useGLB';
 import type { Vec2 } from './types';
 
-export const PARASAUR_GLB = '/assets/3d/creatures/parasaur_v03_animated.glb';
-export const PARASAUR_SCALE = 0.62;
+export const PARASAUR_GLB = '/assets/3d/creatures/parasaur_v08.glb';
+/** Native GLB is 1.576 m W × 2.976 m H × 4.738 m L, grounded at Y=0, facing +Z. */
+export const PARASAUR_SOURCE_SIZE_M = { width: 1.576, height: 2.976, length: 4.738 } as const;
+/** Field scale keeps the v08 crest near 1.55 m so it sits naturally beside Dodo and Ankylo. */
+export const PARASAUR_SCALE = 0.52;
 export const PARASAUR_IDLE = 'Parasaur_Idle';
 export const PARASAUR_WALK = 'Parasaur_Walk';
 export const PARASAUR_SONAR = 'Parasaur_SonarPing';
 export const SONAR_CLIP_S = 2.033;
 export const SONAR_RING_S = 2.05;
 
-const IDLE_EMISSIVE = 0.45;
-const BRACE_EMISSIVE = 0.95;
-const PEAK_EMISSIVE = 3.2;
+const IDLE_EMISSIVE = 0;
+const BRACE_EMISSIVE = 0.55;
+const PEAK_EMISSIVE = 1.85;
+const LOCOMOTION_FADE_S = 0.22;
+const SONAR_FADE_S = 0.16;
 
 function sonarEmissive(age: number, pinging: boolean): number {
   if (!pinging) return IDLE_EMISSIVE;
@@ -28,6 +33,38 @@ function sonarEmissive(age: number, pinging: boolean): number {
   }
   const t = Math.min(1, (age - 1.5) / Math.max(0.001, SONAR_CLIP_S - 1.5));
   return PEAK_EMISSIVE + (IDLE_EMISSIVE - PEAK_EMISSIVE) * t;
+}
+
+function plantParasaurFeet(root: THREE.Object3D): void {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  if (Number.isFinite(box.min.y)) {
+    root.position.y -= box.min.y;
+  }
+}
+
+function fadeParasaurClip(
+  actions: Record<string, THREE.AnimationAction>,
+  fromName: string,
+  toName: string,
+  duration: number,
+  loopOnce: boolean,
+): void {
+  const from = actions[fromName];
+  const to = actions[toName];
+  if (!to) return;
+  to.reset();
+  to.enabled = true;
+  to.setEffectiveWeight(1);
+  if (loopOnce) {
+    to.setLoop(THREE.LoopOnce, 1);
+    to.clampWhenFinished = true;
+  } else {
+    to.setLoop(THREE.LoopRepeat, Infinity);
+    to.clampWhenFinished = false;
+  }
+  to.play();
+  if (from && from !== to) to.crossFadeFrom(from, duration, false);
 }
 
 function findParasaurMaterial(root: THREE.Object3D): THREE.MeshStandardMaterial | null {
@@ -92,7 +129,16 @@ export function ParasaurActor({
   const current = useRef<string>(PARASAUR_IDLE);
   const material = useRef<THREE.MeshStandardMaterial | null>(null);
   const pingClock = useRef(0);
+  const walkingRef = useRef(walking);
+  const pingingRef = useRef(pinging);
   const scene = useMemo(() => (gltf ? cloneSkinnedGltfScene(gltf) : null), [gltf]);
+  walkingRef.current = walking;
+  pingingRef.current = pinging;
+
+  useLayoutEffect(() => {
+    if (!scene) return;
+    plantParasaurFeet(scene);
+  }, [scene]);
 
   useLayoutEffect(() => {
     if (!gltf || !scene) {
@@ -121,11 +167,17 @@ export function ParasaurActor({
     current.current = PARASAUR_IDLE;
     material.current = findParasaurMaterial(scene);
     if (material.current) {
-      if (material.current.emissive.getHex() === 0) {
-        material.current.emissive.set('#ffffff');
-      }
+      material.current.emissive.set('#48E5DC');
       material.current.emissiveIntensity = IDLE_EMISSIVE;
     }
+    const onFinished = (event: { action: THREE.AnimationAction }) => {
+      if (event.action.getClip().name !== PARASAUR_SONAR) return;
+      if (pingingRef.current) return;
+      const resume = walkingRef.current ? PARASAUR_WALK : PARASAUR_IDLE;
+      fadeParasaurClip(actions.current, PARASAUR_SONAR, resume, LOCOMOTION_FADE_S, false);
+      current.current = resume;
+    };
+    next.addEventListener('finished', onFinished);
     const debug = (window as typeof window & {
       __tektribeParasaur?: { clips: string[]; loaded: boolean; emissiveIntensity: number };
     });
@@ -135,6 +187,7 @@ export function ParasaurActor({
       emissiveIntensity: IDLE_EMISSIVE,
     };
     return () => {
+      next.removeEventListener('finished', onFinished);
       next.stopAllAction();
     };
   }, [gltf, scene]);
@@ -143,20 +196,14 @@ export function ParasaurActor({
     mixer.current?.update(dt);
     const desired = pinging ? PARASAUR_SONAR : walking ? PARASAUR_WALK : PARASAUR_IDLE;
     if (desired !== current.current) {
-      const from = actions.current[current.current];
-      const to = actions.current[desired];
-      if (to) {
-        to.reset();
-        to.enabled = true;
-        to.setEffectiveWeight(1);
-        if (desired === PARASAUR_SONAR) {
-          to.setLoop(THREE.LoopOnce, 1);
-          to.clampWhenFinished = true;
-        }
-        to.play();
-        if (from) to.crossFadeFrom(from, 0.22, false);
-        current.current = desired;
-      }
+      fadeParasaurClip(
+        actions.current,
+        current.current,
+        desired,
+        desired === PARASAUR_SONAR || current.current === PARASAUR_SONAR ? SONAR_FADE_S : LOCOMOTION_FADE_S,
+        desired === PARASAUR_SONAR,
+      );
+      current.current = desired;
     }
     if (pinging) pingClock.current += dt;
     else pingClock.current = 0;
