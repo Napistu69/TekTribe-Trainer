@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { isDeprecatedCareItem } from '../lib/deprecatedCareItems';
+import { AssetIcon } from '../components/shared/AssetIcon';
 
 interface ShopItem {
   item_id: string;
@@ -19,15 +20,6 @@ interface EggOffering {
   daily_stock: number;
   upgrade_chance: number;
 }
-
-const ITEM_ICONS: Record<string, string> = {
-  meat: '🥩',
-  jerky: '🥓',
-  berries: '🍒',
-  crops: '🥕',
-  imprint_elixir: '🧪',
-  imprint_boost: '🧪',
-};
 
 const EGG_IMAGES: Record<string, string> = {
   common: '/assets/Hatch System/Egg_Common.png',
@@ -323,7 +315,7 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
           {items.map((item) => (
             <div key={item.item_id} className="shop-card">
               <div className="shop-card-icon">
-                <span className="item-emoji">{ITEM_ICONS[item.item_id] || '📦'}</span>
+                <AssetIcon id={item.item_id} alt={item.name} size="card" className="item-image" />
               </div>
               <div className="shop-card-info">
                 <span className="item-name">{item.name}</span>
@@ -381,6 +373,9 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
             const currency = item.currency || 'dust';
             return (
               <div key={item.incubator_type} className="shop-card incubator-shop-card">
+                <div className="shop-card-icon">
+                  <AssetIcon id={item.incubator_type} alt={item.name} size="card" className="item-image" />
+                </div>
                 <div className="shop-card-info">
                   <span className="item-name">{item.name}</span>
                   <span className="item-description">{item.description}</span>

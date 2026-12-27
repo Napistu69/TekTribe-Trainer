@@ -4,6 +4,23 @@
   box-sizing: border-box;
 }
 
+.asset-icon {
+  object-fit: contain;
+  background: transparent;
+  display: block;
+  flex-shrink: 0;
+}
+
+.asset-icon-card {
+  width: 56px;
+  height: 56px;
+}
+
+.asset-icon-compact {
+  width: 28px;
+  height: 28px;
+}
+
 :root {
   /* Glass aliases — follow the active Doctrine preset */
   --color-cyan: var(--accent-fg);
@@ -627,6 +644,7 @@ body::before {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.25rem;
   max-width: 100%;
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
@@ -665,9 +683,9 @@ body::before {
 
 .incubator-picker-card {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.15rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.7rem;
   width: 100%;
   padding: 0.65rem 0.8rem;
   border-radius: 12px;
@@ -676,6 +694,19 @@ body::before {
   color: var(--color-text);
   cursor: pointer;
   text-align: left;
+}
+
+.incubator-picker-card .asset-icon {
+  width: 52px;
+  height: 52px;
+}
+
+.incubator-picker-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
 }
 
 .incubator-picker-card.selected {
@@ -703,12 +734,19 @@ body::before {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.35rem;
   padding: 0.15rem 0.6rem;
   border-radius: 999px;
   border: 1px solid var(--color-teal);
   color: var(--color-cyan);
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+.incubator-tier-pill .asset-icon,
+.egg-incubating-badge .asset-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .incubator-countdown {
@@ -1365,6 +1403,14 @@ body::before {
 
 .care-icon {
   font-size: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.care-icon .asset-icon {
+  width: 28px;
+  height: 28px;
 }
 
 .care-label {
@@ -2835,8 +2881,13 @@ select {
   opacity: 0.5;
 }
 
-.inventory-item .item-icon {
-  font-size: 1.5rem;
+.inventory-item .item-icon,
+.inventory-item .asset-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  background: transparent;
+  margin: 0 auto;
 }
 
 .inventory-item .item-name {
@@ -2990,16 +3041,20 @@ select {
 
 .shop-card-icon {
   text-align: center;
+  display: flex;
+  justify-content: center;
 }
 
 .shop-card-icon .item-emoji {
   font-size: 3rem;
 }
 
-.shop-card-icon .item-image {
+.shop-card-icon .item-image,
+.shop-card-icon .asset-icon {
   width: 64px;
   height: 64px;
   object-fit: contain;
+  background: transparent;
 }
 
 .shop-card-info {
@@ -3450,6 +3505,9 @@ select {
   color: var(--color-text);
   cursor: pointer;
   transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .feed-option:hover {
@@ -3978,7 +4036,7 @@ select {
   --slot-accent: transparent;
   position: relative;
   width: 58px;
-  min-height: 52px;
+  min-height: 58px;
   padding: 0.28rem 0.18rem 0.22rem;
   border: 1px solid var(--field-border);
   border-radius: 10px;
@@ -4063,6 +4121,11 @@ select {
 .world-hotbar-slot.is-active.slot-6::before {
   opacity: 1;
   box-shadow: 0 0 6px var(--slot-accent);
+}
+
+.world-hotbar-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .world-hotbar-label {
@@ -4536,6 +4599,18 @@ select {
   gap: 0.5rem;
 }
 
+.forge-blueprint-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.forge-blueprint-title .asset-icon {
+  width: 48px;
+  height: 48px;
+}
+
 .forge-blueprint-card h3 {
   font-size: 1rem;
 }
@@ -4570,6 +4645,14 @@ select {
   padding: 0.2rem 0.55rem;
   font-size: 0.78rem;
   font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.forge-ingredient-pills .asset-icon {
+  width: 22px;
+  height: 22px;
 }
 
 .forge-ingredient-pills .is-ready {
@@ -4781,6 +4864,11 @@ select {
     min-height: 44px;
   }
 
+  .world-hotbar-icon {
+    width: 18px;
+    height: 18px;
+  }
+
   .world-hotbar-label {
     font-size: 0.5rem;
   }
@@ -4883,6 +4971,18 @@ select {
   color: var(--text);
   font-weight: 600;
   text-align: right;
+}
+
+.sanctuary-pickaxe-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.sanctuary-pickaxe-label .asset-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .sanctuary-launch-btn {

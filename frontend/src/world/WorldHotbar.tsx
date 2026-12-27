@@ -1,3 +1,4 @@
+import { AssetIcon } from '../components/shared/AssetIcon';
 import type { FieldCompanion, ToolTier, WorldTool } from './types';
 
 const TOOL_SLOTS: Array<{ slot: number; tier: ToolTier; label: string }> = [
@@ -58,6 +59,7 @@ export function WorldHotbar({
               onClick={() => onEquip(item.tier)}
             >
               <span className="world-hotbar-num">{item.slot}</span>
+              <AssetIcon id={item.tier} alt="" size="compact" className="world-hotbar-icon" />
               <span className="world-hotbar-label">{item.label}</span>
               {locked && <span className="world-hotbar-lock" aria-hidden>Lock</span>}
             </button>
@@ -79,7 +81,12 @@ export function WorldHotbar({
             >
               <span className="world-hotbar-num">{item.slot}</span>
               <span className="world-hotbar-label">{item.label}</span>
-              {geared && <span className="world-hotbar-gear">{gear.short}</span>}
+              {geared && (
+                <span className="world-hotbar-gear">
+                  <AssetIcon id={gear.id} alt="" size="compact" className="world-hotbar-icon" />
+                  {gear.short}
+                </span>
+              )}
               {!owned && <span className="world-hotbar-lock" aria-hidden>Lock</span>}
             </button>
           );

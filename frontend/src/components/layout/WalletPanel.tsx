@@ -4,6 +4,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { isDeprecatedCareItem } from '../../lib/deprecatedCareItems';
 import { CurrencyConvertPanel } from './CurrencyConvertPanel';
 import { incubatorUsesLabel } from '../../lib/incubatorCountdown';
+import { AssetIcon } from '../shared/AssetIcon';
 
 interface OwnedIncubator {
   uuid: string;
@@ -54,19 +55,6 @@ const FEED_ITEMS: Record<string, string[]> = {
   herbivore: ['berries', 'crops'],
   omnivore: ['meat', 'jerky', 'berries', 'crops'],
   aquatic: [],
-};
-
-const ITEM_ICONS: Record<string, string> = {
-  meat: '🥩',
-  jerky: '🥓',
-  berries: '🍒',
-  crops: '🥕',
-  imprint_elixir: '🧪',
-  imprint_boost: '🧪',
-  stone_chip: '🪨',
-  copper_ore: '🟠',
-  stonecrest_crystal: '🔷',
-  mycelial_geode: '💠',
 };
 
 function companionLabel(companion: CompanionOption): string {
@@ -403,6 +391,7 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
                 <div className="inventory-grid">
                   {incubators.map((item) => (
                     <div key={item.uuid} className="inventory-item incubator-inventory-item">
+                      <AssetIcon id={item.incubator_type} alt={item.name} size="card" className="item-icon" />
                       <span className="item-name">{item.name}</span>
                       <span className="item-tag">{item.status}</span>
                       <span className="item-count">
@@ -439,7 +428,7 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
                               key={item.item_id}
                               className={`inventory-item ${item.category === 'material' ? 'is-material' : ''}`}
                             >
-                              <span className="item-icon">{ITEM_ICONS[item.item_id] || '📦'}</span>
+                              <AssetIcon id={item.item_id} alt={item.name} size="card" className="item-icon" />
                               <span className="item-name">{item.name}</span>
                               {item.category === 'material' && (
                                 <span className="item-tag">Material</span>

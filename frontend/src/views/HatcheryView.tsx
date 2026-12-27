@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
 import { eggRarityLook } from '../components/hatchery/eggRarityPalette';
+import { AssetIcon } from '../components/shared/AssetIcon';
 import { BulkDestroyByRarity } from '../components/hatchery/BulkDestroyByRarity';
 import { DestroyEggConfirm } from '../components/hatchery/DestroyEggConfirm';
 import {
@@ -607,16 +608,19 @@ export function HatcheryView() {
                       className={`incubator-picker-card ${selectedIncubator === item.uuid ? 'selected' : ''}`}
                       onClick={() => setSelectedIncubator(item.uuid)}
                     >
-                      <span className="incubator-picker-name">{item.name}</span>
-                      <span className="incubator-picker-meta">
-                        {item.is_permanent ? 'Permanent' : 'Disposable'}
-                        {' · '}
-                        {incubatorUsesLabel(item.uses_remaining, item.uses_total, item.is_permanent)}
-                      </span>
-                      <span className="incubator-picker-meta">
-                        {item.speed_multiplier.toFixed(2)}x speed
-                        {item.imprint_bonus > 0 ? ` · +${Math.round(item.imprint_bonus * 100)}% Imprint` : ''}
-                        {item.rarity_upgrade_chance > 0 ? ` · +${Math.round(item.rarity_upgrade_chance * 100)}% rarity` : ''}
+                      <AssetIcon id={item.incubator_type} alt={item.name} size="card" />
+                      <span className="incubator-picker-copy">
+                        <span className="incubator-picker-name">{item.name}</span>
+                        <span className="incubator-picker-meta">
+                          {item.is_permanent ? 'Permanent' : 'Disposable'}
+                          {' · '}
+                          {incubatorUsesLabel(item.uses_remaining, item.uses_total, item.is_permanent)}
+                        </span>
+                        <span className="incubator-picker-meta">
+                          {item.speed_multiplier.toFixed(2)}x speed
+                          {item.imprint_bonus > 0 ? ` · +${Math.round(item.imprint_bonus * 100)}% Imprint` : ''}
+                          {item.rarity_upgrade_chance > 0 ? ` · +${Math.round(item.rarity_upgrade_chance * 100)}% rarity` : ''}
+                        </span>
                       </span>
                     </button>
                   ))}
@@ -643,6 +647,7 @@ export function HatcheryView() {
                         onClick={() => handleBuyIncubator(item.incubator_type)}
                         disabled={loading || !canAfford(item.currency, item.cost)}
                       >
+                        <AssetIcon id={item.incubator_type} alt="" size="compact" />
                         {item.currency && CURRENCY_ICONS[item.currency] && (
                           <img className="cost-icon" src={CURRENCY_ICONS[item.currency]} alt="" />
                         )}
@@ -659,6 +664,7 @@ export function HatcheryView() {
             <div className="incubator-active" data-incubator-active="">
               {assignedIncubator && (
                 <span className="incubator-tier-pill" data-incubator-tier-pill="">
+                  <AssetIcon id={assignedIncubator.incubator_type} alt="" size="compact" />
                   {assignedIncubator.name}
                 </span>
               )}
@@ -755,6 +761,11 @@ export function HatcheryView() {
                 </span>
                 {egg.incubator_uuid && (
                   <span className="egg-incubating-badge" data-egg-incubating-badge="">
+                    <AssetIcon
+                      id={incubators.find((item) => item.uuid === egg.incubator_uuid)?.incubator_type}
+                      alt=""
+                      size="compact"
+                    />
                     {(incubators.find((item) => item.uuid === egg.incubator_uuid)?.name) || 'Incubating'}
                     {' · '}
                     {remainingMsUntil(egg.hatch_ready_at, nowMs) <= 0

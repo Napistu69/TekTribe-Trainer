@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { worldAudio } from '../world/worldAudio';
+import { AssetIcon } from '../components/shared/AssetIcon';
 
 interface Ingredient {
   type: 'material' | 'currency' | 'item';
@@ -69,7 +70,10 @@ function BlueprintCard({
   return (
     <article className={`forge-blueprint-card ${blueprint.owned ? 'is-owned' : ''}`}>
       <header>
-        <h3>{blueprint.name}</h3>
+        <span className="forge-blueprint-title">
+          <AssetIcon id={blueprint.id} alt={blueprint.name} size="card" />
+          <h3>{blueprint.name}</h3>
+        </span>
         {blueprint.owned && (
           <span className="forge-owned-badge">{equipped ? 'Equipped' : 'Owned'}</span>
         )}
@@ -81,6 +85,7 @@ function BlueprintCard({
             const ready = ingredient.owned >= ingredient.required;
             return (
               <li key={`${blueprint.id}-${ingredient.id}`} className={ready ? 'is-ready' : 'is-short'}>
+                <AssetIcon id={ingredient.id} alt="" size="compact" />
                 {ingredient.name} {ingredient.owned}/{ingredient.required}
               </li>
             );

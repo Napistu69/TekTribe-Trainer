@@ -7,6 +7,7 @@ import {
   formatCompanionBurnConfirm,
 } from './companionBurn';
 import { getCompanionReleaseShards } from '../../lib/releaseShards';
+import { AssetIcon } from '../shared/AssetIcon';
 
 export interface CareFeedItem {
   item_id: string;
@@ -108,7 +109,9 @@ export function CompanionCareActions({
       <div className="care-actions">
         <div className="care-action-group">
           <button className="care-action-btn" type="button" onClick={onToggleFeed} disabled={loading || onExpedition}>
-            <span className="care-icon">🥩</span>
+            <span className="care-icon">
+              <AssetIcon id="meat" alt="" size="compact" />
+            </span>
             <span className="care-label">Feed</span>
           </button>
           {showFeedMenu && (
@@ -116,6 +119,7 @@ export function CompanionCareActions({
               {feeds.length > 0 ? (
                 feeds.map((item) => (
                   <button key={item.item_id} className="feed-option" type="button" onClick={() => onUseItem(item.item_id)}>
+                    <AssetIcon id={item.item_id} alt="" size="compact" />
                     {item.name} ×{item.quantity}
                   </button>
                 ))
@@ -139,7 +143,9 @@ export function CompanionCareActions({
           disabled={loading || elixirQty === 0 || onExpedition || elixirUsed}
           title={elixirUsed ? 'Imprint Elixir already used on this companion' : 'Use Imprint Elixir (+50 Imprint, one-time)'}
         >
-          <span className="care-icon">🧪</span>
+          <span className="care-icon">
+            <AssetIcon id="imprint_elixir" alt="" size="compact" />
+          </span>
           <span className="care-label">Elixir {elixirUsed ? '' : elixirQty > 0 ? `(${elixirQty})` : ''}</span>
           {elixirUsed && <span className="care-used-badge">Used</span>}
         </button>
