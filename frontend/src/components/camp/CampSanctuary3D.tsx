@@ -24,6 +24,7 @@ import {
 } from './campShepherdGuides';
 import { clearingElevation } from './campTerrain';
 import { CAMP_CLEARING_RADIUS } from './campRoaming';
+import { CAMP_CAMERA_FAR, createCampValleySkyDome } from './campValleySky';
 import {
   spawnCampActors,
   tickCampRoaming,
@@ -263,11 +264,11 @@ export default function CampSanctuary3D({
     }
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#16101c');
-    scene.fog = new THREE.FogExp2('#1a1424', 0.038);
+    scene.background = new THREE.Color('#1a2430');
+    scene.fog = new THREE.FogExp2('#24303a', 0.028);
 
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
-    renderer.setClearColor(0x16101c, 1);
+    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, CAMP_CAMERA_FAR);
+    renderer.setClearColor(0x1a2430, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.LinearToneMapping;
     renderer.toneMappingExposure = 1.14;
@@ -302,6 +303,9 @@ export default function CampSanctuary3D({
     moon.shadow.camera.bottom = -10;
     moon.shadow.bias = -0.0008;
     scene.add(moon);
+
+    const valleySky = createCampValleySkyDome();
+    scene.add(valleySky.mesh);
 
     const hearth = buildEmberHearthClearing(scene);
     scene.add(moteGroup);
@@ -884,6 +888,8 @@ export default function CampSanctuary3D({
       clearMotes();
       disposeObject3D(hearth.root);
       scene.remove(hearth.root);
+      scene.remove(valleySky.mesh);
+      valleySky.dispose();
       scene.remove(moteGroup);
       renderer.dispose();
       renderer.forceContextLoss();

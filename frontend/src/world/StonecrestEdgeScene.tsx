@@ -7,12 +7,12 @@ import { StonecrestTerrain } from './StonecrestTerrain';
 import { cloneSkinnedGltfScene, useGLB } from './useGLB';
 import { AnkyloActor } from './AnkyloActor';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
-import { DistantMesaRing, PetraSkyDome } from './PetraHorizon';
+import { BasaltRidgeRing, StonecrestSkyDome, TekContainmentDome } from './StonecrestContainment';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
 import { HarvestFx, type HarvestBurst } from './HarvestFx';
 import { MagnetPull, nodeTypeForPickup } from './PickupDrop';
 import { OverseerGuide } from './OverseerGuide';
-import { FP_FOG, FP_FOG_FAR, FP_FOG_NEAR } from './cameraMode';
+import { FP_FOG, FP_FOG_DENSITY } from './cameraMode';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
 
@@ -246,8 +246,8 @@ export function StonecrestEdgeScene({
 }: SceneProps) {
   return (
     <>
-      <color attach="background" args={['#7BA4C8']} />
-      <fog attach="fog" args={[FP_FOG, FP_FOG_NEAR, FP_FOG_FAR]} />
+      <color attach="background" args={['#3A4450']} />
+      <fogExp2 attach="fog" args={[FP_FOG, FP_FOG_DENSITY]} />
       <hemisphereLight args={[PALETTE.hemiSky, PALETTE.hemiGround, PALETTE.hemiIntensity]} />
       <directionalLight
         color={PALETTE.sun}
@@ -255,8 +255,9 @@ export function StonecrestEdgeScene({
         position={PALETTE.sunPosition}
       />
 
-      <PetraSkyDome />
-      <DistantMesaRing />
+      <StonecrestSkyDome />
+      <BasaltRidgeRing />
+      <TekContainmentDome playerX={avatar.x} playerZ={avatar.z} />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.13, 0]}>
         <planeGeometry args={[40, 40]} />

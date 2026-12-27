@@ -84,5 +84,8 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).not.toContain('UnrealBloom');
     expect(scene).not.toContain('EffectComposer');
     expect(scene).not.toContain('UnrealBloom');
+    expect(viewport).toContain('createCampValleySkyDome');
+    expect(viewport).toContain('CAMP_CAMERA_FAR');
+    expect(viewport).toContain('valleySky.dispose');
   });
 });
