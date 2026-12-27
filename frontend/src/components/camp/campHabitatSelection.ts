@@ -99,10 +99,23 @@ export function toggleHabitatId(ids: string[], uuid: string): string[] {
   return ids.includes(uuid) ? ids.filter((id) => id !== uuid) : [...ids, uuid];
 }
 
-export function filterHabitatCompanions<T extends { uuid: string }>(
+export function isCompanionOnExpedition(companion: { current_state?: string }): boolean {
+  return companion.current_state === 'on_expedition' || companion.current_state === 'expedition';
+}
+
+export function filterHabitatCompanions<T extends { uuid: string; current_state?: string }>(
   roster: T[],
   habitatIds: string[],
 ): T[] {
   const selected = new Set(habitatIds);
   return roster.filter((companion) => selected.has(companion.uuid));
+}
+
+export function filterRoamingHabitatCompanions<T extends { uuid: string; current_state?: string }>(
+  roster: T[],
+  habitatIds: string[],
+): T[] {
+  return filterHabitatCompanions(roster, habitatIds).filter(
+    (companion) => !isCompanionOnExpedition(companion),
+  );
 }

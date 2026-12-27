@@ -10,10 +10,12 @@ import {
 import { CampView } from './CampView';
 
 const TrainingView = lazy(() => import('./TrainingView'));
+const ExpeditionsView = lazy(() => import('./ExploreView'));
 
 const TABS = [
   { id: 'roster' as const, label: 'Roster & Care' },
   { id: 'training' as const, label: 'Training' },
+  { id: 'expeditions' as const, label: 'Expeditions' },
 ];
 
 export function CampHubView() {
@@ -32,6 +34,10 @@ export function CampHubView() {
       {tab === 'training' ? (
         <Suspense fallback={<div className="training-view is-embedded"><p className="bare-on-backdrop">Loading Training Grounds…</p></div>}>
           <TrainingView embedded />
+        </Suspense>
+      ) : tab === 'expeditions' ? (
+        <Suspense fallback={<div className="explore-view is-embedded"><p className="bare-on-backdrop">Loading Expeditions…</p></div>}>
+          <ExpeditionsView embedded />
         </Suspense>
       ) : (
         <CampView />

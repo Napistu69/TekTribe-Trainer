@@ -6,11 +6,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import AsyncSessionLocal
-from app.models import Expedition, Companion, InventoryItem
+from app.models import Expedition, Companion, InventoryItem, User
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +23,9 @@ BIOME_MAP = {b["zone_id"]: b for b in BIOMES["biomes"]}
 
 # Application constant for max companions per expedition
 MAX_COMPANIONS = 3
+# Returned-but-uncollected parties stay status=="dispatched" and count toward this cap.
+MAX_ACTIVE_PARTIES_PER_MAP = 2
+EXPEDITION_STATES = {"on_expedition", "expedition"}
 
 # Percentage-based reward tables per biome
 # Each entry: (chance%, min_qty, max_qty) — qty is per companion
@@ -129,6 +132,35 @@ def _get_duration_index(duration_key: str) -> int:
     return DURATION_INDEX.get(duration_key, 0)
 
 
+def _session_supports_row_lock(db: AsyncSession) -> bool:
+    """Postgres can serialize dispatch with SELECT FOR UPDATE; SQLite cannot."""
+    bind = db.get_bind()
+    return bind is not None and bind.dialect.name == "postgresql"
+
+
+async def _lock_user_for_dispatch(db: AsyncSession, user_id: str) -> None:
+    """Lock the user row so concurrent dispatches cannot exceed the per-map cap."""
+    stmt = select(User).where(User.id == user_id)
+    if _session_supports_row_lock(db):
+        stmt = stmt.with_for_update()
+    result = await db.execute(stmt)
+    if result.scalar_one_or_none() is None:
+        raise ValueError("User not found")
+
+
+async def count_active_parties_by_biome(db: AsyncSession, user_id: str) -> dict[str, int]:
+    """Count dispatched (including returned-uncollected) parties per biome."""
+    result = await db.execute(
+        select(Expedition.biome_zone, func.count())
+        .where(
+            Expedition.user_id == user_id,
+            Expedition.status == "dispatched",
+        )
+        .group_by(Expedition.biome_zone)
+    )
+    return {str(zone): int(count) for zone, count in result.all()}
+
+
 async def dispatch_expedition(
     db: AsyncSession,
     user_id: str,
@@ -151,6 +183,16 @@ async def dispatch_expedition(
         raise ValueError("At least one companion required")
     if len(companion_uuids) > MAX_COMPANIONS:
         raise ValueError(f"Maximum {MAX_COMPANIONS} companions per expedition")
+    if len(companion_uuids) != len(set(companion_uuids)):
+        raise ValueError("Duplicate companions cannot join the same expedition party")
+
+    await _lock_user_for_dispatch(db, user_id)
+    active_counts = await count_active_parties_by_biome(db, user_id)
+    if active_counts.get(biome_zone, 0) >= MAX_ACTIVE_PARTIES_PER_MAP:
+        raise ValueError(
+            f"This map already has {MAX_ACTIVE_PARTIES_PER_MAP} active expedition parties. "
+            f"Limit is {MAX_ACTIVE_PARTIES_PER_MAP} parties per map until a party is collected."
+        )
     
     for uuid in companion_uuids:
         result = await db.execute(
@@ -162,7 +204,11 @@ async def dispatch_expedition(
         companion = result.scalar_one_or_none()
         if not companion:
             raise ValueError(f"Companion {uuid} not found")
-        if companion.current_state == "on_expedition":
+        if companion.maturation_progress < 1.0:
+            raise ValueError(
+                f"Companion {companion.species} is not an Adult and cannot join an expedition"
+            )
+        if companion.current_state in EXPEDITION_STATES:
             raise ValueError(f"Companion {companion.species} is already on expedition")
         if companion.health_status < 0.5:
             raise ValueError(f"Companion {companion.species} is too injured (health < 0.5)")

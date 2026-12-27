@@ -1,12 +1,26 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuthStore } from '../stores/authStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
+import { CompanionCollectibleCard } from '../components/companions/CompanionCollectibleCard';
+import {
+  companionImage,
+  type CollectibleCompanion,
+} from '../components/companions/companionCollectible';
+import {
+  MAX_EXPEDITION_PARTIES_PER_MAP,
+  MAX_EXPEDITION_PARTY_SIZE,
+  isAdultCompanion,
+  partyBlockReason,
+} from '../lib/expeditionParty';
 
 const TUTORIAL_STEPS = [
-  { title: 'Exploration', text: 'Dispatch your companions on expeditions to explore biomes and gather resources.' },
-  { title: 'Biomes', text: 'Each biome has different resources and risk levels. Start with Verdant Hollow for safer expeditions.' },
+  { title: 'Expeditions', text: 'Dispatch Adult companions from Camp to explore biomes and gather resources.' },
+  { title: 'Party rules', text: 'Each party takes up to 3 Adults. Each map can host 2 active parties until they are collected.' },
   { title: 'Countdown & Collect', text: 'Expeditions take time. When they return, click Collect to gather your rewards.' },
 ];
+
+const MAX_PARTY_SIZE = MAX_EXPEDITION_PARTY_SIZE;
+const MAX_PARTIES_PER_MAP = MAX_EXPEDITION_PARTIES_PER_MAP;
 
 interface Expedition {
   uuid: string;
@@ -16,30 +30,45 @@ interface Expedition {
   returns_at: string;
   status: string;
   risk_level: number;
-  result?: {
-    companion_results: Array<{
-      companion_uuid: string;
-      species: string;
-      success: boolean;
-      dust_gained: number;
-      companion_injured: boolean;
-      imprint_change: number;
-    }>;
-    total_dust_gained: number;
-    rewards?: Record<string, number>;
-    total_shards_gained?: number;
-    total_cuboids_gained?: number;
-    eggs_gained?: number;
-  };
+  result?: ExpeditionResult;
 }
 
-interface Companion {
-  uuid: string;
+interface CompanionResult {
+  companion_uuid: string;
   species: string;
-  name: string;
+  injured?: boolean;
+  success?: boolean;
+  dust_gained?: number;
+  companion_injured?: boolean;
+  imprint_change?: number;
+}
+
+interface ExpeditionResult {
+  companion_uuids?: string[];
+  companion_results?: CompanionResult[];
+  rewards?: Record<string, number>;
+  total_dust_gained?: number;
+  total_shards_gained?: number;
+  total_cuboids_gained?: number;
+  eggs_gained?: number;
+}
+
+interface CollectResponse {
+  expedition_uuid: string;
+  biome_zone: string;
+  companion_results: CompanionResult[];
+  rewards: Record<string, number>;
+  total_dust_gained: number;
+  total_shards_gained: number;
+  total_cuboids_gained: number;
+  eggs_gained: number;
+}
+
+interface Companion extends CollectibleCompanion {
   current_state: string;
   life_stage: string;
-  imprint_level: number;
+  maturation_progress: number;
+  health_status: number;
 }
 
 interface BiomeProgress {
@@ -79,24 +108,7 @@ const BIOMES: Biome[] = [
   { zone_id: 'void_center', name: 'Void Center', description: 'A liminal space between worlds, filled with legacy fragments and rescue signals.', resources: ['Dust', 'Shards', 'Cuboids', 'Epic Eggs'], risk_level: 0.9, in_phase1: false, imagePrefix: 'Void_Center', rewards: ['Dust', 'Shards', 'Cuboids', 'Epic Egg', 'Ascendant Egg'], unlock_criteria: { type: 'expeditions_completed', threshold: 500, description: 'Complete 500 expeditions', icon: '🌌' } },
 ];
 
-const COMPANION_IMAGES: Record<string, string> = {
-  parasaur: '/assets/Creatures/parasaur_character.png',
-  dilo: '/assets/Creatures/dilo_character.png',
-  dodo: '/assets/Creatures/dodo_character.png',
-  trike: '/assets/Creatures/trike_character.png',
-  ptera: '/assets/Creatures/ptera_character.png',
-  raptor: '/assets/Creatures/raptor_character.png',
-  stego: '/assets/Creatures/stego_character.png',
-  carno: '/assets/Creatures/carno_character.png',
-  ankylo: '/assets/Creatures/ankylo_character.png',
-  argent: '/assets/Creatures/argent_character.png',
-  allo: '/assets/Creatures/allo_character.png',
-  mantis: '/assets/Creatures/mantis_character.png',
-  rex: '/assets/Creatures/rex_character.png',
-  spino: '/assets/Creatures/spino_character.png',
-};
-
-export function ExploreView() {
+export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
   const [selectedBiome, setSelectedBiome] = useState<string | null>(null);
   const [view, setView] = useState<'grid' | 'detail'>('grid');
   const [duration, setDuration] = useState('2h');
@@ -105,6 +117,7 @@ export function ExploreView() {
   const [history, setHistory] = useState<Expedition[]>([]);
   const [companions, setCompanions] = useState<Companion[]>([]);
   const [biomeProgress, setBiomeProgress] = useState<Record<string, BiomeProgress>>({});
+  const [partyCounts, setPartyCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [selectedCompanions, setSelectedCompanions] = useState<string[]>([]);
@@ -131,7 +144,7 @@ export function ExploreView() {
       });
       if (!response.ok) return;
       const data = await response.json();
-      if (mountedRef.current) setExpeditions(data);
+      if (mountedRef.current) setExpeditions(Array.isArray(data) ? data : data.expeditions || []);
     } catch (err) {
       console.error('Failed to fetch expeditions:', err);
     }
@@ -173,17 +186,25 @@ export function ExploreView() {
       });
       if (!response.ok) return;
       const data = await response.json();
-      if (mountedRef.current) setBiomeProgress(data.biomes || {});
+      if (!mountedRef.current) return;
+      setBiomeProgress(data.biomes || {});
+      setPartyCounts(data.active_parties_by_biome || {});
     } catch (err) {
       console.error('Failed to fetch biome progress:', err);
     }
   };
 
+  const refreshAll = async () => {
+    await Promise.all([
+      fetchExpeditions(),
+      fetchHistory(),
+      fetchCompanions(),
+      fetchBiomeProgress(),
+    ]);
+  };
+
   useEffect(() => {
-    fetchExpeditions();
-    fetchHistory();
-    fetchCompanions();
-    fetchBiomeProgress();
+    refreshAll();
   }, [sessionToken]);
 
   const handleBiomeClick = (zoneId: string) => {
@@ -200,16 +221,26 @@ export function ExploreView() {
     setDispatchMsg(null);
   };
 
-  const toggleCompanionSelection = (uuid: string) => {
-    if (selectedCompanions.includes(uuid)) {
-      setSelectedCompanions(selectedCompanions.filter(id => id !== uuid));
-    } else if (selectedCompanions.length < 3) {
-      setSelectedCompanions([...selectedCompanions, uuid]);
+  const toggleCompanionSelection = (companion: Companion) => {
+    if (partyBlockReason(companion)) return;
+    if (selectedCompanions.includes(companion.uuid)) {
+      setSelectedCompanions(selectedCompanions.filter(id => id !== companion.uuid));
+    } else if (selectedCompanions.length < MAX_PARTY_SIZE) {
+      setSelectedCompanions([...selectedCompanions, companion.uuid]);
     }
+  };
+
+  const activeCountFor = (zoneId: string) => {
+    if (partyCounts[zoneId] != null) return partyCounts[zoneId];
+    return expeditions.filter(e => e.biome_zone === zoneId).length;
   };
 
   const handleDispatch = async () => {
     if (!sessionToken || !selectedBiome || loading || selectedCompanions.length === 0) return;
+    if (activeCountFor(selectedBiome) >= MAX_PARTIES_PER_MAP) {
+      setDispatchMsg(`This map already has ${MAX_PARTIES_PER_MAP} / ${MAX_PARTIES_PER_MAP} expedition parties out.`);
+      return;
+    }
     setLoading(true);
     setDispatchMsg(null);
     try {
@@ -222,8 +253,7 @@ export function ExploreView() {
       if (response.ok) {
         setDispatchMsg('Expedition dispatched!');
         setSelectedCompanions([]);
-        await fetchExpeditions();
-        await fetchCompanions();
+        await refreshAll();
       } else {
         try {
           const err = await response.json();
@@ -249,15 +279,13 @@ export function ExploreView() {
       });
       if (!mountedRef.current) return;
       if (response.ok) {
-        const data = await response.json();
+        const data = await response.json() as CollectResponse;
         if (data.rewards) {
           setRewardPopup({ show: true, rewards: data.rewards, biome: data.biome_zone });
         } else {
           setDispatchMsg('Resources collected!');
         }
-        await fetchExpeditions();
-        await fetchHistory();
-        await fetchCompanions();
+        await refreshAll();
       } else {
         try { const err = await response.json(); setDispatchMsg(err.detail || 'Collect failed'); } catch { setDispatchMsg('Collect failed'); }
       }
@@ -276,8 +304,7 @@ export function ExploreView() {
       if (!mountedRef.current) return;
       if (response.ok) {
         setDispatchMsg('Expedition cancelled — companions returned!');
-        await fetchExpeditions();
-        await fetchCompanions();
+        await refreshAll();
       } else {
         try { const err = await response.json(); setDispatchMsg(err.detail || 'Cancel failed'); } catch { setDispatchMsg('Cancel failed'); }
       }
@@ -298,12 +325,11 @@ export function ExploreView() {
   const isReady = (returnsAt: string) => new Date(returnsAt).getTime() <= now;
 
   const selected = BIOMES.find(b => b.zone_id === selectedBiome);
-  const availableCompanions = companions.filter(c => c.current_state !== 'on_expedition');
-  
-  // Get dispatched companions for the selected biome
+  const adultCompanions = companions.filter(isAdultCompanion);
   const biomeExpeditions = expeditions.filter(e => e.biome_zone === selectedBiome);
   const dispatchedCompanionUuids = biomeExpeditions.flatMap(e => e.companion_uuids);
   const dispatchedCompanions = companions.filter(c => dispatchedCompanionUuids.includes(c.uuid));
+  const selectedMapFull = selectedBiome ? activeCountFor(selectedBiome) >= MAX_PARTIES_PER_MAP : false;
 
   const formatRewards = (rewards: Record<string, number>) => {
     const ITEM_EMOJI: Record<string, string> = {
@@ -335,6 +361,16 @@ export function ExploreView() {
     return parts;
   };
 
+  const historyRewardSummary = (result?: ExpeditionResult) => {
+    if (result?.rewards) return formatRewards(result.rewards);
+    const bits: string[] = [];
+    if (result?.total_dust_gained) bits.push(`+${result.total_dust_gained} Dust`);
+    if (result?.total_shards_gained) bits.push(`+${result.total_shards_gained} Shards`);
+    if (result?.total_cuboids_gained) bits.push(`+${result.total_cuboids_gained} Cuboids`);
+    if (result?.eggs_gained) bits.push(`+${result.eggs_gained} Egg${result.eggs_gained === 1 ? '' : 's'}`);
+    return bits.length > 0 ? bits.join(' · ') : 'No rewards recorded';
+  };
+
   const getRewardIcon = (reward: string): string | null => {
     if (reward.startsWith('Dust')) return '/assets/Currency & Resource/ELE_Dust_20.png';
     if (reward.startsWith('Shards')) return '/assets/Currency & Resource/ELE_Shard_20.png';
@@ -361,14 +397,16 @@ export function ExploreView() {
     return biome ? biome.name : zoneId;
   };
 
+  const viewClass = `explore-view${embedded ? ' is-embedded' : ''}`;
+
   if (view === 'detail' && selected) {
     const biomeHistory = history.filter(e => e.biome_zone === selectedBiome);
+    const mapCount = activeCountFor(selected.zone_id);
 
     return (
-      <div className="biome-detail-view">
+      <div className={`biome-detail-view${embedded ? ' is-embedded' : ''}`}>
         {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-explore" onComplete={completeTutorial} />}
-        
-        {/* Reward Popup */}
+
         {rewardPopup?.show && (
           <div className="reward-popup-overlay" onClick={() => setRewardPopup(null)}>
             <div className="reward-popup" onClick={e => e.stopPropagation()}>
@@ -381,7 +419,7 @@ export function ExploreView() {
             </div>
           </div>
         )}
-        
+
         <div className="biome-detail-hero">
           <img
             src={`/assets/Explore & Biomes/${selected.imagePrefix}_Landscape.avif`}
@@ -390,12 +428,11 @@ export function ExploreView() {
             loading="eager"
             decoding="async"
           />
-          {/* Show dispatched companions on the biome */}
           {dispatchedCompanions.map((companion, index) => (
             <div key={companion.uuid} className="dispatched-companion" style={{ left: `${20 + index * 25}%` }}>
-              <img 
-                src={COMPANION_IMAGES[companion.species] || COMPANION_IMAGES.raptor} 
-                alt={companion.species} 
+              <img
+                src={companionImage(companion.species)}
+                alt={companion.species}
                 className="dispatched-companion-image"
               />
               <span className="dispatched-companion-name">{companion.name || companion.species}</span>
@@ -405,6 +442,7 @@ export function ExploreView() {
           <div className="biome-detail-title">
             <h1>{selected.name}</h1>
             <p>{selected.description}</p>
+            <p className="biome-party-count">{mapCount} / {MAX_PARTIES_PER_MAP} parties</p>
             <div className="biome-rewards">
               <h4>Possible Rewards</h4>
               <div className="rewards-list">
@@ -430,6 +468,12 @@ export function ExploreView() {
           {selected.in_phase1 || (biomeProgress[selected.zone_id]?.unlocked ?? false) ? (
             <div className="dispatch-panel">
               <h3>Dispatch Expedition</h3>
+              <p className="dispatch-party-limit">
+                Active parties on this map: {mapCount} / {MAX_PARTIES_PER_MAP}
+              </p>
+              {selectedMapFull && (
+                <p className="dispatch-map-full">This map is at the 2-party limit until a party is collected.</p>
+              )}
               <div className="duration-select">
                 {['2h', '6h', '12h', '24h'].map(d => (
                   <button key={d} className={`duration-btn ${duration === d ? 'active' : ''}`} onClick={() => setDuration(d)}>
@@ -437,36 +481,45 @@ export function ExploreView() {
                   </button>
                 ))}
               </div>
-              
-              <h4>Select Companions (max 3)</h4>
-              <div className="companion-selection">
-                {availableCompanions.length === 0 ? (
-                  <p className="no-companions">No companions available (all on expedition or too injured)</p>
+
+              <h4>Select Adult Companions (max {MAX_PARTY_SIZE})</h4>
+              <div className="companion-selection expedition-party-picker">
+                {adultCompanions.length === 0 ? (
+                  <p className="no-companions">No Adult companions available. Raise a companion to adulthood in Camp first.</p>
                 ) : (
-                  availableCompanions.map(companion => (
-                    <div 
-                      key={companion.uuid} 
-                      className={`companion-option ${selectedCompanions.includes(companion.uuid) ? 'selected' : ''}`}
-                      onClick={() => toggleCompanionSelection(companion.uuid)}
-                    >
-                      <img 
-                        src={COMPANION_IMAGES[companion.species] || COMPANION_IMAGES.raptor} 
-                        alt={companion.species} 
-                        className="companion-option-image"
-                      />
-                      <span className="companion-option-name">{companion.name || companion.species}</span>
-                      <span className="companion-option-stage">{companion.life_stage}</span>
-                    </div>
-                  ))
+                  adultCompanions.map((companion, index) => {
+                    const reason = partyBlockReason(companion);
+                    const selectedCard = selectedCompanions.includes(companion.uuid);
+                    return (
+                      <button
+                        type="button"
+                        key={companion.uuid}
+                        className={`expedition-party-card ${selectedCard ? 'selected' : ''} ${reason ? 'blocked' : ''}`}
+                        onClick={() => toggleCompanionSelection(companion)}
+                        disabled={Boolean(reason) || selectedMapFull}
+                        aria-pressed={selectedCard}
+                      >
+                        <CompanionCollectibleCard
+                          companion={companion}
+                          rosterIndex={index}
+                          selected={selectedCard}
+                          layout="compact"
+                          showcase
+                          careDisabled
+                        />
+                        {reason && <span className="expedition-party-reason">{reason}</span>}
+                      </button>
+                    );
+                  })
                 )}
               </div>
-              
-              <button 
-                className="btn-primary dispatch-btn" 
-                onClick={handleDispatch} 
-                disabled={loading || selectedCompanions.length === 0}
+
+              <button
+                className="btn-primary dispatch-btn"
+                onClick={handleDispatch}
+                disabled={loading || selectedCompanions.length === 0 || selectedMapFull}
               >
-                {loading ? 'Dispatching...' : `Dispatch ${selectedCompanions.length} Companion${selectedCompanions.length !== 1 ? 's' : ''}`}
+                {loading ? 'Dispatching...' : selectedMapFull ? 'Map at 2 / 2 parties' : `Dispatch ${selectedCompanions.length} Companion${selectedCompanions.length !== 1 ? 's' : ''}`}
               </button>
             </div>
           ) : (
@@ -491,7 +544,6 @@ export function ExploreView() {
             </div>
           )}
 
-          {/* Active Expeditions for this biome */}
           {biomeExpeditions.length > 0 && (
             <div className="expeditions-panel">
               <h3>Active Expeditions</h3>
@@ -502,9 +554,9 @@ export function ExploreView() {
                     <div className="expedition-companions">
                       {expCompanions.map(companion => (
                         <div key={companion.uuid} className="expedition-companion">
-                          <img 
-                            src={COMPANION_IMAGES[companion.species] || COMPANION_IMAGES.raptor} 
-                            alt={companion.species} 
+                          <img
+                            src={companionImage(companion.species)}
+                            alt={companion.species}
                             className="expedition-companion-image"
                           />
                           <span className="expedition-companion-name">{companion.name || companion.species}</span>
@@ -537,8 +589,8 @@ export function ExploreView() {
               {biomeHistory.slice(0, 5).map(exp => (
                 <div key={exp.uuid} className="history-row">
                   <span>{getBiomeName(exp.biome_zone)}</span>
-                  <span>{exp.result?.companion_results?.length || 0} companions</span>
-                  <span>{exp.result?.rewards ? formatRewards(exp.result.rewards) : `+${exp.result?.total_dust_gained || 0} dust`}</span>
+                  <span>{exp.result?.companion_results?.length || exp.companion_uuids.length} companions</span>
+                  <span>{historyRewardSummary(exp.result)}</span>
                 </div>
               ))}
             </div>
@@ -549,19 +601,20 @@ export function ExploreView() {
   }
 
   return (
-    <div className="explore-view">
+    <div className={viewClass}>
       {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-explore" onComplete={completeTutorial} />}
-      <h1>Explore</h1>
+      <h1>{embedded ? 'Expeditions' : 'Explore'}</h1>
+      <p className="expeditions-lead">Adult parties only · max {MAX_PARTY_SIZE} companions · {MAX_PARTIES_PER_MAP} parties per map</p>
       <div className="biome-grid">
         {BIOMES.map(biome => {
-          // Count active expeditions for this biome
-          const activeCount = expeditions.filter(e => e.biome_zone === biome.zone_id).length;
+          const activeCount = activeCountFor(biome.zone_id);
           const progress = biomeProgress[biome.zone_id];
           const isUnlocked = biome.in_phase1 || (progress?.unlocked ?? false);
+          const mapFull = activeCount >= MAX_PARTIES_PER_MAP;
           return (
             <div
               key={biome.zone_id}
-              className={`biome-card ${!isUnlocked ? 'locked' : ''} ${selectedBiome === biome.zone_id ? 'selected' : ''}`}
+              className={`biome-card ${!isUnlocked ? 'locked' : ''} ${selectedBiome === biome.zone_id ? 'selected' : ''} ${mapFull ? 'parties-full' : ''}`}
               onClick={() => isUnlocked && handleBiomeClick(biome.zone_id)}
             >
               <div className="biome-image-container">
@@ -572,13 +625,14 @@ export function ExploreView() {
                   loading="lazy"
                   decoding="async"
                 />
-                {activeCount > 0 && <div className="active-expeditions-badge">{activeCount}</div>}
+                <div className="active-expeditions-badge">{activeCount} / {MAX_PARTIES_PER_MAP}</div>
               </div>
               <div className="biome-info">
                 <h3>{biome.name}</h3>
                 <p>{biome.description}</p>
                 <div className="biome-resources">{biome.resources.map(r => <span key={r} className="resource-tag">{r}</span>)}</div>
                 <div className="risk-meter"><span>Risk:</span><div className="meter small"><div className="meter-fill risk" style={{ width: `${biome.risk_level * 100}%` }} /></div></div>
+                {mapFull && isUnlocked && <p className="biome-map-full">2 / 2 parties out</p>}
               </div>
               {!isUnlocked && (
                 <div className="lock-overlay">
@@ -606,3 +660,5 @@ export function ExploreView() {
     </div>
   );
 }
+
+export default ExploreView;
