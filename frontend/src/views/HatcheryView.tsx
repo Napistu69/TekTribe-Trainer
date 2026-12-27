@@ -555,83 +555,13 @@ export function HatcheryView() {
           </div>
         </div>
       )}
-      {eggs.length > 0 && (
-        <div ref={bulkDestroyConfirmRef}>
-          <BulkDestroyByRarity
-            eggs={eggs}
-            selectedRarities={selectedDestroyRarities}
-            confirming={confirmBulkDestroy}
-            loading={loading}
-            onToggleRarity={toggleDestroyRarity}
-            onAskConfirm={() => {
-              setConfirmDestroy(false);
-              setConfirmBulkDestroy(true);
-            }}
-            onCancel={() => setConfirmBulkDestroy(false)}
-            onConfirm={() => { void handleBulkDestroyEggs(); }}
-          />
-        </div>
-      )}
-      <div className="egg-shelf">
-        {eggs.length === 0 ? (
-          <div className="empty-shelf"><p>No eggs yet. Pull your first egg to begin!</p></div>
-        ) : (
-          eggs.map((egg) => {
-            const look = eggRarityLook(egg.rarity);
-            const selectedCard = selectedEgg === egg.uuid;
-            return (
-              <div
-                key={egg.uuid}
-                className={`egg-card ${selectedCard ? 'selected' : ''}`}
-                onClick={() => {
-                  setSelectedEgg(egg.uuid);
-                  setConfirmDestroy(false);
-                  setConfirmBulkDestroy(false);
-                }}
-                style={{
-                  borderColor: look.uiBorder,
-                  boxShadow: selectedCard
-                    ? `0 0 0 1px ${look.uiBorder}, 0 0 18px ${look.uiGlow}`
-                    : `0 0 12px ${look.uiGlow}`,
-                }}
-              >
-                <img
-                  src={RARITY_IMAGES[egg.rarity] || RARITY_IMAGES.common}
-                  alt={egg.rarity}
-                  className="egg-visual"
-                  style={{ filter: `drop-shadow(0 0 10px ${look.uiGlow})` }}
-                />
-                <span
-                  className="egg-rarity hatchery-rarity-pill"
-                  style={{
-                    color: look.uiText,
-                    borderColor: look.uiBorder,
-                    background: look.uiPillBg,
-                  }}
-                >
-                  {egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)}
-                </span>
-                {egg.incubator_uuid && (
-                  <span className="egg-incubating-badge" data-egg-incubating-badge="">
-                    {(incubators.find((item) => item.uuid === egg.incubator_uuid)?.name) || 'Incubating'}
-                    {' · '}
-                    {remainingMsUntil(egg.hatch_ready_at, nowMs) <= 0
-                      ? 'Ready'
-                      : formatIncubationCountdown(remainingMsUntil(egg.hatch_ready_at, nowMs))}
-                  </span>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
       {selected && selectedLook && (
         <div
           id="incubator"
           className="incubator-panel"
+          data-incubator-panel=""
           style={{
             borderColor: selectedLook.uiBorder,
-            boxShadow: `inset 0 1px 0 var(--top-hairline), 0 0 22px ${selectedLook.uiGlow}`,
           }}
         >
           <h3>Incubator</h3>
@@ -642,7 +572,6 @@ export function HatcheryView() {
                   src={RARITY_IMAGES[selected.rarity] || RARITY_IMAGES.common}
                   alt="Egg"
                   className="egg-visual large"
-                  style={{ filter: `drop-shadow(0 0 20px ${selectedLook.uiGlow})` }}
                 />
               )}
             >
@@ -659,7 +588,6 @@ export function HatcheryView() {
                 color: selectedLook.uiText,
                 borderColor: selectedLook.uiBorder,
                 background: selectedLook.uiPillBg,
-                boxShadow: `0 0 14px ${selectedLook.uiGlow}`,
               }}
             >
               {selected.rarity.charAt(0).toUpperCase() + selected.rarity.slice(1)}
@@ -772,6 +700,73 @@ export function HatcheryView() {
           </div>
         </div>
       )}
+      {eggs.length > 0 && (
+        <div ref={bulkDestroyConfirmRef}>
+          <BulkDestroyByRarity
+            eggs={eggs}
+            selectedRarities={selectedDestroyRarities}
+            confirming={confirmBulkDestroy}
+            loading={loading}
+            onToggleRarity={toggleDestroyRarity}
+            onAskConfirm={() => {
+              setConfirmDestroy(false);
+              setConfirmBulkDestroy(true);
+            }}
+            onCancel={() => setConfirmBulkDestroy(false)}
+            onConfirm={() => { void handleBulkDestroyEggs(); }}
+          />
+        </div>
+      )}
+      <div className="egg-shelf">
+        {eggs.length === 0 ? (
+          <div className="empty-shelf"><p>No eggs yet. Pull your first egg to begin!</p></div>
+        ) : (
+          eggs.map((egg) => {
+            const look = eggRarityLook(egg.rarity);
+            const selectedCard = selectedEgg === egg.uuid;
+            return (
+              <div
+                key={egg.uuid}
+                className={`egg-card ${selectedCard ? 'selected' : ''}`}
+                onClick={() => {
+                  setSelectedEgg(egg.uuid);
+                  setConfirmDestroy(false);
+                  setConfirmBulkDestroy(false);
+                }}
+                style={{
+                  borderColor: look.uiBorder,
+                  boxShadow: selectedCard ? `0 0 0 2px ${look.uiBorder}` : undefined,
+                }}
+              >
+                <img
+                  src={RARITY_IMAGES[egg.rarity] || RARITY_IMAGES.common}
+                  alt={egg.rarity}
+                  className="egg-visual"
+                />
+                <span
+                  className="egg-rarity hatchery-rarity-pill"
+                  style={{
+                    color: look.uiText,
+                    borderColor: look.uiBorder,
+                    background: look.uiPillBg,
+                  }}
+                >
+                  {egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)}
+                </span>
+                {egg.incubator_uuid && (
+                  <span className="egg-incubating-badge" data-egg-incubating-badge="">
+                    {(incubators.find((item) => item.uuid === egg.incubator_uuid)?.name) || 'Incubating'}
+                    {' · '}
+                    {remainingMsUntil(egg.hatch_ready_at, nowMs) <= 0
+                      ? 'Ready'
+                      : formatIncubationCountdown(remainingMsUntil(egg.hatch_ready_at, nowMs))}
+                  </span>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }

@@ -110,7 +110,6 @@ const BIOMES: Biome[] = [
 
 export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
   const [selectedBiome, setSelectedBiome] = useState<string | null>(null);
-  const [view, setView] = useState<'grid' | 'detail'>('grid');
   const [duration, setDuration] = useState('2h');
   const [dispatchMsg, setDispatchMsg] = useState<string | null>(null);
   const [expeditions, setExpeditions] = useState<Expedition[]>([]);
@@ -209,13 +208,11 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
 
   const handleBiomeClick = (zoneId: string) => {
     setSelectedBiome(zoneId);
-    setView('detail');
     setSelectedCompanions([]);
     setDispatchMsg(null);
   };
 
   const handleBack = () => {
-    setView('grid');
     setSelectedBiome(null);
     setSelectedCompanions([]);
     setDispatchMsg(null);
@@ -327,8 +324,6 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
   const selected = BIOMES.find(b => b.zone_id === selectedBiome);
   const adultCompanions = companions.filter(isAdultCompanion);
   const biomeExpeditions = expeditions.filter(e => e.biome_zone === selectedBiome);
-  const dispatchedCompanionUuids = biomeExpeditions.flatMap(e => e.companion_uuids);
-  const dispatchedCompanions = companions.filter(c => dispatchedCompanionUuids.includes(c.uuid));
   const selectedMapFull = selectedBiome ? activeCountFor(selectedBiome) >= MAX_PARTIES_PER_MAP : false;
 
   const formatRewards = (rewards: Record<string, number>) => {
@@ -398,76 +393,63 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
   };
 
   const viewClass = `explore-view${embedded ? ' is-embedded' : ''}`;
+  const selectedUnlocked = Boolean(selected && (selected.in_phase1 || (biomeProgress[selected.zone_id]?.unlocked ?? false)));
+  const biomeHistory = selectedBiome ? history.filter(e => e.biome_zone === selectedBiome) : [];
+  const mapCount = selected ? activeCountFor(selected.zone_id) : 0;
 
-  if (view === 'detail' && selected) {
-    const biomeHistory = history.filter(e => e.biome_zone === selectedBiome);
-    const mapCount = activeCountFor(selected.zone_id);
-
-    return (
-      <div className={`biome-detail-view${embedded ? ' is-embedded' : ''}`}>
-        {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-explore" onComplete={completeTutorial} />}
-
-        {rewardPopup?.show && (
-          <div className="reward-popup-overlay" onClick={() => setRewardPopup(null)}>
-            <div className="reward-popup" onClick={e => e.stopPropagation()}>
-              <h3>🎉 Expedition Complete!</h3>
-              <p className="reward-biome">{getBiomeName(rewardPopup.biome)}</p>
-              <div className="reward-list">
-                {formatRewards(rewardPopup.rewards)}
-              </div>
-              <button className="btn-primary" onClick={() => setRewardPopup(null)}>Collect</button>
+  return (
+    <div className={viewClass}>
+      {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-explore" onComplete={completeTutorial} />}
+      {rewardPopup?.show && (
+        <div className="reward-popup-overlay" onClick={() => setRewardPopup(null)}>
+          <div className="reward-popup" onClick={e => e.stopPropagation()}>
+            <h3>🎉 Expedition Complete!</h3>
+            <p className="reward-biome">{getBiomeName(rewardPopup.biome)}</p>
+            <div className="reward-list">
+              {formatRewards(rewardPopup.rewards)}
             </div>
-          </div>
-        )}
-
-        <div className="biome-detail-hero">
-          <img
-            src={`/assets/Explore & Biomes/${selected.imagePrefix}_Landscape.avif`}
-            alt={selected.name}
-            className="biome-detail-background"
-            loading="eager"
-            decoding="async"
-          />
-          {dispatchedCompanions.map((companion, index) => (
-            <div key={companion.uuid} className="dispatched-companion" style={{ left: `${20 + index * 25}%` }}>
-              <img
-                src={companionImage(companion.species)}
-                alt={companion.species}
-                className="dispatched-companion-image"
-              />
-              <span className="dispatched-companion-name">{companion.name || companion.species}</span>
-            </div>
-          ))}
-          <button className="back-btn" onClick={handleBack}>← Back</button>
-          <div className="biome-detail-title">
-            <h1>{selected.name}</h1>
-            <p>{selected.description}</p>
-            <p className="biome-party-count">{mapCount} / {MAX_PARTIES_PER_MAP} parties</p>
-            <div className="biome-rewards">
-              <h4>Possible Rewards</h4>
-              <div className="rewards-list">
-                {selected.rewards.map((reward, i) => {
-                  const icon = getRewardIcon(reward);
-                  const emoji = getRewardEmoji(reward);
-                  return (
-                    <span key={i} className="reward-tag">
-                      {icon && <img className="reward-icon" src={icon} alt="" />}
-                      {emoji && <span className="reward-emoji">{emoji}</span>}
-                      {reward}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
+            <button className="btn-primary" onClick={() => setRewardPopup(null)}>Collect</button>
           </div>
         </div>
+      )}
+      <h1>{embedded ? 'Expeditions' : 'Explore'}</h1>
+      <p className="expeditions-lead">Adult parties only · max {MAX_PARTY_SIZE} companions · {MAX_PARTIES_PER_MAP} parties per map</p>
+      {dispatchMsg && <div className="game-message">{dispatchMsg}</div>}
 
-        {dispatchMsg && <div className="game-message">{dispatchMsg}</div>}
-
-        <div className="biome-detail-content">
-          {selected.in_phase1 || (biomeProgress[selected.zone_id]?.unlocked ?? false) ? (
-            <div className="dispatch-panel">
+      {selected && (
+        <div className="dispatch-panel" data-dispatch-panel="">
+          <div className="dispatch-panel-top">
+            <div>
               <h3>Dispatch Expedition</h3>
+              <p className="dispatch-biome-summary">
+                <strong>{selected.name}</strong>
+                {' · '}
+                {mapCount} / {MAX_PARTIES_PER_MAP} parties
+              </p>
+              <p className="dispatch-biome-desc">{selected.description}</p>
+            </div>
+            <button type="button" className="btn-secondary dispatch-close-btn" onClick={handleBack}>
+              Close
+            </button>
+          </div>
+          <div className="biome-rewards">
+            <h4>Possible Rewards</h4>
+            <div className="rewards-list">
+              {selected.rewards.map((reward, i) => {
+                const icon = getRewardIcon(reward);
+                const emoji = getRewardEmoji(reward);
+                return (
+                  <span key={i} className="reward-tag">
+                    {icon && <img className="reward-icon" src={icon} alt="" />}
+                    {emoji && <span className="reward-emoji">{emoji}</span>}
+                    {reward}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+          {selectedUnlocked ? (
+            <>
               <p className="dispatch-party-limit">
                 Active parties on this map: {mapCount} / {MAX_PARTIES_PER_MAP}
               </p>
@@ -521,7 +503,7 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
               >
                 {loading ? 'Dispatching...' : selectedMapFull ? 'Map at 2 / 2 parties' : `Dispatch ${selectedCompanions.length} Companion${selectedCompanions.length !== 1 ? 's' : ''}`}
               </button>
-            </div>
+            </>
           ) : (
             <div className="locked-panel">
               <h3>🔒 Locked</h3>
@@ -596,15 +578,8 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
             </div>
           )}
         </div>
-      </div>
-    );
-  }
+      )}
 
-  return (
-    <div className={viewClass}>
-      {showTutorial && <TutorialOverlay steps={TUTORIAL_STEPS} storageKey="tutorial-explore" onComplete={completeTutorial} />}
-      <h1>{embedded ? 'Expeditions' : 'Explore'}</h1>
-      <p className="expeditions-lead">Adult parties only · max {MAX_PARTY_SIZE} companions · {MAX_PARTIES_PER_MAP} parties per map</p>
       <div className="biome-grid">
         {BIOMES.map(biome => {
           const activeCount = activeCountFor(biome.zone_id);
@@ -615,7 +590,7 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
             <div
               key={biome.zone_id}
               className={`biome-card ${!isUnlocked ? 'locked' : ''} ${selectedBiome === biome.zone_id ? 'selected' : ''} ${mapFull ? 'parties-full' : ''}`}
-              onClick={() => isUnlocked && handleBiomeClick(biome.zone_id)}
+              onClick={() => handleBiomeClick(biome.zone_id)}
             >
               <div className="biome-image-container">
                 <img

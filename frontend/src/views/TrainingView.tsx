@@ -209,22 +209,8 @@ export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) 
 
       {!result && (
         <>
-          {!playing && (
-            <div className="minigame-grid">
-              {games.map(game => (
-                <div key={game.id} className={`minigame-card ${selectedGame?.id === game.id ? 'selected' : ''}`} onClick={() => { setSelectedGame(game); setSubmitError(null); }}>
-                  <span className="minigame-icon">{game.icon}</span>
-                  <h3>{game.name}</h3>
-                  <span className="difficulty">{game.difficulty}</span>
-                  {(cooldowns[game.id] ?? 0) > 0 && (
-                    <span className="minigame-cooldown">Cooldown {cooldowns[game.id]}s</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
           {selectedGame && (
-            <div className="minigame-detail">
+            <div className="minigame-detail" data-training-detail="">
               <h3>{selectedGame.name}</h3>
               {playing ? (
                 <>
@@ -250,6 +236,20 @@ export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) 
                   {selectedOnCooldown ? `On Cooldown (${selectedCooldown}s)` : training ? 'Starting...' : 'Start Training'}
                 </button>
               )}
+            </div>
+          )}
+          {!playing && (
+            <div className="minigame-grid">
+              {games.map(game => (
+                <div key={game.id} className={`minigame-card ${selectedGame?.id === game.id ? 'selected' : ''}`} onClick={() => { setSelectedGame(game); setSubmitError(null); }}>
+                  <span className="minigame-icon">{game.icon}</span>
+                  <h3>{game.name}</h3>
+                  <span className="difficulty">{game.difficulty}</span>
+                  {(cooldowns[game.id] ?? 0) > 0 && (
+                    <span className="minigame-cooldown">Cooldown {cooldowns[game.id]}s</span>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </>
