@@ -81,6 +81,9 @@ async def create_user(
     )
     db.add(ledger)
 
+    from app.services.incubator_service import ensure_starter_incubator
+    await ensure_starter_incubator(db, user.id, commit=False)
+
     await db.commit()
     await db.refresh(user)
     return user

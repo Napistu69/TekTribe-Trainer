@@ -1,4 +1,5 @@
 """Companion service — creates and manages companion entities."""
+import secrets
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -8,16 +9,49 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import AsyncSessionLocal
 from app.models import Companion, Egg, CareState
 from app.services import genetics_service
+from app.services.egg_service import CREATURES, RARITY_ORDER
+from app.services.incubator_service import (
+    hatch_remaining_seconds,
+    is_hatch_ready,
+    release_incubator_for_egg,
+)
+
+
+class IncubationNotReady(ValueError):
+    """Raised when hatch is requested before hatch_ready_at."""
+
+    def __init__(self, remaining_seconds: int):
+        self.remaining_seconds = remaining_seconds
+        super().__init__(f"Egg is still incubating ({remaining_seconds}s remaining)")
+
+
+def _upgrade_egg_rarity(egg: Egg) -> None:
+    """Step the egg up one rarity tier and pick a matching species."""
+    current = (egg.rarity or "common").lower()
+    if current not in RARITY_ORDER:
+        return
+    idx = RARITY_ORDER.index(current)
+    if idx >= len(RARITY_ORDER) - 1:
+        return
+    next_rarity = RARITY_ORDER[idx + 1]
+    pool = [c for c in CREATURES if c["rarity"] == next_rarity]
+    if not pool:
+        return
+    selected = secrets.choice(pool)
+    egg.rarity = selected["rarity"]
+    egg.species = selected["creature_id"]
 
 
 async def hatch_egg(db: AsyncSession, user_id: str, egg_uuid: str) -> Optional[Companion]:
     """Hatch an egg into a companion.
     
+    - Requires an assigned incubator whose hatch_ready_at has elapsed
+    - Applies stored imprint bonus and rarity upgrade chance
     - Converts egg to companion
     - Initializes all fields from species template
     - Generates hidden genetic potential (server-side only)
     - Sets personality, color regions, base stats
-    - Marks egg as hatched
+    - Marks egg as hatched and frees the incubator
     """
     # Fetch the egg
     result = await db.execute(
@@ -29,8 +63,18 @@ async def hatch_egg(db: AsyncSession, user_id: str, egg_uuid: str) -> Optional[C
         raise ValueError("Egg not found")
     if egg.hatched:
         raise ValueError("Egg already hatched")
-    
+    if not egg.incubator_uuid:
+        raise ValueError("Egg must be incubated before hatching")
+    if not is_hatch_ready(egg):
+        raise IncubationNotReady(hatch_remaining_seconds(egg))
+
+    upgrade_chance = float(egg.applied_rarity_upgrade_chance or 0.0)
+    if upgrade_chance > 0 and secrets.randbelow(10000) < int(upgrade_chance * 10000):
+        _upgrade_egg_rarity(egg)
+
     species = egg.species
+    imprint_bonus = float(egg.applied_imprint_bonus or 0.0)
+    starting_imprint = min(100, max(0, int(round(imprint_bonus * 100))))
     
     # Generate companion data
     base_stats = genetics_service.generate_base_stats(species)
@@ -57,7 +101,7 @@ async def hatch_egg(db: AsyncSession, user_id: str, egg_uuid: str) -> Optional[C
         personality_type=personality_type,
         personality_traits=personality_traits,
         behavioral_quirks=behavioral_quirks,
-        imprint_level=0,
+        imprint_level=starting_imprint,
         care_streak=0,
         parent_a_uuid=None,
         parent_b_uuid=None,
@@ -81,10 +125,11 @@ async def hatch_egg(db: AsyncSession, user_id: str, egg_uuid: str) -> Optional[C
     )
     db.add(care_state)
     
-    # Mark egg as hatched
+    # Mark egg as hatched and free the incubator
     egg.hatched = True
     egg.hatched_at = datetime.now(timezone.utc)
     egg.hatched_companion_uuid = companion.uuid
+    await release_incubator_for_egg(db, egg, commit=False)
     
     await db.commit()
     await db.refresh(companion)

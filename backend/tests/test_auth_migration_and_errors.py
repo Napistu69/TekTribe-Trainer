@@ -13,8 +13,10 @@ from app.core.database import get_db
 from app.main import app, global_exception_handler
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "d4e8a1c7b3f2"
-PARENT_REVISION = "c8e1f4a2b6d0"
+HEAD_REVISION = "e7f2a9c4d1b8"
+PARENT_REVISION = "d4e8a1c7b3f2"
+TOOL_TIER_REVISION = "d4e8a1c7b3f2"
+TOOL_TIER_PARENT = "c8e1f4a2b6d0"
 PASSPORT_REVISION = "c8e1f4a2b6d0"
 PASSPORT_PARENT = "b7c1d2e3f4a5"
 ALLOWED_ORIGIN = "https://tektribe-trainer.pages.dev"
@@ -77,14 +79,24 @@ def test_alembic_has_single_head_widening_passport_id():
     upgrade_source = inspect.getsource(revision.module.upgrade)
     downgrade_source = inspect.getsource(revision.module.downgrade)
 
-    assert "op.add_column(" in upgrade_source
-    assert '"users"' in upgrade_source
-    assert '"equipped_tool_tier"' in upgrade_source
-    assert "sa.String(length=32)" in upgrade_source
-    assert "nullable=True" in upgrade_source
-    assert "op.drop_column(" in downgrade_source
-    assert '"equipped_tool_tier"' in downgrade_source
+    assert "user_incubators" in upgrade_source
+    assert "hatch_ready_at" in upgrade_source
+    assert "hearth_permanent" in source
+    assert "op.drop_table(" in downgrade_source
+    assert '"user_incubators"' in downgrade_source
     assert revision.module.down_revision == PARENT_REVISION
+
+    tool_tier = script.get_revision(TOOL_TIER_REVISION)
+    assert tool_tier.down_revision == TOOL_TIER_PARENT
+    tool_upgrade = inspect.getsource(tool_tier.module.upgrade)
+    tool_downgrade = inspect.getsource(tool_tier.module.downgrade)
+    assert "op.add_column(" in tool_upgrade
+    assert '"users"' in tool_upgrade
+    assert '"equipped_tool_tier"' in tool_upgrade
+    assert "sa.String(length=32)" in tool_upgrade
+    assert "nullable=True" in tool_upgrade
+    assert "op.drop_column(" in tool_downgrade
+    assert '"equipped_tool_tier"' in tool_downgrade
 
     passport = script.get_revision(PASSPORT_REVISION)
     assert passport.down_revision == PASSPORT_PARENT

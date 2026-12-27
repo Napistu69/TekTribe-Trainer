@@ -46,6 +46,33 @@ const RARITY_COLORS: Record<string, string> = {
   epic: '#E08A2E',
 };
 
+interface IncubatorOffer {
+  incubator_type: string;
+  name: string;
+  description: string;
+  purchasable: boolean;
+  cost: number;
+  currency: string | null;
+  uses_total: number | null;
+  is_permanent: boolean;
+  speed_multiplier: number;
+  imprint_bonus: number;
+  rarity_upgrade_chance: number;
+  max_owned: number | null;
+}
+
+const CURRENCY_ICONS: Record<string, string> = {
+  dust: '/assets/Currency & Resource/ELE_Dust_20.png',
+  shard: '/assets/Currency & Resource/ELE_Shard_20.png',
+  cuboid: '/assets/Currency & Resource/ELE_Cuboid_20.png',
+};
+
+const CURRENCY_LABELS: Record<string, string> = {
+  dust: 'Dust',
+  shard: 'Shards',
+  cuboid: 'Cuboids',
+};
+
 interface EconomyViewProps {
   companionUuid?: string;
 }
@@ -55,10 +82,13 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
   const [eggOfferings, setEggOfferings] = useState<EggOffering[]>([]);
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [tab, setTab] = useState<'shop' | 'eggs' | 'history'>('shop');
+  const [tab, setTab] = useState<'shop' | 'eggs' | 'incubators' | 'history'>('shop');
+  const [incubatorOffers, setIncubatorOffers] = useState<IncubatorOffer[]>([]);
+  const [ownedCounts, setOwnedCounts] = useState<Record<string, number>>({});
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const dust = useEconomyStore((s) => s.dust);
   const shard = useEconomyStore((s) => s.shard);
+  const cuboid = useEconomyStore((s) => s.cuboid);
   const setBalance = useEconomyStore((s) => s.setBalance);
   const mountedRef = useRef(true);
 
@@ -93,8 +123,37 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
         console.error('Failed to fetch egg offerings:', err);
       }
     };
+    const fetchIncubatorCatalog = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators/catalog`);
+        if (response.ok) {
+          const data = await response.json();
+          if (mountedRef.current) {
+            setIncubatorOffers((Array.isArray(data.incubators) ? data.incubators : []).filter((item: IncubatorOffer) => item.purchasable));
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch incubator catalog:', err);
+      }
+    };
+    const fetchOwnedIncubators = async () => {
+      if (!sessionToken) return;
+      try {
+        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (mountedRef.current) setOwnedCounts(data.owned_counts || {});
+        }
+      } catch (err) {
+        console.error('Failed to fetch owned incubators:', err);
+      }
+    };
     fetchShopItems();
     fetchEggOfferings();
+    fetchIncubatorCatalog();
+    fetchOwnedIncubators();
   }, [sessionToken]);
 
   useEffect(() => {
@@ -184,6 +243,56 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
     }
   };
 
+  const handleIncubatorPurchase = async (incubatorType: string) => {
+    if (!sessionToken) return;
+    setPurchasing(incubatorType);
+    setMessage(null);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators/purchase`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ incubator_type: incubatorType }),
+      });
+      if (response.ok) {
+        const result = await response.json();
+        setMessage(`Purchased ${result.name || 'incubator'}!`);
+        const [balanceRes, ownedRes] = await Promise.all([
+          fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+            headers: { Authorization: `Bearer ${sessionToken}` },
+          }),
+          fetch(`${import.meta.env.VITE_API_URL}/api/incubators`, {
+            headers: { Authorization: `Bearer ${sessionToken}` },
+          }),
+        ]);
+        if (balanceRes.ok) {
+          const balanceData = await balanceRes.json();
+          if (mountedRef.current) setBalance(balanceData);
+        }
+        if (ownedRes.ok) {
+          const ownedData = await ownedRes.json();
+          if (mountedRef.current) setOwnedCounts(ownedData.owned_counts || {});
+        }
+      } else {
+        const err = await response.json();
+        setMessage(typeof err.detail === 'string' ? err.detail : 'Purchase failed');
+      }
+    } catch (err) {
+      setMessage('Network error');
+    } finally {
+      if (mountedRef.current) setPurchasing(null);
+    }
+  };
+
+  const balanceFor = (currency: string | null) => {
+    if (currency === 'dust') return dust;
+    if (currency === 'shard') return shard;
+    if (currency === 'cuboid') return cuboid;
+    return 0;
+  };
+
   return (
     <div className="economy-view">
       <div className="economy-header">
@@ -194,12 +303,16 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
           <span className="balance-separator">|</span>
           <img className="balance-icon" src="/assets/Currency & Resource/ELE_Shard_20.png" alt="" />
           <span className="balance-amount">{shard.toLocaleString()}</span>
+          <span className="balance-separator">|</span>
+          <img className="balance-icon" src="/assets/Currency & Resource/ELE_Cuboid_20.png" alt="" />
+          <span className="balance-amount">{cuboid.toLocaleString()}</span>
         </div>
       </div>
       
       <div className="economy-tabs">
         <button className={`economy-tab ${tab === 'shop' ? 'active' : ''}`} onClick={() => setTab('shop')}>Shop</button>
         <button className={`economy-tab ${tab === 'eggs' ? 'active' : ''}`} onClick={() => setTab('eggs')}>Eggs</button>
+        <button className={`economy-tab ${tab === 'incubators' ? 'active' : ''}`} data-incubators-tab="" onClick={() => setTab('incubators')}>Incubators</button>
         <button className={`economy-tab ${tab === 'history' ? 'active' : ''}`} onClick={() => setTab('history')}>History</button>
       </div>
 
@@ -257,6 +370,51 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {tab === 'incubators' && (
+        <div className="shop-grid" data-incubator-shop="">
+          {incubatorOffers.map((item) => {
+            const owned = ownedCounts[item.incubator_type] || 0;
+            const atCap = item.max_owned != null && owned >= item.max_owned;
+            const currency = item.currency || 'dust';
+            return (
+              <div key={item.incubator_type} className="shop-card incubator-shop-card">
+                <div className="shop-card-info">
+                  <span className="item-name">{item.name}</span>
+                  <span className="item-description">{item.description}</span>
+                  <span className="item-description">
+                    {item.is_permanent ? 'Permanent' : 'Disposable'}
+                    {' · '}
+                    {item.is_permanent || item.uses_total == null ? 'Unlimited uses' : `${item.uses_total} use${item.uses_total === 1 ? '' : 's'}`}
+                    {' · '}
+                    {item.speed_multiplier.toFixed(2)}x speed
+                  </span>
+                  <span className="item-description">
+                    {item.imprint_bonus > 0 ? `+${Math.round(item.imprint_bonus * 100)}% starting Imprint` : 'Baseline Imprint'}
+                    {item.rarity_upgrade_chance > 0 ? ` · +${Math.round(item.rarity_upgrade_chance * 100)}% rarity tier-up` : ''}
+                  </span>
+                  {item.max_owned != null && (
+                    <span className="incubator-cap-badge">{owned} / {item.max_owned} owned</span>
+                  )}
+                </div>
+                <div className="shop-card-purchase">
+                  <span className="item-cost incubator-currency-badge">
+                    <img className="cost-icon" src={CURRENCY_ICONS[currency]} alt="" />
+                    {item.cost} {CURRENCY_LABELS[currency] || currency}
+                  </span>
+                  <button
+                    className="btn-buy"
+                    onClick={() => handleIncubatorPurchase(item.incubator_type)}
+                    disabled={atCap || balanceFor(item.currency) < item.cost || purchasing === item.incubator_type}
+                  >
+                    {atCap ? 'Owned' : purchasing === item.incubator_type ? '...' : 'Buy'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 

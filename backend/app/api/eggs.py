@@ -1,13 +1,12 @@
 """Egg API router — REST endpoints for egg management."""
-from datetime import datetime, timezone
-from typing import Optional
-
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.schemas import EggResponse, EggDetailResponse, CompanionResponse
-from app.services import session_service, egg_service, companion_service
+from app.schemas import EggResponse, EggDetailResponse, CompanionResponse, EggIncubateRequest
+from app.services import session_service, egg_service, companion_service, incubator_service
+from app.services.companion_service import IncubationNotReady
+from app.services.incubator_service import IncubatorError
 
 router = APIRouter(prefix="/eggs", tags=["eggs"])
 
@@ -60,17 +59,7 @@ async def pull_egg(
     # Pull the egg
     egg = await egg_service.pull_egg(db, user_id, source="standard")
     
-    return EggResponse(
-        uuid=str(egg.uuid),
-        user_id=egg.user_id,
-        species=egg.species,
-        rarity=egg.rarity,
-        source=egg.source,
-        pulled_at=egg.pulled_at.isoformat(),
-        hatched=egg.hatched,
-        temperature=egg.temperature,
-        stability=egg.stability,
-    )
+    return EggResponse(**incubator_service.serialize_egg(egg))
 
 
 @router.get("", response_model=list[EggResponse])
@@ -88,20 +77,7 @@ async def list_eggs(
     )
     eggs = result.scalars().all()
     
-    return [
-        EggResponse(
-            uuid=str(e.uuid),
-            user_id=e.user_id,
-            species=e.species,
-            rarity=e.rarity,
-            source=e.source,
-            pulled_at=e.pulled_at.isoformat(),
-            hatched=e.hatched,
-            temperature=e.temperature,
-            stability=e.stability,
-        )
-        for e in eggs
-    ]
+    return [EggResponse(**incubator_service.serialize_egg(e)) for e in eggs]
 
 
 @router.get("/{egg_uuid}", response_model=EggDetailResponse)
@@ -122,18 +98,7 @@ async def get_egg(
     if not egg:
         raise HTTPException(status_code=404, detail="Egg not found")
     
-    return EggDetailResponse(
-        uuid=str(egg.uuid),
-        user_id=egg.user_id,
-        species=egg.species,
-        rarity=egg.rarity,
-        source=egg.source,
-        pulled_at=egg.pulled_at.isoformat(),
-        hatched=egg.hatched,
-        incubation_started_at=egg.incubation_started_at.isoformat() if egg.incubation_started_at else None,
-        temperature=egg.temperature,
-        stability=egg.stability,
-    )
+    return EggDetailResponse(**incubator_service.serialize_egg(egg))
 
 
 @router.post("/{egg_uuid}/release")
@@ -156,27 +121,26 @@ async def release_egg(
 @router.post("/{egg_uuid}/incubate")
 async def start_incubation(
     egg_uuid: str,
+    request: EggIncubateRequest,
     authorization: str = Header(None, alias="Authorization"),
     db: AsyncSession = Depends(get_db),
 ):
-    """Start incubation for an egg."""
+    """Start incubation for an egg using an owned idle incubator."""
     user_id = await get_current_user_id(authorization)
-    
-    from sqlalchemy import select
-    from app.models import Egg
-    result = await db.execute(
-        select(Egg).where(Egg.user_id == user_id, Egg.uuid == parse_uuid(egg_uuid))
-    )
-    egg = result.scalar_one_or_none()
-    if not egg:
-        raise HTTPException(status_code=404, detail="Egg not found")
-    if egg.hatched:
-        raise HTTPException(status_code=409, detail="Egg already hatched")
-    
-    egg.incubation_started_at = datetime.now(timezone.utc)
-    await db.commit()
-    
-    return {"status": "incubation_started", "egg_uuid": str(egg.uuid)}
+    try:
+        egg = await incubator_service.start_incubation(
+            db,
+            user_id,
+            parse_uuid(egg_uuid),
+            parse_uuid(request.incubator_uuid),
+        )
+    except IncubatorError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
+
+    payload = incubator_service.serialize_egg(egg)
+    payload["status"] = "incubation_started"
+    payload["egg_uuid"] = str(egg.uuid)
+    return payload
 
 
 @router.post("/{egg_uuid}/hatch", response_model=CompanionResponse)
@@ -185,11 +149,19 @@ async def hatch_egg(
     authorization: str = Header(None, alias="Authorization"),
     db: AsyncSession = Depends(get_db),
 ):
-    """Hatch an egg into a companion."""
+    """Hatch an egg into a companion after incubation completes."""
     user_id = await get_current_user_id(authorization)
     
     try:
         companion = await companion_service.hatch_egg(db, user_id, parse_uuid(egg_uuid))
+    except IncubationNotReady as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": str(exc),
+                "remaining_seconds": exc.remaining_seconds,
+            },
+        )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     
