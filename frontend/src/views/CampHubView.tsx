@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { resetAppContentScroll } from '../lib/scrollAppContent';
 import { SegmentedTabs } from '../components/layout/SegmentedTabs';
 import {
   CAMP_TABS,
@@ -22,6 +23,14 @@ export function CampHubView() {
   const location = useLocation();
   const navigate = useNavigate();
   const tab = resolveHubTab<CampTab>(location.search, CAMP_TABS, 'roster');
+
+  useEffect(() => {
+    if (tab === 'expeditions') {
+      document.querySelector('.app-content')?.scrollTo({ top: 0 });
+      window.scrollTo?.(0, 0);
+      resetAppContentScroll();
+    }
+  }, [tab, location.pathname, location.search]);
 
   return (
     <div className="hub-view camp-hub">

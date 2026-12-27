@@ -50,6 +50,8 @@ describe('five-pillar navigation', () => {
     expect(isPillarActive('hatchery', '/nursery')).toBe(true);
     expect(isPillarActive('camp', '/camp')).toBe(true);
     expect(isPillarActive('camp', '/training')).toBe(true);
+    expect(isPillarActive('camp', '/camp/expeditions/void_center')).toBe(true);
+    expect(isPillarActive('hatchery', '/camp/expeditions/void_center')).toBe(false);
     expect(isPillarActive('shop', '/economy')).toBe(true);
     expect(isPillarActive('shop', '/forge')).toBe(true);
     expect(isPillarActive('map', '/world')).toBe(false);
@@ -115,14 +117,21 @@ describe('legacy route redirects', () => {
 describe('ExploreView module', () => {
   it('keeps ExploreView available as the Camp Expeditions tab', () => {
     const explore = readSrc('views/ExploreView.tsx');
+    const catalog = readSrc('lib/expeditionCatalog.ts');
+    const hook = readSrc('hooks/useExpeditions.ts');
+    const biome = readSrc('views/BiomeExpeditionView.tsx');
     expect(explore).toContain('export function ExploreView');
-    expect(explore).toContain('total_dust_gained');
-    expect(explore).toContain('total_shards_gained');
-    expect(explore).toContain('total_cuboids_gained');
-    expect(explore).toContain('eggs_gained');
-    expect(explore).toContain('companion_results');
-    expect(explore).toContain('maturation_progress');
+    expect(catalog).toContain('total_dust_gained');
+    expect(catalog).toContain('total_shards_gained');
+    expect(catalog).toContain('total_cuboids_gained');
+    expect(catalog).toContain('eggs_gained');
+    expect(catalog).toContain('companion_results');
+    expect(hook).toContain('/api/expeditions/dispatch');
+    expect(hook).toContain('/collect');
+    expect(hook).toContain('/cancel');
+    expect(hook).toContain('maturation_progress');
     expect(explore).toContain('/ 2');
+    expect(biome).toContain('MAX_PARTIES_PER_MAP');
   });
 });
 

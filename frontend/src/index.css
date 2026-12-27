@@ -1767,6 +1767,15 @@ body::before {
   .biome-grid {
     grid-template-columns: repeat(3, 1fr);
   }
+
+  .biome-detail-view {
+    padding: 1rem 1rem 2rem;
+  }
+
+  .biome-detail-hero {
+    min-height: 260px;
+    max-height: 340px;
+  }
 }
 
 .biome-card {
@@ -1816,7 +1825,7 @@ body::before {
 }
 
 .biome-card.locked {
-  cursor: not-allowed;
+  cursor: pointer;
 }
 
 .biome-info h3 {
@@ -1905,16 +1914,28 @@ body::before {
 
 /* Biome Detail View */
 .biome-detail-view {
-  padding: 1rem;
+  padding: 0.75rem 0.75rem 5.5rem;
 }
 
 .biome-detail-hero {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
+  min-height: 196px;
+  max-height: 360px;
   border-radius: 16px;
   overflow: hidden;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1rem;
+  background: var(--color-bg-primary);
+}
+
+.biome-detail-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.12) 42%, rgba(0, 0, 0, 0.78) 100%);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .biome-detail-background {
@@ -1943,16 +1964,17 @@ body::before {
 
 .back-btn {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
-  padding: 0.5rem 1rem;
-  background: rgba(0, 0, 0, 0.6);
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.45rem 0.85rem;
+  background: rgba(0, 0, 0, 0.62);
   border: 1px solid var(--color-border);
   border-radius: 8px;
   color: var(--color-text);
   cursor: pointer;
   transition: all 0.2s;
   z-index: 10;
+  font-weight: 600;
 }
 
 .back-btn:hover {
@@ -1962,28 +1984,43 @@ body::before {
 
 .biome-detail-title {
   position: absolute;
-  bottom: 1rem;
-  left: 1rem;
+  right: 0.85rem;
+  bottom: 0.85rem;
+  left: 0.85rem;
   color: var(--color-text);
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
   z-index: 10;
 }
 
 .biome-detail-title h1 {
-  font-size: 2rem;
-  margin-bottom: 0.25rem;
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  margin-bottom: 0.2rem;
   color: var(--color-cyan);
 }
 
 .biome-detail-title p {
-  font-size: 1rem;
-  opacity: 0.9;
+  font-size: 0.92rem;
+  opacity: 0.95;
+  max-width: 46rem;
+}
+
+.biome-detail-title .biome-party-count {
+  margin-top: 0.3rem;
+  font-weight: 700;
+  color: var(--color-gold, #d4a017);
 }
 
 .biome-detail-content {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1rem;
+}
+
+.biome-rewards-locked {
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  padding: 1rem;
 }
 
 .locked-panel {
@@ -2184,40 +2221,24 @@ body::before {
   z-index: 5;
 }
 
-/* Biome Detail Hero */
-.biome-detail-view {
-  padding: 0;
-}
-
-.biome-detail-hero {
-  position: relative;
-  width: 100%;
-  height: 250px;
-  overflow: hidden;
-}
-
-.biome-detail-background {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .dispatched-companion {
   position: absolute;
-  bottom: 20px;
+  bottom: 4.6rem;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.25rem;
   animation: gentle-bounce 2s ease-in-out infinite;
+  z-index: 4;
 }
 
 .dispatched-companion-image {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   object-fit: contain;
   border-radius: 8px;
   padding: 0.25rem;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
 }
 
 .dispatched-companion-name {
@@ -2228,8 +2249,8 @@ body::before {
   border-radius: 4px;
 }
 
-.biome-detail-content {
-  padding: 1rem;
+.biome-detail-view .game-message {
+  margin: 0 0 0.85rem;
 }
 
 /* Companion Selection Grid */
@@ -5381,6 +5402,47 @@ select {
   .shop-grid,
   .biome-grid {
     gap: 0.5rem;
+  }
+
+  .biome-detail-view {
+    padding: 0.55rem 0.55rem 5.5rem;
+  }
+
+  .biome-detail-hero {
+    border-radius: 12px;
+    min-height: 188px;
+    margin-bottom: 0.75rem;
+  }
+
+  .biome-detail-title p {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.82rem;
+  }
+
+  .dispatched-companion {
+    bottom: 4.1rem;
+  }
+
+  .dispatched-companion-image {
+    width: 44px;
+    height: 44px;
+  }
+
+  .duration-btn {
+    padding: 0.6rem 0.3rem;
+    font-size: 0.85rem;
+  }
+
+  .locked-panel,
+  .dispatch-panel,
+  .expeditions-panel,
+  .history-panel,
+  .biome-rewards-locked {
+    padding: 0.85rem;
+    border-radius: 12px;
   }
 
   .companion-collectible {
