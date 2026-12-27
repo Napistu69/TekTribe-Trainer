@@ -126,7 +126,7 @@ async def award_cuboids_in_session(
     amount: int,
     source: str,
 ) -> int:
-    """Add Cuboids on the caller's session without committing."""
+    """Add Tek (cuboid ledger) on the caller's session without committing."""
     result = await db.execute(
         select(CurrencyLedger)
         .where(CurrencyLedger.user_id == user_id)
@@ -151,7 +151,7 @@ async def award_cuboids_in_session(
 
 
 async def award_cuboids(user_id: str, amount: int, source: str) -> int:
-    """Award Cuboids to a user. Returns new balance."""
+    """Award Tek (cuboid ledger) to a user. Returns new balance."""
     async with AsyncSessionLocal() as session:
         balance = await award_cuboids_in_session(session, user_id, amount, source)
         await session.commit()
@@ -247,7 +247,7 @@ async def spend_cuboids(
     sink: str,
     session: Optional[AsyncSession] = None,
 ) -> tuple[bool, int]:
-    """Spend Cuboids. Returns (success, new_balance)."""
+    """Spend Tek (cuboid ledger). Returns (success, new_balance)."""
 
     async def _spend(active: AsyncSession, *, commit: bool) -> tuple[bool, int]:
         result = await active.execute(

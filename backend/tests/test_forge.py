@@ -35,7 +35,7 @@ EXPECTED_OPTIONS = [
     {
         "id": "shard_to_cuboid",
         "direction": "up",
-        "label": "Shard → Cuboid",
+        "label": "Shards → Tek",
         "input_currency": "shard",
         "input_amount": 100,
         "output_currency": "cuboid",
@@ -44,20 +44,11 @@ EXPECTED_OPTIONS = [
     {
         "id": "cuboid_to_shard",
         "direction": "down",
-        "label": "Cuboid → Shard",
+        "label": "Tek → Shards",
         "input_currency": "cuboid",
         "input_amount": 10,
         "output_currency": "shard",
         "output_amount": 100,
-    },
-    {
-        "id": "cuboid_to_ele",
-        "direction": "up",
-        "label": "Cuboid → $ELE",
-        "input_currency": "cuboid",
-        "input_amount": 10,
-        "output_currency": "ele",
-        "output_amount": 1,
     },
 ]
 
@@ -138,23 +129,26 @@ async def _client():
 
 
 @pytest.mark.asyncio
-async def test_forge_options_return_five_symmetrical_rates(schema_ready):
+async def test_forge_options_return_four_active_rates_without_ele(schema_ready):
     async with await _client() as client:
         response = await client.get("/api/forge/options")
 
     assert response.status_code == 200, response.text
     body = response.json()
     assert body == EXPECTED_OPTIONS
+    assert len(body) == 4
+    assert all(item["id"] != "cuboid_to_ele" for item in body)
+    assert all(item["input_currency"] != "ele" and item["output_currency"] != "ele" for item in body)
     assert (body[0]["input_amount"], body[0]["output_amount"]) == (100, 10)
     assert body[0]["input_currency"] == "dust" and body[0]["output_currency"] == "shard"
     assert (body[1]["input_amount"], body[1]["output_amount"]) == (10, 100)
     assert body[1]["input_currency"] == "shard" and body[1]["output_currency"] == "dust"
     assert (body[2]["input_amount"], body[2]["output_amount"]) == (100, 10)
     assert body[2]["input_currency"] == "shard" and body[2]["output_currency"] == "cuboid"
+    assert body[2]["label"] == "Shards → Tek"
     assert (body[3]["input_amount"], body[3]["output_amount"]) == (10, 100)
     assert body[3]["input_currency"] == "cuboid" and body[3]["output_currency"] == "shard"
-    assert (body[4]["input_amount"], body[4]["output_amount"]) == (10, 1)
-    assert body[4]["input_currency"] == "cuboid" and body[4]["output_currency"] == "ele"
+    assert body[3]["label"] == "Tek → Shards"
 
 
 @pytest.mark.asyncio
@@ -217,20 +211,6 @@ async def test_forge_options_return_five_symmetrical_rates(schema_ready):
             {"dust": 0, "shard": 403, "cuboid": 0, "ele": 0},
             "unrefine",
         ),
-        (
-            "cuboid_to_ele",
-            1,
-            {"dust": 0, "shard": 0, "cuboid": 10, "ele": 2},
-            {"dust": 0, "shard": 0, "cuboid": 0, "ele": 3},
-            "refine",
-        ),
-        (
-            "cuboid_to_ele",
-            5,
-            {"dust": 0, "shard": 0, "cuboid": 60, "ele": 0},
-            {"dust": 0, "shard": 0, "cuboid": 10, "ele": 5},
-            "refine",
-        ),
     ],
 )
 async def test_refine_updates_balances_and_persists_transaction_log(
@@ -284,7 +264,6 @@ async def test_refine_updates_balances_and_persists_transaction_log(
         ("shard_to_dust", 1),
         ("shard_to_cuboid", 1),
         ("cuboid_to_shard", 3),
-        ("cuboid_to_ele", 1),
     ],
 )
 async def test_insufficient_balance_does_not_mutate_ledger(
@@ -304,7 +283,32 @@ async def test_insufficient_balance_does_not_mutate_ledger(
         )
 
     assert response.status_code == 400, response.text
-    assert "Insufficient" in response.json()["detail"]
+    detail = response.json()["detail"]
+    assert "Insufficient" in detail
+    assert "cuboid" not in detail.lower()
+    assert "$ELE" not in detail
+
+    ledger = await _ledger(user.id)
+    assert ledger is not None
+    assert _balances(ledger) == start
+    assert ledger.transaction_log == []
+
+
+@pytest.mark.asyncio
+async def test_ele_conversion_is_disconnected_and_does_not_mutate_ledger(schema_ready):
+    start = {"dust": 0, "shard": 0, "cuboid": 60, "ele": 2}
+    user = await _create_user(**start)
+    headers = await _auth_headers(user.id)
+
+    async with await _client() as client:
+        response = await client.post(
+            "/api/forge/refine",
+            headers=headers,
+            json={"refinement_type": "cuboid_to_ele", "times": 1},
+        )
+
+    assert response.status_code == 400, response.text
+    assert response.json()["detail"] == "$ELE conversion is currently disconnected"
 
     ledger = await _ledger(user.id)
     assert ledger is not None

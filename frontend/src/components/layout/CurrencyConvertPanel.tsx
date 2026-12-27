@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuthStore } from '../../stores/authStore';
 import { useEconomyStore } from '../../stores/economyStore';
+import { currencyLabel, isDisconnectedCurrency } from '../../lib/currencyLabels';
 
 interface ForgeOption {
   id: string;
@@ -34,32 +35,31 @@ const CURRENCY_IMAGES: Record<string, string> = {
   dust: '/assets/Currency & Resource/ELE_Dust_20.png',
   shard: '/assets/Currency & Resource/ELE_Shard_20.png',
   cuboid: '/assets/Currency & Resource/ELE_Cuboid_20.png',
-  ele: '/assets/Currency & Resource/ELE_20.png',
 };
 
 const CONVERT_GROUPS: { title: string; optionIds: string[] }[] = [
-  { title: 'Dust ↔ Shard', optionIds: ['dust_to_shard', 'shard_to_dust'] },
-  { title: 'Shard ↔ Cuboid', optionIds: ['shard_to_cuboid', 'cuboid_to_shard'] },
-  { title: 'Cuboid → $ELE', optionIds: ['cuboid_to_ele'] },
+  { title: 'Dust ↔ Shards', optionIds: ['dust_to_shard', 'shard_to_dust'] },
+  { title: 'Shards ↔ Tek', optionIds: ['shard_to_cuboid', 'cuboid_to_shard'] },
 ];
 
 const MAX_TIMES = 100;
+
+function isActiveConversion(option: ForgeOption): boolean {
+  return (
+    option.id !== 'cuboid_to_ele'
+    && !isDisconnectedCurrency(option.input_currency)
+    && !isDisconnectedCurrency(option.output_currency)
+  );
+}
 
 function CurrencyMark({ currency }: { currency: string }) {
   return (
     <img
       src={CURRENCY_IMAGES[currency]}
-      alt={currency === 'ele' ? '$ELE' : currency}
+      alt={currencyLabel(currency)}
       className="currency-icon"
     />
   );
-}
-
-function currencyLabel(currency: string): string {
-  if (currency === 'ele') return '$ELE';
-  if (currency === 'shard') return 'Shards';
-  if (currency === 'cuboid') return 'Cuboids';
-  return 'Dust';
 }
 
 interface CurrencyConvertPanelProps {
@@ -97,7 +97,8 @@ export function CurrencyConvertPanel({ onConverted }: CurrencyConvertPanelProps)
           return;
         }
         const data = await response.json();
-        setOptions(Array.isArray(data) ? data : []);
+        const active = (Array.isArray(data) ? data : []).filter(isActiveConversion);
+        setOptions(active);
         setOptionsError(null);
       } catch {
         setOptionsError('Failed to load conversion options');
@@ -183,7 +184,7 @@ export function CurrencyConvertPanel({ onConverted }: CurrencyConvertPanelProps)
     <section className="wallet-convert" aria-labelledby="wallet-convert-title">
       <h3 id="wallet-convert-title" className="wallet-convert-title">Convert Currency</h3>
       <p className="wallet-convert-hint">
-        Dust and Shards convert both ways, Shards and Cuboids convert both ways, and Cuboids refine into $ELE.
+        Dust and Shards convert both ways, and Shards and Tek convert both ways.
       </p>
 
       {!sessionToken && (

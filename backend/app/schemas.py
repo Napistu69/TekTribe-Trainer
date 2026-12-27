@@ -211,7 +211,7 @@ class ForgeOptionResponse(BaseModel):
 
 class ForgeRefineRequest(BaseModel):
     """Request body for POST /forge/refine."""
-    refinement_type: str  # dust_to_shard, shard_to_dust, shard_to_cuboid, cuboid_to_shard, cuboid_to_ele
+    refinement_type: str  # dust_to_shard, shard_to_dust, shard_to_cuboid, cuboid_to_shard; cuboid_to_ele is disconnected
     times: int = Field(default=1, ge=1, le=100)
 
 

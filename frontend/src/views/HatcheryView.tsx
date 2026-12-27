@@ -60,7 +60,7 @@ const CURRENCY_ICONS: Record<string, string> = {
 const CURRENCY_LABELS: Record<string, string> = {
   dust: 'Dust',
   shard: 'Shards',
-  cuboid: 'Cuboids',
+  cuboid: 'Tek',
 };
 
 const EggViewer3D = lazy(() => import('../components/hatchery/EggViewer3D'));
