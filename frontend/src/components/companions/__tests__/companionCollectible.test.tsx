@@ -273,7 +273,7 @@ describe('camp and nursery wiring', () => {
     expect(camp).toContain('expandable');
     expect(camp).toContain('inHabitat=');
     expect(camp).toContain('onToggleHabitat');
-    expect(camp).toContain('companions={habitatCompanions}');
+    expect(camp).toContain('companions={roamingCompanions}');
     expect(camp).not.toContain('stats-panel');
     expect(camp).not.toContain('care-meters');
     expect(camp).not.toContain('companion-care-panel');

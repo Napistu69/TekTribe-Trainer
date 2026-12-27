@@ -55,6 +55,8 @@ describe('segmented hub tabs', () => {
     expect(resolveHubTab('', HATCHERY_TABS, 'incubator')).toBe('incubator');
     expect(resolveHubTab('?tab=nursery', HATCHERY_TABS, 'incubator')).toBe('nursery');
     expect(resolveHubTab('tab=training', CAMP_TABS, 'roster')).toBe('training');
+    expect(resolveHubTab('?tab=expeditions', CAMP_TABS, 'roster')).toBe('expeditions');
+    expect(CAMP_TABS).toEqual(['roster', 'training', 'expeditions']);
     expect(resolveHubTab('?tab=forge', SHOP_TABS, 'shop')).toBe('forge');
     expect(resolveHubTab('?tab=wallet', SHOP_TABS, 'shop')).toBe('wallet');
     expect(resolveHubTab('?tab=unknown', SHOP_TABS, 'shop')).toBe('shop');
@@ -64,6 +66,7 @@ describe('segmented hub tabs', () => {
     expect(hubTabPath('/hatchery', 'incubator', 'incubator')).toBe('/hatchery');
     expect(hubTabPath('/hatchery', 'nursery', 'incubator')).toBe('/hatchery?tab=nursery');
     expect(hubTabPath('/camp', 'training', 'roster')).toBe('/camp?tab=training');
+    expect(hubTabPath('/camp', 'expeditions', 'roster')).toBe('/camp?tab=expeditions');
     expect(hubTabPath('/economy', 'forge', 'shop')).toBe('/economy?tab=forge');
   });
 });
@@ -92,12 +95,27 @@ describe('legacy route redirects', () => {
     expect(campHub).toContain("lazy(() => import('./TrainingView'))");
     expect(campHub).toContain('<Suspense');
   });
+
+  it('adds Expeditions as the third Camp tab and lazy-loads the revived ExploreView', () => {
+    const campHub = readSrc('views/CampHubView.tsx');
+    expect(campHub).toContain("label: 'Expeditions'");
+    expect(campHub).toContain("lazy(() => import('./ExploreView'))");
+    expect(campHub).toContain("tab === 'expeditions'");
+    expect(campHub).toContain('<ExpeditionsView embedded />');
+  });
 });
 
 describe('ExploreView module', () => {
-  it('keeps ExploreView available for any remaining imports', () => {
+  it('keeps ExploreView available as the Camp Expeditions tab', () => {
     const explore = readSrc('views/ExploreView.tsx');
     expect(explore).toContain('export function ExploreView');
+    expect(explore).toContain('total_dust_gained');
+    expect(explore).toContain('total_shards_gained');
+    expect(explore).toContain('total_cuboids_gained');
+    expect(explore).toContain('eggs_gained');
+    expect(explore).toContain('companion_results');
+    expect(explore).toContain('maturation_progress');
+    expect(explore).toContain('/ 2');
   });
 });
 

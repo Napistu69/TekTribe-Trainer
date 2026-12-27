@@ -3,6 +3,7 @@ import {
   CAMP_HABITAT_STORAGE_KEY,
   defaultHabitatIds,
   filterHabitatCompanions,
+  filterRoamingHabitatCompanions,
   pruneHabitatIds,
   readSavedHabitatIds,
   resolveActiveCompanionUuid,
@@ -70,5 +71,14 @@ describe('camp habitat selection', () => {
     })).toEqual(['bastion']);
     expect(filterHabitatCompanions(roster, ['lumen', 'bastion']).map((item) => item.uuid)).toEqual(['lumen', 'bastion']);
     expect(filterHabitatCompanions(roster, [])).toEqual([]);
+  });
+
+  it('keeps companions away on expedition out of the 3D habitat roam', () => {
+    const habitat = [
+      { uuid: 'pip', species: 'dodo', current_state: 'resting' },
+      { uuid: 'lumen', species: 'parasaur', current_state: 'on_expedition' },
+      { uuid: 'bastion', species: 'ankylo', current_state: 'expedition' },
+    ];
+    expect(filterRoamingHabitatCompanions(habitat, ['pip', 'lumen', 'bastion']).map((item) => item.uuid)).toEqual(['pip']);
   });
 });

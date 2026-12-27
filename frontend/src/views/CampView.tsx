@@ -17,6 +17,7 @@ import type { CampCarePulse } from '../components/camp/campRoaming';
 import {
   CAMP_HABITAT_EMPTY_HINT,
   filterHabitatCompanions,
+  filterRoamingHabitatCompanions,
   readSavedHabitatIds,
   resolveActiveCompanionUuid,
   resolveHabitatIds,
@@ -461,13 +462,14 @@ export function CampView() {
   };
 
   const habitatCompanions = filterHabitatCompanions(companions, habitatIds ?? []);
+  const roamingCompanions = filterRoamingHabitatCompanions(companions, habitatIds ?? []);
   const habitatIdle = rosterReady && companions.length > 0 && habitatCompanions.length === 0;
 
   const sanctuaryViewport = (
     <section className="camp-roster-viewport" data-camp-viewport="roster" aria-label="Ember-Hearth Clearing">
       <Suspense fallback={<div className="camp-sanctuary-shell"><p className="camp-sanctuary-loading">Kindling the Ember-Hearth…</p></div>}>
         <CampSanctuary3D
-          companions={habitatCompanions}
+          companions={roamingCompanions}
           selectedUuid={selectedCompanion}
           activeSpecies={loadout.activeFieldCompanion}
           loading={!rosterReady}

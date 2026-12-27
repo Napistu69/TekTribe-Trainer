@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import AsyncSessionLocal
 from app.models import CareState, Companion
 
+EXPEDITION_STATES = {"on_expedition", "expedition"}
+
 # Care action effects
 CARE_ACTIONS = {
     "feed": {"hunger": 0.4, "imprint": 2},
@@ -62,6 +64,9 @@ async def perform_care_action(db: AsyncSession, user_id: str, companion_uuid: st
     if not companion:
         return {"success": False, "error": "Companion not found"}
 
+    if companion.current_state in EXPEDITION_STATES:
+        raise ValueError("Companion is currently on an expedition")
+
     # Get care state
     result = await db.execute(
         select(CareState).where(CareState.companion_uuid == companion_uuid)
@@ -111,6 +116,11 @@ async def perform_care_action(db: AsyncSession, user_id: str, companion_uuid: st
 
     care_state.last_updated = now
     await db.commit()
+
+    if imprint_given > 0:
+        from app.services.companion_service import update_life_stage
+        await update_life_stage(db, companion_uuid)
+        await db.refresh(companion)
 
     return {
         "success": True,

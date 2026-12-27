@@ -47,7 +47,7 @@ async def _create_companion(
     *,
     species: str = "raptor",
     current_state: str = "resting",
-    maturation_progress: float = 0.0,
+    maturation_progress: float = 1.0,
     health_status: float = 1.0,
 ) -> Companion:
     async with AsyncSessionLocal() as session:

@@ -176,6 +176,9 @@ async def test_expedition_system(db_session, test_user):
     """Test expedition dispatch and resolution."""
     egg = await pull_starter_egg(db_session, test_user.id)
     companion = await hatch_egg(db_session, test_user.id, egg.uuid)
+    companion.maturation_progress = 1.0
+    companion.life_stage = "adult"
+    await db_session.commit()
     
     expedition = await dispatch_expedition(
         db_session, test_user.id, [str(companion.uuid)], "verdant_hollow", "2h"
@@ -221,6 +224,9 @@ async def test_full_player_journey(db_session, test_user):
     
     companions = await get_companions(db_session, test_user.id)
     assert len(companions) == 1
+    companion.maturation_progress = 1.0
+    companion.life_stage = "adult"
+    await db_session.commit()
     
     expedition = await dispatch_expedition(
         db_session, test_user.id, [str(companion.uuid)], "verdant_hollow", "2h"

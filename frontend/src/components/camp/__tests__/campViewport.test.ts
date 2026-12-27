@@ -14,7 +14,8 @@ describe('lazy camp sanctuary viewport', () => {
     expect(camp).toContain("lazy(() => import('../components/camp/CampSanctuary3D'))");
     expect(camp).toContain('<Suspense');
     expect(camp).toContain('<CampSanctuary3D');
-    expect(camp).toContain('companions={habitatCompanions}');
+    expect(camp).toContain('companions={roamingCompanions}');
+    expect(camp).toContain('filterRoamingHabitatCompanions');
     expect(camp).toContain('onToggleHabitat');
     expect(camp).toContain('camp-habitat-bar');
     expect(camp).toContain('filterHabitatCompanions');
