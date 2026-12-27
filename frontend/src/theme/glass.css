@@ -400,6 +400,25 @@ textarea:focus {
 .hatchery-view .egg-card.selected {
   background: var(--select-bg);
   color: var(--text);
+  box-shadow: 0 0 0 2px var(--border-hot);
+}
+
+@media (max-width: 640px) {
+  .glass-panel,
+  .egg-card,
+  .incubator-panel,
+  .biome-card,
+  .dispatch-panel,
+  .shop-card,
+  .wallet-modal,
+  .currency-card,
+  .inventory-item,
+  .wallet-convert,
+  .minigame-card,
+  .minigame-detail {
+    border-width: 1px;
+    border-radius: 12px;
+  }
 }
 
 .theme-picker {

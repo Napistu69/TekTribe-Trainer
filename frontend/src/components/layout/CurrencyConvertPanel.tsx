@@ -203,7 +203,7 @@ export function CurrencyConvertPanel({ onConverted }: CurrencyConvertPanelProps)
           return (
             <div key={group.title} className="wallet-convert-group">
               <h4 className="wallet-convert-group-title">{group.title}</h4>
-              <div className={`wallet-convert-options ${groupOptions.length === 1 ? 'single' : ''}`}>
+              <div className="wallet-convert-options">
                 {groupOptions.map((option) => {
                   const affordable = (balances[option.input_currency as keyof typeof balances] ?? 0)
                     >= option.input_amount;
@@ -217,15 +217,17 @@ export function CurrencyConvertPanel({ onConverted }: CurrencyConvertPanelProps)
                         setFeedback(null);
                       }}
                     >
-                      <div className="wallet-convert-option-header">
+                      <span className="wallet-convert-option-pair">
                         <CurrencyMark currency={option.input_currency} />
                         <span className="wallet-convert-arrow">{option.direction === 'down' ? '←' : '→'}</span>
                         <CurrencyMark currency={option.output_currency} />
-                      </div>
-                      <div className="wallet-convert-option-label">{option.label}</div>
-                      <div className="wallet-convert-option-rate">
-                        {option.input_amount} {option.input_currency} = {option.output_amount} {option.output_currency}
-                      </div>
+                      </span>
+                      <span className="wallet-convert-option-copy">
+                        <span className="wallet-convert-option-label">{option.label}</span>
+                        <span className="wallet-convert-option-rate">
+                          {option.input_amount} {currencyLabel(option.input_currency)} = {option.output_amount} {currencyLabel(option.output_currency)}
+                        </span>
+                      </span>
                     </button>
                   );
                 })}
@@ -237,49 +239,42 @@ export function CurrencyConvertPanel({ onConverted }: CurrencyConvertPanelProps)
 
       {selected && (
         <div className="wallet-convert-panel">
-          <div className="wallet-convert-qty" role="group" aria-label="Conversion quantity">
-            {([1, 5, 10] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={`wallet-convert-qty-btn ${qtyMode === value ? 'selected' : ''}`}
-                onClick={() => setQtyMode(value)}
-              >
-                ×{value}
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`wallet-convert-qty-btn ${qtyMode === 'custom' ? 'selected' : ''}`}
-              onClick={() => setQtyMode('custom')}
-            >
-              Custom
-            </button>
-            <button
-              type="button"
-              className={`wallet-convert-qty-btn ${qtyMode === 'max' ? 'selected' : ''}`}
-              onClick={() => setQtyMode('max')}
-              disabled={maxTimes < 1}
-            >
-              Max
-            </button>
-          </div>
-
-          {qtyMode === 'custom' && (
+          <div className="wallet-convert-amount-row">
             <label className="wallet-convert-custom">
-              Times
+              Amount
               <input
                 type="number"
                 min={1}
                 max={MAX_TIMES}
-                value={customTimes}
+                value={qtyMode === 'custom' ? customTimes : times}
                 onChange={(event) => {
                   const next = parseInt(event.target.value, 10);
+                  setQtyMode('custom');
                   setCustomTimes(Number.isFinite(next) ? Math.max(1, Math.min(MAX_TIMES, next)) : 1);
                 }}
               />
             </label>
-          )}
+            <div className="wallet-convert-qty" role="group" aria-label="Conversion quantity">
+              {([1, 5, 10] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`wallet-convert-qty-btn ${qtyMode === value ? 'selected' : ''}`}
+                  onClick={() => setQtyMode(value)}
+                >
+                  ×{value}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`wallet-convert-qty-btn ${qtyMode === 'max' ? 'selected' : ''}`}
+                onClick={() => setQtyMode('max')}
+                disabled={maxTimes < 1}
+              >
+                Max
+              </button>
+            </div>
+          </div>
 
           <div className="wallet-convert-calc">
             <div className="wallet-convert-calc-row">
@@ -303,6 +298,7 @@ export function CurrencyConvertPanel({ onConverted }: CurrencyConvertPanelProps)
           <button
             type="button"
             className="btn-primary wallet-convert-btn"
+            data-wallet-convert-btn=""
             onClick={handleConvert}
             disabled={convertDisabled}
           >

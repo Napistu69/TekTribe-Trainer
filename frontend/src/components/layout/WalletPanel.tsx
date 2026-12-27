@@ -282,7 +282,7 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
   };
 
   return (
-    <div className={embedded ? 'wallet-panel-embedded' : undefined}>
+    <div className={`wallet-panel${embedded ? ' wallet-panel-embedded' : ''}`}>
       <div className="wallet-header">
         <h2>Wallet</h2>
         {onClose && (
@@ -311,7 +311,7 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
         </button>
       </div>
 
-      <div className="wallet-content">
+      <div className="wallet-content" data-wallet-scroll="">
         {activeTab === 'currencies' && (
           <div className="wallet-currencies-panel">
             <div className="currency-grid">
