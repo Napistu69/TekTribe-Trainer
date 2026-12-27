@@ -14,6 +14,7 @@ from app.models import User, Companion, Egg, Expedition, CurrencyLedger, Lockdow
 from app.services.user_service import create_user, get_or_create_user, get_user_by_id
 from app.services.egg_service import pull_starter_egg, pull_egg, can_pull
 from app.services.companion_service import hatch_egg, get_companions
+from app.services.incubator_service import ensure_starter_incubator, start_incubation
 from app.services.care_service import perform_care_action, get_care_state
 from app.services.expedition_service import dispatch_expedition, resolve_expedition
 from app.services.currency_service import award_dust, spend_dust, get_balance
@@ -60,7 +61,18 @@ async def test_user(db_session):
     
     await db_session.commit()
     await db_session.refresh(user)
+    await ensure_starter_incubator(db_session, user.id)
     return user
+
+
+async def _hatch_ready_egg(db_session, user_id, egg):
+    """Incubate with the starter Hearth and skip the timer so hatch can proceed."""
+    incubator = await ensure_starter_incubator(db_session, user_id)
+    egg = await start_incubation(db_session, user_id, egg.uuid, incubator.uuid)
+    egg.hatch_ready_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    await db_session.commit()
+    await db_session.refresh(egg)
+    return await hatch_egg(db_session, user_id, egg.uuid)
 
 
 @pytest.mark.asyncio
@@ -92,7 +104,7 @@ async def test_egg_pull(db_session, test_user):
 async def test_hatch_egg(db_session, test_user):
     """Test egg hatching and companion creation."""
     egg = await pull_starter_egg(db_session, test_user.id)
-    companion = await hatch_egg(db_session, test_user.id, egg.uuid)
+    companion = await _hatch_ready_egg(db_session, test_user.id, egg)
     
     assert companion is not None
     assert companion.species == egg.species
@@ -109,7 +121,7 @@ async def test_hatch_egg(db_session, test_user):
 async def test_care_actions(db_session, test_user):
     """Test care action system."""
     egg = await pull_starter_egg(db_session, test_user.id)
-    companion = await hatch_egg(db_session, test_user.id, egg.uuid)
+    companion = await _hatch_ready_egg(db_session, test_user.id, egg)
     
     result = await perform_care_action(db_session, test_user.id, str(companion.uuid), 'feed')
     assert result['success'] is True
@@ -175,7 +187,7 @@ async def test_dialogue_system(test_user):
 async def test_expedition_system(db_session, test_user):
     """Test expedition dispatch and resolution."""
     egg = await pull_starter_egg(db_session, test_user.id)
-    companion = await hatch_egg(db_session, test_user.id, egg.uuid)
+    companion = await _hatch_ready_egg(db_session, test_user.id, egg)
     companion.maturation_progress = 1.0
     companion.life_stage = "adult"
     await db_session.commit()
@@ -215,7 +227,7 @@ async def test_full_player_journey(db_session, test_user):
     egg = await pull_starter_egg(db_session, test_user.id)
     assert egg is not None
     
-    companion = await hatch_egg(db_session, test_user.id, egg.uuid)
+    companion = await _hatch_ready_egg(db_session, test_user.id, egg)
     assert companion is not None
     
     for action in ['feed', 'clean', 'reassure']:

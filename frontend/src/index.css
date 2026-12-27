@@ -558,11 +558,13 @@ body::before {
   cursor: pointer;
   transition: all 0.3s;
   text-align: center;
-  height: 140px;
+  min-height: 140px;
+  height: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
+  gap: 0.35rem;
 }
 
 .egg-card:hover {
@@ -620,6 +622,132 @@ body::before {
 .incubator-rarity {
   font-weight: 700;
   margin-top: 0.5rem;
+}
+
+.egg-incubating-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.62rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.incubator-picker,
+.incubator-active {
+  margin: 0.75rem 0 1rem;
+  text-align: left;
+}
+
+.incubator-picker h4 {
+  margin-bottom: 0.55rem;
+  color: var(--color-cyan);
+  font-size: 0.95rem;
+}
+
+.incubator-picker-empty,
+.incubator-buy-shortcut p {
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  margin-bottom: 0.55rem;
+}
+
+.incubator-picker-list,
+.incubator-buy-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.incubator-picker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-primary);
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.incubator-picker-card.selected {
+  border-color: var(--color-teal);
+  background: var(--accent-soft);
+}
+
+.incubator-picker-name {
+  font-weight: 700;
+}
+
+.incubator-picker-meta {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.incubator-buy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.incubator-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-teal);
+  color: var(--color-cyan);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.incubator-countdown {
+  margin-top: 0.55rem;
+  font-size: 1.45rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.incubator-countdown.is-ready,
+.hatch-btn.is-ready:not(:disabled) {
+  color: var(--color-emerald);
+}
+
+.hatch-btn.is-ready:not(:disabled) {
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-emerald) 55%, transparent);
+}
+
+.incubator-cap-badge {
+  display: inline-flex;
+  margin-top: 0.25rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+
+.incubator-currency-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.wallet-incubators {
+  margin-bottom: 1rem;
+}
+
+.incubator-inventory-item .item-tag {
+  text-transform: capitalize;
 }
 
 .hatchery-rarity-pill {
@@ -2153,7 +2281,8 @@ body::before {
   margin-bottom: 1.5rem;
 }
 
-.economy-tabs .tab {
+.economy-tabs .tab,
+.economy-tabs .economy-tab {
   padding: 0.5rem 1rem;
   border-radius: 8px;
   background: var(--color-bg-card);
@@ -2163,7 +2292,8 @@ body::before {
   transition: all 0.2s;
 }
 
-.economy-tabs .tab.active {
+.economy-tabs .tab.active,
+.economy-tabs .economy-tab.active {
   background: var(--color-emerald);
   color: var(--color-bg-primary);
   border-color: var(--color-emerald);

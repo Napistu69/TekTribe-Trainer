@@ -28,5 +28,15 @@ class Egg(Base):
     hatched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     hatched_companion_uuid: Mapped[str] = mapped_column(UUID(as_uuid=True), nullable=True)
     incubation_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    incubator_uuid: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("user_incubators.uuid", use_alter=True, name="fk_eggs_incubator_uuid_user_incubators"),
+        nullable=True,
+        index=True,
+    )
+    hatch_ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    applied_speed_multiplier: Mapped[float | None] = mapped_column(Float, nullable=True)
+    applied_imprint_bonus: Mapped[float | None] = mapped_column(Float, nullable=True)
+    applied_rarity_upgrade_chance: Mapped[float | None] = mapped_column(Float, nullable=True)
     temperature: Mapped[float] = mapped_column(Float, default=0.5)
     stability: Mapped[float] = mapped_column(Float, default=0.5)

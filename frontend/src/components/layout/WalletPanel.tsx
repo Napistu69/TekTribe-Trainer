@@ -3,6 +3,18 @@ import { useEconomyStore } from '../../stores/economyStore';
 import { useAuthStore } from '../../stores/authStore';
 import { isDeprecatedCareItem } from '../../lib/deprecatedCareItems';
 import { CurrencyConvertPanel } from './CurrencyConvertPanel';
+import { incubatorUsesLabel } from '../../lib/incubatorCountdown';
+
+interface OwnedIncubator {
+  uuid: string;
+  name: string;
+  incubator_type: string;
+  is_permanent: boolean;
+  uses_total: number | null;
+  uses_remaining: number | null;
+  status: string;
+  current_egg_uuid: string | null;
+}
 
 export type WalletTab = 'currencies' | 'inventory' | 'history';
 
@@ -113,6 +125,7 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
   const [useMessage, setUseMessage] = useState<string | null>(null);
   const [useError, setUseError] = useState(false);
   const [usingItem, setUsingItem] = useState(false);
+  const [incubators, setIncubators] = useState<OwnedIncubator[]>([]);
 
   const fetchBalance = async () => {
     if (!sessionToken) return;
@@ -141,6 +154,21 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
       }
     } catch (err) {
       console.error('Failed to fetch inventory:', err);
+    }
+  };
+
+  const fetchIncubators = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setIncubators(Array.isArray(data.incubators) ? data.incubators : []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch incubators:', err);
     }
   };
 
@@ -193,6 +221,7 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
 
   useEffect(() => {
     fetchInventory();
+    fetchIncubators();
   }, [sessionToken]);
 
   const openUsePicker = async (item: InventoryItem) => {
@@ -366,6 +395,24 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
                 )}
               </div>
             )}
+            <section className="inventory-group wallet-incubators" data-wallet-incubators="">
+              <h3 className="inventory-group-title">Incubators</h3>
+              {incubators.length === 0 ? (
+                <p className="empty-history">No incubators yet.</p>
+              ) : (
+                <div className="inventory-grid">
+                  {incubators.map((item) => (
+                    <div key={item.uuid} className="inventory-item incubator-inventory-item">
+                      <span className="item-name">{item.name}</span>
+                      <span className="item-tag">{item.status}</span>
+                      <span className="item-count">
+                        {incubatorUsesLabel(item.uses_remaining, item.uses_total, item.is_permanent)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
             {inventory.length === 0 ? (
               <p className="empty-history">No items yet. Visit the Shop or Stonecrest Edge.</p>
             ) : (

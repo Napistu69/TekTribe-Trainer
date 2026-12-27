@@ -1,0 +1,86 @@
+{
+  "base_hatch_seconds": {
+    "common": 900,
+    "uncommon": 2700,
+    "rare": 7200,
+    "epic": 21600,
+    "legendary": 43200
+  },
+  "incubators": [
+    {
+      "incubator_type": "hearth_permanent",
+      "name": "Hearth Incubator",
+      "tier": "starter",
+      "is_permanent": true,
+      "uses_total": null,
+      "speed_multiplier": 1.0,
+      "imprint_bonus": 0.0,
+      "rarity_upgrade_chance": 0.0,
+      "purchasable": false,
+      "cost": 0,
+      "currency": null,
+      "max_owned": 1,
+      "description": "Permanent starter incubator. Unlimited uses at baseline hatch speed."
+    },
+    {
+      "incubator_type": "ember_pod",
+      "name": "Ember Pod",
+      "tier": "disposable",
+      "is_permanent": false,
+      "uses_total": 1,
+      "speed_multiplier": 1.25,
+      "imprint_bonus": 0.05,
+      "rarity_upgrade_chance": 0.0,
+      "purchasable": true,
+      "cost": 75,
+      "currency": "dust",
+      "max_owned": null,
+      "description": "Single-use pod. 1.25x hatch speed and +5% starting Imprint."
+    },
+    {
+      "incubator_type": "resonance_cradle",
+      "name": "Resonance Cradle",
+      "tier": "disposable",
+      "is_permanent": false,
+      "uses_total": 3,
+      "speed_multiplier": 1.5,
+      "imprint_bonus": 0.10,
+      "rarity_upgrade_chance": 0.0,
+      "purchasable": true,
+      "cost": 45,
+      "currency": "shard",
+      "max_owned": null,
+      "description": "Three-use cradle. 1.5x hatch speed and +10% starting Imprint."
+    },
+    {
+      "incubator_type": "tek_cryo_chamber",
+      "name": "Tek Cryo-Chamber",
+      "tier": "disposable",
+      "is_permanent": false,
+      "uses_total": 3,
+      "speed_multiplier": 2.0,
+      "imprint_bonus": 0.15,
+      "rarity_upgrade_chance": 0.05,
+      "purchasable": true,
+      "cost": 15,
+      "currency": "cuboid",
+      "max_owned": null,
+      "description": "Three-use chamber. 2.0x hatch speed, +15% starting Imprint, and a 5% rarity tier-up roll."
+    },
+    {
+      "incubator_type": "aetheric_permanent",
+      "name": "Ætheric Chamber",
+      "tier": "permanent",
+      "is_permanent": true,
+      "uses_total": null,
+      "speed_multiplier": 1.35,
+      "imprint_bonus": 0.10,
+      "rarity_upgrade_chance": 0.0,
+      "purchasable": true,
+      "cost": 60,
+      "currency": "cuboid",
+      "max_owned": 2,
+      "description": "Permanent extra incubator. Unlimited uses, 1.35x hatch speed, and +10% starting Imprint. Max 2 owned."
+    }
+  ]
+}

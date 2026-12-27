@@ -241,6 +241,7 @@ h1, h2, h3, h4, h5, h6 {
 .duration-btn,
 .companion-tab,
 .economy-tabs .tab,
+.economy-tabs .economy-tab,
 .wallet-tab,
 .care-action-btn,
 .inventory-use-btn,
@@ -382,6 +383,7 @@ textarea:focus {
 
 .companion-tab.active,
 .economy-tabs .tab.active,
+.economy-tabs .economy-tab.active,
 .segmented-tab.active,
 .wallet-tab.active,
 .duration-btn.active,

@@ -9,6 +9,7 @@ from app.models.expedition import Expedition
 from app.models.inventory_item import InventoryItem
 from app.models.lockdown import LockdownState
 from app.models.user import User
+from app.models.user_incubator import UserIncubator
 
 __all__ = [
     "Base",
@@ -21,4 +22,5 @@ __all__ = [
     "InventoryItem",
     "LockdownState",
     "User",
+    "UserIncubator",
 ]

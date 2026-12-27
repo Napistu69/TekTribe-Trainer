@@ -158,6 +158,9 @@ async def pull_egg(db: AsyncSession, user_id: str, source: str = "starter") -> E
 
 async def pull_starter_egg(db: AsyncSession, user_id: str) -> Egg:
     """Pull the starter egg for a new account."""
+    from app.services.incubator_service import ensure_starter_incubator
+
+    await ensure_starter_incubator(db, user_id, commit=False)
     return await pull_egg(db, user_id, source="starter")
 
 
@@ -175,6 +178,9 @@ async def release_egg(db: AsyncSession, user_id: str, egg_uuid: str) -> Optional
         return None
 
     shards = creature["duplicate_yield_shards"]
+
+    from app.services.incubator_service import release_incubator_for_egg
+    await release_incubator_for_egg(db, egg, commit=False)
 
     await db.delete(egg)
 

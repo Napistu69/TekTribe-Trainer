@@ -202,17 +202,26 @@ async def spend_dust(
         return await _spend(own, commit=True)
 
 
-async def spend_shards(user_id: str, amount: int, sink: str) -> tuple[bool, int]:
+async def spend_shards(
+    user_id: str,
+    amount: int,
+    sink: str,
+    session: Optional[AsyncSession] = None,
+) -> tuple[bool, int]:
     """Spend Shards. Returns (success, new_balance)."""
-    async with AsyncSessionLocal() as session:
-        result = await session.execute(
-            select(CurrencyLedger).where(CurrencyLedger.user_id == user_id)
+
+    async def _spend(active: AsyncSession, *, commit: bool) -> tuple[bool, int]:
+        result = await active.execute(
+            select(CurrencyLedger)
+            .where(CurrencyLedger.user_id == user_id)
+            .with_for_update()
         )
         ledger = result.scalar_one_or_none()
-        if not ledger or ledger.shard_balance < amount:
-            return False, ledger.shard_balance if ledger else 0
-        
-        ledger.shard_balance -= amount
+        balance = (ledger.shard_balance or 0) if ledger else 0
+        if not ledger or balance < amount:
+            return False, balance
+
+        ledger.shard_balance = balance - amount
         ledger.updated_at = datetime.now(timezone.utc)
         _append_transaction(ledger, {
             "type": "spend",
@@ -221,8 +230,54 @@ async def spend_shards(user_id: str, amount: int, sink: str) -> tuple[bool, int]
             "sink": sink,
             "timestamp": str(datetime.now(timezone.utc)),
         })
-        await session.commit()
+        if commit:
+            await active.commit()
         return True, ledger.shard_balance
+
+    if session is not None:
+        return await _spend(session, commit=False)
+
+    async with AsyncSessionLocal() as own:
+        return await _spend(own, commit=True)
+
+
+async def spend_cuboids(
+    user_id: str,
+    amount: int,
+    sink: str,
+    session: Optional[AsyncSession] = None,
+) -> tuple[bool, int]:
+    """Spend Cuboids. Returns (success, new_balance)."""
+
+    async def _spend(active: AsyncSession, *, commit: bool) -> tuple[bool, int]:
+        result = await active.execute(
+            select(CurrencyLedger)
+            .where(CurrencyLedger.user_id == user_id)
+            .with_for_update()
+        )
+        ledger = result.scalar_one_or_none()
+        balance = (ledger.cuboid_balance or 0) if ledger else 0
+        if not ledger or balance < amount:
+            return False, balance
+
+        ledger.cuboid_balance = balance - amount
+        ledger.updated_at = datetime.now(timezone.utc)
+        _append_transaction(ledger, {
+            "type": "spend",
+            "currency": "cuboid",
+            "amount": amount,
+            "sink": sink,
+            "timestamp": str(datetime.now(timezone.utc)),
+        })
+        if commit:
+            await active.commit()
+        return True, ledger.cuboid_balance
+
+    if session is not None:
+        return await _spend(session, commit=False)
+
+    async with AsyncSessionLocal() as own:
+        return await _spend(own, commit=True)
 
 
 async def get_transaction_history(user_id: str, limit: int = 50) -> list[dict]:

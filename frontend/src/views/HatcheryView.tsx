@@ -14,6 +14,53 @@ import {
   releaseEggsBulk,
 } from '../components/hatchery/destroyEgg';
 import { worldAudio } from '../world/worldAudio';
+import {
+  formatIncubationCountdown,
+  hatchErrorMessage,
+  incubatorUsesLabel,
+  remainingMsUntil,
+} from '../lib/incubatorCountdown';
+
+interface IncubatorRecord {
+  uuid: string;
+  incubator_type: string;
+  name: string;
+  tier: string;
+  is_permanent: boolean;
+  uses_total: number | null;
+  uses_remaining: number | null;
+  status: string;
+  current_egg_uuid: string | null;
+  speed_multiplier: number;
+  imprint_bonus: number;
+  rarity_upgrade_chance: number;
+}
+
+interface IncubatorCatalogItem {
+  incubator_type: string;
+  name: string;
+  purchasable: boolean;
+  cost: number;
+  currency: string | null;
+  uses_total: number | null;
+  speed_multiplier: number;
+  imprint_bonus: number;
+  rarity_upgrade_chance: number;
+  max_owned: number | null;
+  description: string;
+}
+
+const CURRENCY_ICONS: Record<string, string> = {
+  dust: '/assets/Currency & Resource/ELE_Dust_20.png',
+  shard: '/assets/Currency & Resource/ELE_Shard_20.png',
+  cuboid: '/assets/Currency & Resource/ELE_Cuboid_20.png',
+};
+
+const CURRENCY_LABELS: Record<string, string> = {
+  dust: 'Dust',
+  shard: 'Shards',
+  cuboid: 'Cuboids',
+};
 
 const EggViewer3D = lazy(() => import('../components/hatchery/EggViewer3D'));
 
@@ -66,6 +113,13 @@ export function HatcheryView() {
   const [confirmDestroy, setConfirmDestroy] = useState(false);
   const [selectedDestroyRarities, setSelectedDestroyRarities] = useState<string[]>([]);
   const [confirmBulkDestroy, setConfirmBulkDestroy] = useState(false);
+  const [incubators, setIncubators] = useState<IncubatorRecord[]>([]);
+  const [catalog, setCatalog] = useState<IncubatorCatalogItem[]>([]);
+  const [selectedIncubator, setSelectedIncubator] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const dust = useEconomyStore((s) => s.dust);
+  const shard = useEconomyStore((s) => s.shard);
+  const cuboid = useEconomyStore((s) => s.cuboid);
   const { showTutorial, completeTutorial } = useTutorial('tutorial-hatchery');
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setBalance = useEconomyStore((s) => s.setBalance);
@@ -120,11 +174,66 @@ export function HatcheryView() {
     }
   };
 
+  const fetchIncubators = async (): Promise<IncubatorRecord[] | null> => {
+    if (!sessionToken) return null;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (!response.ok) return null;
+      const data = await response.json();
+      const list = Array.isArray(data.incubators) ? data.incubators : [];
+      if (mountedRef.current) setIncubators(list);
+      return list;
+    } catch (err) {
+      console.error('Failed to fetch incubators:', err);
+      return null;
+    }
+  };
+
+  const fetchCatalog = async () => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators/catalog`);
+      if (!response.ok) return;
+      const data = await response.json();
+      if (mountedRef.current) setCatalog(Array.isArray(data.incubators) ? data.incubators : []);
+    } catch (err) {
+      console.error('Failed to fetch incubator catalog:', err);
+    }
+  };
+
+  const refreshBalance = async () => {
+    if (!sessionToken) return;
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (mountedRef.current) setBalance(data);
+    } catch (err) {
+      console.error('Failed to refresh balance:', err);
+    }
+  };
+
   useEffect(() => {
     fetchEggs();
-    const interval = setInterval(fetchEggs, 10000);
+    fetchIncubators();
+    fetchCatalog();
+    refreshBalance();
+    const interval = setInterval(() => {
+      fetchEggs();
+      fetchIncubators();
+    }, 10000);
     return () => clearInterval(interval);
   }, [sessionToken]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (mountedRef.current) setNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handlePullEgg = async () => {
     if (!sessionToken || loading) return;
@@ -137,7 +246,7 @@ export function HatcheryView() {
       });
       if (!mountedRef.current) return;
       if (response.ok) {
-        try { const egg = await response.json(); if (mountedRef.current) setMessage(`A ${egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)} egg has arrived!`); await fetchEggs(); } catch { if (mountedRef.current) setMessage('Egg pulled!'); }
+        try { const egg = await response.json(); if (mountedRef.current) setMessage(`A ${egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)} egg has arrived!`); await Promise.all([fetchEggs(), fetchIncubators()]); } catch { if (mountedRef.current) setMessage('Egg pulled!'); }
       } else {
         try { const err = await response.json(); if (mountedRef.current) setMessage(err.detail || 'Failed to pull egg'); } catch { if (mountedRef.current) setMessage('Failed to pull egg'); }
       }
@@ -164,7 +273,7 @@ export function HatcheryView() {
         : 'Companion';
       setHatchNotification(companion);
       setMessage(`A ${speciesLabel} has hatched!`);
-      await fetchEggs();
+      await Promise.all([fetchEggs(), fetchIncubators()]);
       if (mountedRef.current) setSelectedEgg(null);
       return;
     }
@@ -210,7 +319,7 @@ export function HatcheryView() {
       } else {
         try {
           const err = await response.json();
-          hatchErrorRef.current = err.detail || 'Failed to hatch egg';
+          hatchErrorRef.current = hatchErrorMessage(err.detail);
         } catch {
           hatchErrorRef.current = 'Failed to hatch egg';
         }
@@ -235,6 +344,7 @@ export function HatcheryView() {
       return;
     }
     const remaining = (await fetchEggs()) ?? eggs.filter((egg) => egg.uuid !== eggUuid);
+    await fetchIncubators();
     if (!mountedRef.current) return;
     if (remaining.some((egg) => egg.uuid === eggUuid)) {
       setMessage('Egg could not be destroyed');
@@ -280,6 +390,7 @@ export function HatcheryView() {
     const result = await releaseEggsBulk(import.meta.env.VITE_API_URL, sessionToken, targets);
     if (!mountedRef.current) return;
     const remaining = (await fetchEggs()) ?? eggs.filter((egg) => !result.destroyedUuids.includes(egg.uuid));
+    await fetchIncubators();
     if (!mountedRef.current) return;
     setMessage(result.message);
     setConfirmBulkDestroy(false);
@@ -289,6 +400,83 @@ export function HatcheryView() {
       await refreshShardBalance();
     }
     setLoading(false);
+  };
+
+  const availableIncubators = incubators.filter((item) => (
+    item.status === 'idle' && (item.is_permanent || (item.uses_remaining ?? 0) > 0)
+  ));
+
+  const handleStartIncubation = async (eggUuid: string) => {
+    if (!sessionToken || loading || !selectedIncubator) return;
+    setLoading(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/eggs/${eggUuid}/incubate`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ incubator_uuid: selectedIncubator }),
+      });
+      if (!mountedRef.current) return;
+      if (response.ok) {
+        setMessage('Incubation started');
+        await Promise.all([fetchEggs(), fetchIncubators()]);
+      } else {
+        try {
+          const err = await response.json();
+          setMessage(typeof err.detail === 'string' ? err.detail : 'Failed to start incubation');
+        } catch {
+          setMessage('Failed to start incubation');
+        }
+      }
+    } catch {
+      if (mountedRef.current) setMessage('Network error');
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  };
+
+  const handleBuyIncubator = async (incubatorType: string) => {
+    if (!sessionToken || loading) return;
+    setLoading(true);
+    setMessage(null);
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators/purchase`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${sessionToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ incubator_type: incubatorType }),
+      });
+      if (!mountedRef.current) return;
+      if (response.ok) {
+        const bought = await response.json();
+        setMessage(`Purchased ${bought.name || 'incubator'}!`);
+        await Promise.all([fetchIncubators(), refreshBalance()]);
+      } else {
+        try {
+          const err = await response.json();
+          setMessage(typeof err.detail === 'string' ? err.detail : 'Purchase failed');
+        } catch {
+          setMessage('Purchase failed');
+        }
+      }
+    } catch {
+      if (mountedRef.current) setMessage('Network error');
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  };
+
+  const canAfford = (currency: string | null, cost: number) => {
+    if (!currency) return false;
+    if (currency === 'dust') return dust >= cost;
+    if (currency === 'shard') return shard >= cost;
+    if (currency === 'cuboid') return cuboid >= cost;
+    return false;
   };
 
   useEffect(() => {
@@ -311,6 +499,22 @@ export function HatcheryView() {
   const selected = eggs.find(e => e.uuid === selectedEgg);
   const selectedLook = selected ? eggRarityLook(selected.rarity) : null;
   const hatchLook = hatchNotification ? eggRarityLook(hatchNotification.rarity) : null;
+  const selectedIncubating = Boolean(selected?.incubator_uuid);
+  const selectedRemainingMs = remainingMsUntil(selected?.hatch_ready_at, nowMs);
+  const selectedReady = Boolean(selectedIncubating && selectedRemainingMs <= 0);
+  const assignedIncubator = selected?.incubator_uuid
+    ? incubators.find((item) => item.uuid === selected.incubator_uuid)
+    : null;
+  const purchasableCatalog = catalog.filter((item) => item.purchasable);
+
+  useEffect(() => {
+    const idle = incubators.filter((item) => (
+      item.status === 'idle' && (item.is_permanent || (item.uses_remaining ?? 0) > 0)
+    ));
+    if (!selectedIncubator || !idle.some((item) => item.uuid === selectedIncubator)) {
+      setSelectedIncubator(idle[0]?.uuid ?? null);
+    }
+  }, [incubators, selectedIncubator]);
 
   return (
     <div className="hatchery-view">
@@ -407,6 +611,15 @@ export function HatcheryView() {
                 >
                   {egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)}
                 </span>
+                {egg.incubator_uuid && (
+                  <span className="egg-incubating-badge" data-egg-incubating-badge="">
+                    {(incubators.find((item) => item.uuid === egg.incubator_uuid)?.name) || 'Incubating'}
+                    {' · '}
+                    {remainingMsUntil(egg.hatch_ready_at, nowMs) <= 0
+                      ? 'Ready'
+                      : formatIncubationCountdown(remainingMsUntil(egg.hatch_ready_at, nowMs))}
+                  </span>
+                )}
               </div>
             );
           })
@@ -452,8 +665,86 @@ export function HatcheryView() {
               {selected.rarity.charAt(0).toUpperCase() + selected.rarity.slice(1)}
             </p>
           </div>
+          {!selectedIncubating ? (
+            <div className="incubator-picker" data-incubator-picker="">
+              <h4>Choose Incubator</h4>
+              {availableIncubators.length === 0 ? (
+                <p className="incubator-picker-empty">No free incubator available.</p>
+              ) : (
+                <div className="incubator-picker-list">
+                  {availableIncubators.map((item) => (
+                    <button
+                      key={item.uuid}
+                      type="button"
+                      className={`incubator-picker-card ${selectedIncubator === item.uuid ? 'selected' : ''}`}
+                      onClick={() => setSelectedIncubator(item.uuid)}
+                    >
+                      <span className="incubator-picker-name">{item.name}</span>
+                      <span className="incubator-picker-meta">
+                        {item.is_permanent ? 'Permanent' : 'Disposable'}
+                        {' · '}
+                        {incubatorUsesLabel(item.uses_remaining, item.uses_total, item.is_permanent)}
+                      </span>
+                      <span className="incubator-picker-meta">
+                        {item.speed_multiplier.toFixed(2)}x speed
+                        {item.imprint_bonus > 0 ? ` · +${Math.round(item.imprint_bonus * 100)}% Imprint` : ''}
+                        {item.rarity_upgrade_chance > 0 ? ` · +${Math.round(item.rarity_upgrade_chance * 100)}% rarity` : ''}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                className="btn-primary start-incubation-btn"
+                type="button"
+                data-start-incubation=""
+                onClick={() => handleStartIncubation(selected.uuid)}
+                disabled={loading || !selectedIncubator}
+              >
+                Start Incubation
+              </button>
+              {availableIncubators.length === 0 && (
+                <div className="incubator-buy-shortcut" data-buy-incubator-shortcut="">
+                  <p>Buy an incubator to start hatching.</p>
+                  <div className="incubator-buy-list">
+                    {purchasableCatalog.map((item) => (
+                      <button
+                        key={item.incubator_type}
+                        type="button"
+                        className="btn-buy incubator-buy-btn"
+                        onClick={() => handleBuyIncubator(item.incubator_type)}
+                        disabled={loading || !canAfford(item.currency, item.cost)}
+                      >
+                        {item.currency && CURRENCY_ICONS[item.currency] && (
+                          <img className="cost-icon" src={CURRENCY_ICONS[item.currency]} alt="" />
+                        )}
+                        {item.name}
+                        {' · '}
+                        {item.cost} {CURRENCY_LABELS[item.currency || ''] || item.currency}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="incubator-active" data-incubator-active="">
+              {assignedIncubator && (
+                <span className="incubator-tier-pill" data-incubator-tier-pill="">
+                  {assignedIncubator.name}
+                </span>
+              )}
+              <p className={`incubator-countdown ${selectedReady ? 'is-ready' : ''}`} data-hatch-countdown="">
+                {selectedReady ? 'Ready to hatch' : formatIncubationCountdown(selectedRemainingMs)}
+              </p>
+            </div>
+          )}
           <div className="incubator-actions">
-            <button className="btn-primary hatch-btn" onClick={() => handleHatch(selected.uuid)} disabled={loading}>
+            <button
+              className={`btn-primary hatch-btn ${selectedReady ? 'is-ready' : ''}`}
+              onClick={() => handleHatch(selected.uuid)}
+              disabled={loading || !selectedReady}
+            >
               {loading ? 'Hatching...' : 'Hatch Egg'}
             </button>
             {!confirmDestroy ? (

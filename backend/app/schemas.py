@@ -89,20 +89,25 @@ class EggResponse(BaseModel):
     hatched: bool
     temperature: float
     stability: float
-
-
-class EggDetailResponse(BaseModel):
-    """Detailed egg data (for single egg endpoint)."""
-    uuid: str
-    user_id: str
-    species: str
-    rarity: str
-    source: str
-    pulled_at: str
-    hatched: bool
     incubation_started_at: Optional[str] = None
-    temperature: float
-    stability: float
+    incubator_uuid: Optional[str] = None
+    hatch_ready_at: Optional[str] = None
+    applied_speed_multiplier: Optional[float] = None
+    applied_imprint_bonus: Optional[float] = None
+    applied_rarity_upgrade_chance: Optional[float] = None
+    remaining_seconds: Optional[int] = None
+    is_incubating: bool = False
+    is_hatch_ready: bool = False
+
+
+class EggDetailResponse(EggResponse):
+    """Detailed egg data (for single egg endpoint)."""
+    pass
+
+
+class EggIncubateRequest(BaseModel):
+    """Request body for POST /eggs/{uuid}/incubate."""
+    incubator_uuid: str
 
 
 class EggHatchRequest(BaseModel):
