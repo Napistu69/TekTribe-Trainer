@@ -25,7 +25,7 @@ RARITY_ORDER = ["common", "uncommon", "rare", "epic", "legendary"]
 CURRENCY_LABELS = {
     "dust": "Dust",
     "shard": "Shards",
-    "cuboid": "Cuboids",
+    "cuboid": "Tek",
 }
 
 

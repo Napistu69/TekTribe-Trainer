@@ -42,7 +42,19 @@ class ForgeError(Exception):
         self.detail = detail
 
 # One source of truth for GET /forge/options and POST /forge/refine.
-# Upward and downward rates are symmetrical except Cuboid → $ELE, which is one-way.
+# Upward and downward rates are symmetrical. $ELE is disconnected until
+# further notice: the cuboid_to_ele pair stays defined so it can be
+# reconnected later, but it is omitted from advertised options and rejected
+# if called directly.
+ELE_CONVERSION_DISCONNECTED = "$ELE conversion is currently disconnected"
+
+CURRENCY_DISPLAY_NAMES = {
+    "dust": "Dust",
+    "shard": "Shards",
+    "cuboid": "Tek",
+    "ele": "$ELE",
+}
+
 CONVERSIONS: list[dict] = [
     {
         "id": "dust_to_shard",
@@ -65,7 +77,7 @@ CONVERSIONS: list[dict] = [
     {
         "id": "shard_to_cuboid",
         "direction": "up",
-        "label": "Shard → Cuboid",
+        "label": "Shards → Tek",
         "input_currency": "shard",
         "input_amount": 100,
         "output_currency": "cuboid",
@@ -74,7 +86,7 @@ CONVERSIONS: list[dict] = [
     {
         "id": "cuboid_to_shard",
         "direction": "down",
-        "label": "Cuboid → Shard",
+        "label": "Tek → Shards",
         "input_currency": "cuboid",
         "input_amount": 10,
         "output_currency": "shard",
@@ -83,7 +95,7 @@ CONVERSIONS: list[dict] = [
     {
         "id": "cuboid_to_ele",
         "direction": "up",
-        "label": "Cuboid → $ELE",
+        "label": "Tek → $ELE",
         "input_currency": "cuboid",
         "input_amount": 10,
         "output_currency": "ele",
@@ -102,9 +114,21 @@ def _set_balance(ledger: CurrencyLedger, currency: str, amount: int) -> None:
     setattr(ledger, f"{currency}_balance", amount)
 
 
+def _is_ele_conversion(conversion: dict) -> bool:
+    return (
+        conversion.get("id") == "cuboid_to_ele"
+        or conversion.get("input_currency") == "ele"
+        or conversion.get("output_currency") == "ele"
+    )
+
+
+def _currency_display_name(currency: str) -> str:
+    return CURRENCY_DISPLAY_NAMES.get(currency, currency)
+
+
 async def get_refinement_options() -> list[dict]:
-    """Return every forge conversion with direction, label, and exact amounts."""
-    return [dict(item) for item in CONVERSIONS]
+    """Return active forge conversions with direction, label, and exact amounts."""
+    return [dict(item) for item in CONVERSIONS if not _is_ele_conversion(item)]
 
 
 async def refine_currency(
@@ -122,6 +146,9 @@ async def refine_currency(
     conversion = _CONVERSIONS_BY_ID.get(refinement_type)
     if conversion is None:
         return {"success": False, "error": "Invalid refinement type"}
+
+    if _is_ele_conversion(conversion):
+        return {"success": False, "error": ELE_CONVERSION_DISCONNECTED}
 
     if times < 1 or times > 100:
         return {"success": False, "error": "Times must be between 1 and 100"}
@@ -150,7 +177,7 @@ async def refine_currency(
             return {
                 "success": False,
                 "error": (
-                    f"Insufficient {input_currency}. "
+                    f"Insufficient {_currency_display_name(input_currency)}. "
                     f"Need {total_input}, have {current_balance}"
                 ),
                 "current_balance": current_balance,

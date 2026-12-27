@@ -12,6 +12,7 @@ import {
   shopPurchaseTotal,
   type ShopQtyMode,
 } from '../lib/shopQuantity';
+import { CURRENCY_LABELS, currencyLabel, isDisconnectedCurrency } from '../lib/currencyLabels';
 
 interface ShopItem {
   item_id: string;
@@ -67,12 +68,6 @@ const CURRENCY_ICONS: Record<string, string> = {
   dust: '/assets/Currency & Resource/ELE_Dust_20.png',
   shard: '/assets/Currency & Resource/ELE_Shard_20.png',
   cuboid: '/assets/Currency & Resource/ELE_Cuboid_20.png',
-};
-
-const CURRENCY_LABELS: Record<string, string> = {
-  dust: 'Dust',
-  shard: 'Shards',
-  cuboid: 'Cuboids',
 };
 
 interface QtyState {
@@ -386,14 +381,14 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
       <div className="economy-header">
         <h1>Trading Post</h1>
         <div className="economy-balance">
-          <img className="balance-icon" src="/assets/Currency & Resource/ELE_Dust_20.png" alt="" />
-          <span className="balance-amount">{dust.toLocaleString()}</span>
+          <img className="balance-icon" src="/assets/Currency & Resource/ELE_Dust_20.png" alt="Dust" />
+          <span className="balance-amount">{dust.toLocaleString()} Dust</span>
           <span className="balance-separator">|</span>
-          <img className="balance-icon" src="/assets/Currency & Resource/ELE_Shard_20.png" alt="" />
-          <span className="balance-amount">{shard.toLocaleString()}</span>
+          <img className="balance-icon" src="/assets/Currency & Resource/ELE_Shard_20.png" alt="Shards" />
+          <span className="balance-amount">{shard.toLocaleString()} Shards</span>
           <span className="balance-separator">|</span>
-          <img className="balance-icon" src="/assets/Currency & Resource/ELE_Cuboid_20.png" alt="" />
-          <span className="balance-amount">{cuboid.toLocaleString()}</span>
+          <img className="balance-icon" src="/assets/Currency & Resource/ELE_Cuboid_20.png" alt="Tek" />
+          <span className="balance-amount">{cuboid.toLocaleString()} Tek</span>
         </div>
       </div>
       
@@ -497,7 +492,7 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
                   )}
                   <span className="item-cost shop-unit-cost incubator-currency-badge">
                     <img className="cost-icon" src={CURRENCY_ICONS[currency]} alt="" />
-                    {item.cost} {CURRENCY_LABELS[currency] || currency} each
+                    {item.cost} {CURRENCY_LABELS[currency] || currency}
                   </span>
                 </div>
                 {renderPurchase({
@@ -552,10 +547,12 @@ function TransactionHistory() {
 
   return (
     <div className="transaction-list">
-      {transactions.map((tx, i) => (
+      {transactions
+        .filter((tx) => !isDisconnectedCurrency(tx.currency) && !isDisconnectedCurrency(tx.input_currency) && !isDisconnectedCurrency(tx.output_currency))
+        .map((tx, i) => (
         <div key={i} className="transaction-row">
           <span className={`tx-type ${tx.type}`}>{tx.type === 'award' ? '+' : '-'}{tx.amount}</span>
-          <span className="tx-currency">{tx.currency}</span>
+          <span className="tx-currency">{currencyLabel(tx.currency || tx.input_currency)}</span>
           <span className="tx-source">{tx.source || tx.sink}</span>
         </div>
       ))}

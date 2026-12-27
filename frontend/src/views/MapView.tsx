@@ -90,17 +90,26 @@ function pickaxeLabel(state: WorldHubState | null, loading: boolean, signedIn: b
   return tier ? `${titleCase(tier)} pickaxe` : 'Stone pickaxe';
 }
 
-function eleLabel(ele: number, loading: boolean, signedIn: boolean, loaded: boolean): string {
-  if (!signedIn) return '$ELE —';
-  if (loading && !loaded) return '$ELE …';
-  return `$ELE ${ele.toLocaleString()}`;
+function balanceLabel(
+  dust: number,
+  shard: number,
+  cuboid: number,
+  loading: boolean,
+  signedIn: boolean,
+  loaded: boolean,
+): string {
+  if (!signedIn) return 'Dust — | Shards — | Tek —';
+  if (loading && !loaded) return 'Dust … | Shards … | Tek …';
+  return `Dust ${dust.toLocaleString()} | Shards ${shard.toLocaleString()} | Tek ${cuboid.toLocaleString()}`;
 }
 
 export function MapView() {
   const navigate = useNavigate();
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
-  const ele = useEconomyStore((s) => s.ele);
+  const dust = useEconomyStore((s) => s.dust);
+  const shard = useEconomyStore((s) => s.shard);
+  const cuboid = useEconomyStore((s) => s.cuboid);
   const setBalance = useEconomyStore((s) => s.setBalance);
   const [hoveredStation, setHoveredStation] = useState<string | null>(null);
   const [stations, setStations] = useState<Station[]>(STATIONS);
@@ -159,7 +168,7 @@ export function MapView() {
         setBalance(data);
         setBalanceLoaded(true);
       } catch {
-        // Keep the $ELE fallback until the balance can be read.
+        // Keep the Dust / Shards / Tek fallback until the balance can be read.
       } finally {
         if (!cancelled) setBalanceLoading(false);
       }
@@ -203,7 +212,7 @@ export function MapView() {
           </div>
           <div>
             <dt>Balance</dt>
-            <dd>{eleLabel(ele, balanceLoading, signedIn, balanceLoaded)}</dd>
+            <dd>{balanceLabel(dust, shard, cuboid, balanceLoading, signedIn, balanceLoaded)}</dd>
           </div>
         </dl>
         <button

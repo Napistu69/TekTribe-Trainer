@@ -5,6 +5,7 @@ import { isDeprecatedCareItem } from '../../lib/deprecatedCareItems';
 import { CurrencyConvertPanel } from './CurrencyConvertPanel';
 import { incubatorUsesLabel } from '../../lib/incubatorCountdown';
 import { AssetIcon } from '../shared/AssetIcon';
+import { currencyLabel, isDisconnectedCurrency } from '../../lib/currencyLabels';
 
 interface OwnedIncubator {
   uuid: string;
@@ -101,7 +102,6 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
   const dust = useEconomyStore((s) => s.dust);
   const shard = useEconomyStore((s) => s.shard);
   const cuboid = useEconomyStore((s) => s.cuboid);
-  const ele = useEconomyStore((s) => s.ele);
   const transactions = useEconomyStore((s) => s.transactions);
   const setBalance = useEconomyStore((s) => s.setBalance);
   const setTransactions = useEconomyStore((s) => s.setTransactions);
@@ -314,14 +314,9 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
                 <span className="currency-value">{shard.toLocaleString()}</span>
               </div>
               <div className="currency-card cuboid">
-                <img className="currency-icon" src="/assets/Currency & Resource/ELE_Cuboid_48.png" alt="Cuboids" />
-                <span className="currency-name">Cuboids</span>
+                <img className="currency-icon" src="/assets/Currency & Resource/ELE_Cuboid_48.png" alt="Tek" />
+                <span className="currency-name">Tek</span>
                 <span className="currency-value">{cuboid.toLocaleString()}</span>
-              </div>
-              <div className="currency-card ele">
-                <img className="currency-icon" src="/assets/Currency & Resource/ELE_48.png" alt="$ELE" />
-                <span className="currency-name">$ELE</span>
-                <span className="currency-value">{ele.toLocaleString()}</span>
               </div>
             </div>
             <CurrencyConvertPanel
@@ -460,10 +455,12 @@ export function WalletPanel({ initialTab = 'currencies', onClose, embedded = fal
             {transactions.length === 0 ? (
               <p className="empty-history">No transactions yet.</p>
             ) : (
-              transactions.map((tx: any, i: number) => (
+              transactions
+                .filter((tx: any) => !isDisconnectedCurrency(tx.currency) && !isDisconnectedCurrency(tx.input_currency) && !isDisconnectedCurrency(tx.output_currency))
+                .map((tx: any, i: number) => (
                 <div key={i} className="history-row">
                   <span className={`tx-type ${tx.type}`}>{tx.type === 'award' ? '+' : '-'}{tx.amount}</span>
-                  <span className="tx-currency">{tx.currency}</span>
+                  <span className="tx-currency">{currencyLabel(tx.currency || tx.input_currency)}</span>
                   <span className="tx-source">{tx.source || tx.sink}</span>
                 </div>
               ))
