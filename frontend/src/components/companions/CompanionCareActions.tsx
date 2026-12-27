@@ -8,6 +8,8 @@ import {
 } from './companionBurn';
 import { getCompanionReleaseShards } from '../../lib/releaseShards';
 import { AssetIcon } from '../shared/AssetIcon';
+import { UiIcon } from '../shared/UiIcon';
+import { getCareActionIcon } from '../../utils/uiIcons';
 
 export interface CareFeedItem {
   item_id: string;
@@ -110,7 +112,7 @@ export function CompanionCareActions({
         <div className="care-action-group">
           <button className="care-action-btn" type="button" onClick={onToggleFeed} disabled={loading || onExpedition}>
             <span className="care-icon">
-              <AssetIcon id="meat" alt="" size="compact" />
+              <UiIcon src={getCareActionIcon('feed')} alt="" size={28} />
             </span>
             <span className="care-label">Feed</span>
           </button>
@@ -133,7 +135,9 @@ export function CompanionCareActions({
           )}
         </div>
         <button className="care-action-btn" type="button" onClick={() => onFreeAction('imprint')} disabled={loading || onExpedition}>
-          <span className="care-icon">💚</span>
+          <span className="care-icon">
+            <UiIcon src={getCareActionIcon('imprint')} alt="" size={28} />
+          </span>
           <span className="care-label">Imprint</span>
         </button>
         <button
@@ -144,13 +148,15 @@ export function CompanionCareActions({
           title={elixirUsed ? 'Imprint Elixir already used on this companion' : 'Use Imprint Elixir (+50 Imprint, one-time)'}
         >
           <span className="care-icon">
-            <AssetIcon id="imprint_elixir" alt="" size="compact" />
+            <UiIcon src={getCareActionIcon('elixir')} alt="" size={28} />
           </span>
           <span className="care-label">Elixir {elixirUsed ? '' : elixirQty > 0 ? `(${elixirQty})` : ''}</span>
           {elixirUsed && <span className="care-used-badge">Used</span>}
         </button>
         <button className="care-action-btn" type="button" onClick={() => onFreeAction('rest')} disabled={loading || onExpedition}>
-          <span className="care-icon">💤</span>
+          <span className="care-icon">
+            <UiIcon src={getCareActionIcon('rest')} alt="" size={28} />
+          </span>
           <span className="care-label">Rest</span>
         </button>
       </div>

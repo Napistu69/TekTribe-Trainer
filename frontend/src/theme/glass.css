@@ -222,7 +222,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .nav-tab.active .nav-image {
-  box-shadow: 0 0 8px var(--accent);
+  filter: drop-shadow(0 0 6px var(--accent));
 }
 
 .wallet-btn,

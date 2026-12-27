@@ -77,7 +77,7 @@ export function AppShell() {
               onClick={() => navigate(tab.path)}
               aria-current={active ? 'page' : undefined}
             >
-              <img src={tab.image} alt="" className="nav-image" />
+              <img src={tab.image} alt={tab.label} className="nav-image" />
               <span className="nav-label">{tab.label}</span>
             </button>
           );

@@ -4,6 +4,8 @@ import { useEconomyStore } from '../stores/economyStore';
 import { useTrainingStore } from '../stores/trainingStore';
 import { TutorialOverlay, useTutorial } from '../components/shared/TutorialOverlay';
 import { MiniGameCanvas, type TrainingResult } from '../components/MiniGameCanvas';
+import { UiIcon } from '../components/shared/UiIcon';
+import { getTrainingGameIcon, type TrainingGameId } from '../utils/uiIcons';
 
 const TUTORIAL_STEPS = [
   { title: 'Training Grounds', text: 'Train your companions in mini-games to improve their stats and earn rewards.' },
@@ -32,7 +34,7 @@ function formatStatGain(value: number): string {
 }
 
 export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) {
-  const [selectedGame, setSelectedGame] = useState<{id: string; name: string; icon: string; difficulty: string} | null>(null);
+  const [selectedGame, setSelectedGame] = useState<{id: TrainingGameId; name: string; difficulty: string} | null>(null);
   const [companionUuid, setCompanionUuid] = useState<string | null>(null);
   const [training, setTraining] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -167,13 +169,13 @@ export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) 
     void refreshCompanionState();
   };
 
-  const games = [
-    { id: 'target_tap', name: 'Target Tap', icon: '🎯', difficulty: 'Easy' },
-    { id: 'rhythm_graze', name: 'Rhythm Graze', icon: '🎵', difficulty: 'Very Easy' },
-    { id: 'charge_line', name: 'Charge Line', icon: '⚡', difficulty: 'Easy' },
-    { id: 'sprint_course', name: 'Sprint Course', icon: '🏃', difficulty: 'Medium' },
-    { id: 'sky_glide', name: 'Sky Glide', icon: '🌤️', difficulty: 'Medium' },
-    { id: 'alpha_resolve', name: 'Alpha Resolve', icon: '👑', difficulty: 'Hard' },
+  const games: Array<{ id: TrainingGameId; name: string; difficulty: string }> = [
+    { id: 'target_tap', name: 'Target Tap', difficulty: 'Easy' },
+    { id: 'rhythm_graze', name: 'Rhythm Graze', difficulty: 'Very Easy' },
+    { id: 'charge_line', name: 'Charge Line', difficulty: 'Easy' },
+    { id: 'sprint_course', name: 'Sprint Course', difficulty: 'Medium' },
+    { id: 'sky_glide', name: 'Sky Glide', difficulty: 'Medium' },
+    { id: 'alpha_resolve', name: 'Alpha Resolve', difficulty: 'Hard' },
   ];
 
   return (
@@ -211,7 +213,15 @@ export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) 
         <>
           {selectedGame && (
             <div className="minigame-detail" data-training-detail="">
-              <h3>{selectedGame.name}</h3>
+              <h3 className="minigame-detail-title">
+                <UiIcon
+                  className="minigame-detail-icon"
+                  src={getTrainingGameIcon(selectedGame.id)}
+                  alt=""
+                  size={32}
+                />
+                {selectedGame.name}
+              </h3>
               {playing ? (
                 <>
                   <MiniGameCanvas
@@ -242,7 +252,9 @@ export function TrainingView({ embedded = false }: { embedded?: boolean } = {}) 
             <div className="minigame-grid">
               {games.map(game => (
                 <div key={game.id} className={`minigame-card ${selectedGame?.id === game.id ? 'selected' : ''}`} onClick={() => { setSelectedGame(game); setSubmitError(null); }}>
-                  <span className="minigame-icon">{game.icon}</span>
+                  <span className="minigame-icon">
+                    <UiIcon src={getTrainingGameIcon(game.id)} alt="" size={44} />
+                  </span>
                   <h3>{game.name}</h3>
                   <span className="difficulty">{game.difficulty}</span>
                   {(cooldowns[game.id] ?? 0) > 0 && (

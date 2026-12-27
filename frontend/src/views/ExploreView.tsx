@@ -12,6 +12,8 @@ import {
   isAdultCompanion,
   partyBlockReason,
 } from '../lib/expeditionParty';
+import { UiIcon } from '../components/shared/UiIcon';
+import { getExpeditionBadgeIcon } from '../utils/uiIcons';
 
 const TUTORIAL_STEPS = [
   { title: 'Expeditions', text: 'Dispatch Adult companions from Camp to explore biomes and gather resources.' },
@@ -422,6 +424,12 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
             <div>
               <h3>Dispatch Expedition</h3>
               <p className="dispatch-biome-summary">
+                <UiIcon
+                  className="expedition-status-badge"
+                  src={getExpeditionBadgeIcon(selectedUnlocked)}
+                  alt={selectedUnlocked ? 'Unlocked' : 'Locked'}
+                  size={24}
+                />
                 <strong>{selected.name}</strong>
                 {' · '}
                 {mapCount} / {MAX_PARTIES_PER_MAP} parties
@@ -506,7 +514,15 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
             </>
           ) : (
             <div className="locked-panel">
-              <h3>🔒 Locked</h3>
+              <h3 className="locked-panel-title">
+                <UiIcon
+                  className="expedition-status-badge"
+                  src={getExpeditionBadgeIcon('locked')}
+                  alt=""
+                  size={28}
+                />
+                Locked
+              </h3>
               {selected.unlock_criteria && (
                 <div className="unlock-requirements">
                   <span className="unlock-icon">{selected.unlock_criteria.icon}</span>
@@ -601,6 +617,14 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
                   decoding="async"
                 />
                 <div className="active-expeditions-badge">{activeCount} / {MAX_PARTIES_PER_MAP}</div>
+                {isUnlocked && (
+                  <UiIcon
+                    className="expedition-status-badge biome-unlock-badge"
+                    src={getExpeditionBadgeIcon('unlocked')}
+                    alt="Unlocked"
+                    size={28}
+                  />
+                )}
               </div>
               <div className="biome-info">
                 <h3>{biome.name}</h3>
@@ -611,7 +635,14 @@ export function ExploreView({ embedded = false }: { embedded?: boolean } = {}) {
               </div>
               {!isUnlocked && (
                 <div className="lock-overlay">
-                  <div className="lock-icon">🔒</div>
+                  <div className="lock-icon">
+                    <UiIcon
+                      className="expedition-status-badge"
+                      src={getExpeditionBadgeIcon('locked')}
+                      alt="Locked"
+                      size={28}
+                    />
+                  </div>
                   {biome.unlock_criteria && (
                     <div className="unlock-tooltip">
                       <span className="unlock-icon">{biome.unlock_criteria.icon}</span>

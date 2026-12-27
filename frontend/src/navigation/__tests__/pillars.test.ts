@@ -33,6 +33,13 @@ describe('five-pillar navigation', () => {
       '/camp',
       '/economy',
     ]);
+    expect(PILLAR_TABS.map((tab) => tab.image)).toEqual([
+      '/assets/icons/nav_map.png',
+      '/assets/icons/nav_explore.png',
+      '/assets/icons/nav_hatchery.png',
+      '/assets/icons/nav_camp.png',
+      '/assets/icons/nav_shop.png',
+    ]);
   });
 
   it('highlights the matching pillar, including nested and query-tab routes', () => {

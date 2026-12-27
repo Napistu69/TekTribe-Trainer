@@ -1,3 +1,5 @@
+import { getNavIcon } from '../utils/uiIcons';
+
 export type PillarId = 'map' | 'explore' | 'hatchery' | 'camp' | 'shop';
 
 export interface PillarTab {
@@ -8,11 +10,11 @@ export interface PillarTab {
 }
 
 export const PILLAR_TABS: PillarTab[] = [
-  { id: 'map', label: 'Map', image: '/assets/Habitat & Camp/habitat.png', path: '/' },
-  { id: 'explore', label: 'Explore', image: '/assets/Explore & Biomes/Stonecrest_Square.avif', path: '/world' },
-  { id: 'hatchery', label: 'Hatchery', image: '/assets/Habitat & Camp/hatchery.png', path: '/hatchery' },
-  { id: 'camp', label: 'Camp', image: '/assets/Habitat & Camp/camp_bg.jpg', path: '/camp' },
-  { id: 'shop', label: 'Shop', image: '/assets/Currency & Resource/ELE_Dust.png', path: '/economy' },
+  { id: 'map', label: 'Map', image: getNavIcon('map'), path: '/' },
+  { id: 'explore', label: 'Explore', image: getNavIcon('explore'), path: '/world' },
+  { id: 'hatchery', label: 'Hatchery', image: getNavIcon('hatchery'), path: '/hatchery' },
+  { id: 'camp', label: 'Camp', image: getNavIcon('camp'), path: '/camp' },
+  { id: 'shop', label: 'Shop', image: getNavIcon('shop'), path: '/economy' },
 ];
 
 export const HATCHERY_TABS = ['incubator', 'nursery'] as const;
