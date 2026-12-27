@@ -1,9 +1,11 @@
 """Inventory API router — REST endpoints for items and inventory."""
 from fastapi import APIRouter, Depends, Header, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.services import session_service, inventory_service
+from app.services.purchase_quantity import MAX_PURCHASE_QUANTITY
 
 router = APIRouter(prefix="/inventory", tags=["inventory"])
 
@@ -25,6 +27,11 @@ async def get_current_user_id(authorization: str = Header(None, alias="Authoriza
     return user_id
 
 
+class InventoryPurchaseRequest(BaseModel):
+    item_id: str
+    quantity: int = Field(default=1, ge=1, le=MAX_PURCHASE_QUANTITY)
+
+
 @router.get("", include_in_schema=False)
 @router.get("/")
 async def get_inventory(
@@ -39,22 +46,21 @@ async def get_inventory(
 
 @router.post("/purchase")
 async def purchase_item(
-    request: dict,
+    request: InventoryPurchaseRequest,
     authorization: str = Header(None, alias="Authorization"),
     db: AsyncSession = Depends(get_db),
 ):
     """Purchase an item from the shop."""
     user_id = await get_current_user_id(authorization)
-    item_id = request.get("item_id")
-    quantity = request.get("quantity", 1)
-    
-    if not item_id:
+    if not request.item_id:
         raise HTTPException(status_code=400, detail="item_id required")
-    
-    result = await inventory_service.purchase_item(db, user_id, item_id, quantity)
+
+    result = await inventory_service.purchase_item(
+        db, user_id, request.item_id, request.quantity
+    )
     if not result["success"]:
         raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            status_code=result.get("status_code", status.HTTP_402_PAYMENT_REQUIRED),
             detail=result["error"],
         )
     return result

@@ -246,6 +246,7 @@ h1, h2, h3, h4, h5, h6 {
 .care-action-btn,
 .inventory-use-btn,
 .wallet-convert-qty-btn,
+.shop-qty-btn,
 .wallet-companion-option,
 .feed-option,
 .dialog-choice {
@@ -317,7 +318,8 @@ input,
 select,
 textarea,
 .forge-times input,
-.wallet-convert-custom input {
+.wallet-convert-custom input,
+.shop-qty-custom input {
   background: var(--field-bg);
   border: 1px solid var(--field-border);
   border-radius: 9999px;

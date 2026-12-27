@@ -3,6 +3,15 @@ import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
 import { isDeprecatedCareItem } from '../lib/deprecatedCareItems';
 import { AssetIcon } from '../components/shared/AssetIcon';
+import { ShopQuantityControls } from '../components/shop/ShopQuantityControls';
+import {
+  canBuyShopQuantity,
+  maxAffordableQuantity,
+  maxShopQuantity,
+  resolveShopQuantity,
+  shopPurchaseTotal,
+  type ShopQtyMode,
+} from '../lib/shopQuantity';
 
 interface ShopItem {
   item_id: string;
@@ -18,6 +27,7 @@ interface EggOffering {
   cost: number;
   currency: string;
   daily_stock: number;
+  remaining_stock?: number;
   upgrade_chance: number;
 }
 
@@ -65,8 +75,17 @@ const CURRENCY_LABELS: Record<string, string> = {
   cuboid: 'Cuboids',
 };
 
+interface QtyState {
+  mode: ShopQtyMode;
+  custom: number;
+}
+
 interface EconomyViewProps {
   companionUuid?: string;
+}
+
+function defaultQty(): QtyState {
+  return { mode: 1, custom: 1 };
 }
 
 export function EconomyView(_companionUuid?: EconomyViewProps) {
@@ -77,6 +96,7 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
   const [tab, setTab] = useState<'shop' | 'eggs' | 'incubators' | 'history'>('shop');
   const [incubatorOffers, setIncubatorOffers] = useState<IncubatorOffer[]>([]);
   const [ownedCounts, setOwnedCounts] = useState<Record<string, number>>({});
+  const [qtyByCard, setQtyByCard] = useState<Record<string, QtyState>>({});
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const dust = useEconomyStore((s) => s.dust);
   const shard = useEconomyStore((s) => s.shard);
@@ -88,6 +108,28 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => {
+      if (mountedRef.current) setMessage(null);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [message]);
+
+  const fetchEggOfferings = async () => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/shop/eggs`, {
+        headers: sessionToken ? { Authorization: `Bearer ${sessionToken}` } : undefined,
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (mountedRef.current) setEggOfferings(data.offerings || []);
+      }
+    } catch (err) {
+      console.error('Failed to fetch egg offerings:', err);
+    }
+  };
 
   useEffect(() => {
     if (!sessionToken) return;
@@ -102,17 +144,6 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
         }
       } catch (err) {
         console.error('Failed to fetch shop items:', err);
-      }
-    };
-    const fetchEggOfferings = async () => {
-      try {
-        const response = await fetch(`${import.meta.env.VITE_API_URL}/api/shop/eggs`);
-        if (response.ok) {
-          const data = await response.json();
-          if (mountedRef.current) setEggOfferings(data.offerings || []);
-        }
-      } catch (err) {
-        console.error('Failed to fetch egg offerings:', err);
       }
     };
     const fetchIncubatorCatalog = async () => {
@@ -166,7 +197,34 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
     fetchBalance();
   }, [sessionToken, setBalance]);
 
-  const handlePurchase = async (itemId: string) => {
+  const qtyState = (cardId: string) => qtyByCard[cardId] ?? defaultQty();
+
+  const setCardMode = (cardId: string, mode: ShopQtyMode) => {
+    setQtyByCard((prev) => ({
+      ...prev,
+      [cardId]: { ...(prev[cardId] ?? defaultQty()), mode },
+    }));
+  };
+
+  const setCardCustom = (cardId: string, custom: number) => {
+    setQtyByCard((prev) => ({
+      ...prev,
+      [cardId]: { mode: 'custom', custom },
+    }));
+  };
+
+  const refreshBalance = async () => {
+    if (!sessionToken) return;
+    const balanceRes = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
+      headers: { Authorization: `Bearer ${sessionToken}` },
+    });
+    if (balanceRes.ok) {
+      const balanceData = await balanceRes.json();
+      if (mountedRef.current) setBalance(balanceData);
+    }
+  };
+
+  const handlePurchase = async (itemId: string, quantity: number) => {
     if (!sessionToken) return;
     setPurchasing(itemId);
     setMessage(null);
@@ -177,21 +235,15 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
           Authorization: `Bearer ${sessionToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ item_id: itemId, quantity: 1 }),
+        body: JSON.stringify({ item_id: itemId, quantity }),
       });
       if (response.ok) {
         const item = items.find(i => i.item_id === itemId);
-        setMessage(`Purchased ${item?.name}!`);
-        const balanceRes = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (balanceRes.ok) {
-          const balanceData = await balanceRes.json();
-          if (mountedRef.current) setBalance(balanceData);
-        }
+        setMessage(quantity > 1 ? `Purchased ${quantity}× ${item?.name}!` : `Purchased ${item?.name}!`);
+        await refreshBalance();
       } else {
         const err = await response.json();
-        setMessage(err.detail || 'Purchase failed');
+        setMessage(typeof err.detail === 'string' ? err.detail : 'Purchase failed');
       }
     } catch (err) {
       setMessage('Network error');
@@ -200,7 +252,7 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
     }
   };
 
-  const handleEggPurchase = async (rarity: string) => {
+  const handleEggPurchase = async (rarity: string, quantity: number) => {
     if (!sessionToken) return;
     setPurchasing(rarity);
     setMessage(null);
@@ -211,22 +263,21 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
           Authorization: `Bearer ${sessionToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ rarity }),
+        body: JSON.stringify({ rarity, quantity }),
       });
       if (response.ok) {
         const result = await response.json();
         const upgradeText = result.upgraded ? ` (Upgraded to ${result.rarity}!)` : '';
-        setMessage(`Purchased ${result.rarity} egg${upgradeText}`);
-        const balanceRes = await fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
-          headers: { Authorization: `Bearer ${sessionToken}` },
-        });
-        if (balanceRes.ok) {
-          const balanceData = await balanceRes.json();
-          if (mountedRef.current) setBalance(balanceData);
-        }
+        setMessage(
+          quantity > 1
+            ? `Purchased ${quantity} ${rarity} eggs`
+            : `Purchased ${result.rarity} egg${upgradeText}`,
+        );
+        await refreshBalance();
+        await fetchEggOfferings();
       } else {
         const err = await response.json();
-        setMessage(err.detail || 'Purchase failed');
+        setMessage(typeof err.detail === 'string' ? err.detail : 'Purchase failed');
       }
     } catch (err) {
       setMessage('Network error');
@@ -235,7 +286,7 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
     }
   };
 
-  const handleIncubatorPurchase = async (incubatorType: string) => {
+  const handleIncubatorPurchase = async (incubatorType: string, quantity: number) => {
     if (!sessionToken) return;
     setPurchasing(incubatorType);
     setMessage(null);
@@ -246,23 +297,19 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
           Authorization: `Bearer ${sessionToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ incubator_type: incubatorType }),
+        body: JSON.stringify({ incubator_type: incubatorType, quantity }),
       });
       if (response.ok) {
         const result = await response.json();
-        setMessage(`Purchased ${result.name || 'incubator'}!`);
-        const [balanceRes, ownedRes] = await Promise.all([
-          fetch(`${import.meta.env.VITE_API_URL}/api/economy/balance`, {
-            headers: { Authorization: `Bearer ${sessionToken}` },
-          }),
-          fetch(`${import.meta.env.VITE_API_URL}/api/incubators`, {
-            headers: { Authorization: `Bearer ${sessionToken}` },
-          }),
-        ]);
-        if (balanceRes.ok) {
-          const balanceData = await balanceRes.json();
-          if (mountedRef.current) setBalance(balanceData);
-        }
+        setMessage(
+          quantity > 1
+            ? `Purchased ${quantity}× ${result.name || 'incubator'}!`
+            : `Purchased ${result.name || 'incubator'}!`,
+        );
+        const ownedRes = await fetch(`${import.meta.env.VITE_API_URL}/api/incubators`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        await refreshBalance();
         if (ownedRes.ok) {
           const ownedData = await ownedRes.json();
           if (mountedRef.current) setOwnedCounts(ownedData.owned_counts || {});
@@ -283,6 +330,55 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
     if (currency === 'shard') return shard;
     if (currency === 'cuboid') return cuboid;
     return 0;
+  };
+
+  const renderPurchase = (options: {
+    cardId: string;
+    unitPrice: number;
+    currency: string;
+    remainingCap?: number | null;
+    purchasingKey: string;
+    buyLabel?: string;
+    onBuy: (quantity: number) => void;
+  }) => {
+    const { cardId, unitPrice, currency, remainingCap, purchasingKey, buyLabel, onBuy } = options;
+    const balance = balanceFor(currency);
+    const state = qtyState(cardId);
+    const maxQty = maxShopQuantity(balance, unitPrice, remainingCap);
+    const quantity = resolveShopQuantity(state.mode, state.custom, maxQty);
+    const total = shopPurchaseTotal(unitPrice, quantity);
+    const capReached = remainingCap != null && remainingCap < 1;
+    const maxDisabled = capReached || maxAffordableQuantity(balance, unitPrice) < 1;
+    const canBuy = canBuyShopQuantity({ balance, unitPrice, quantity, remainingCap });
+    const icon = CURRENCY_ICONS[currency] || CURRENCY_ICONS.dust;
+
+    return (
+      <div className="shop-card-purchase">
+        <ShopQuantityControls
+          itemKey={cardId}
+          qtyMode={state.mode}
+          customQty={state.custom}
+          resolvedQty={quantity}
+          maxDisabled={maxDisabled}
+          onMode={(mode) => setCardMode(cardId, mode)}
+          onCustom={(value) => setCardCustom(cardId, value)}
+        />
+        <div className="shop-card-buy-row">
+          <span className="item-cost" data-shop-total={cardId}>
+            <img className="cost-icon" src={icon} alt="" />
+            {total.toLocaleString()}
+            {currency !== 'dust' ? ` ${CURRENCY_LABELS[currency] || currency}` : ''}
+          </span>
+          <button
+            className="btn-buy"
+            onClick={() => onBuy(quantity)}
+            disabled={!canBuy || purchasing === purchasingKey}
+          >
+            {capReached ? (buyLabel || 'Owned') : purchasing === purchasingKey ? '...' : 'Buy'}
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -320,17 +416,17 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
               <div className="shop-card-info">
                 <span className="item-name">{item.name}</span>
                 <span className="item-description">{item.description}</span>
+                <span className="item-cost shop-unit-cost">
+                  <img className="cost-icon" src="/assets/Currency & Resource/ELE_Dust_20.png" alt="✦" /> {item.cost} each
+                </span>
               </div>
-              <div className="shop-card-purchase">
-                <span className="item-cost"><img className="cost-icon" src="/assets/Currency & Resource/ELE_Dust_20.png" alt="✦" /> {item.cost}</span>
-                <button
-                  className="btn-buy"
-                  onClick={() => handlePurchase(item.item_id)}
-                  disabled={dust < item.cost || purchasing === item.item_id}
-                >
-                  {purchasing === item.item_id ? '...' : 'Buy'}
-                </button>
-              </div>
+              {renderPurchase({
+                cardId: item.item_id,
+                unitPrice: item.cost,
+                currency: 'dust',
+                purchasingKey: item.item_id,
+                onBuy: (quantity) => handlePurchase(item.item_id, quantity),
+              })}
             </div>
           ))}
         </div>
@@ -338,30 +434,36 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
 
       {tab === 'eggs' && (
         <div className="shop-grid">
-          {eggOfferings.map((egg) => (
-            <div key={egg.rarity} className="shop-card">
-              <div className="shop-card-icon">
-                <img className="item-image" src={EGG_IMAGES[egg.rarity] || EGG_IMAGES.common} alt={egg.rarity} />
+          {eggOfferings.map((egg) => {
+            const remaining = egg.remaining_stock ?? egg.daily_stock;
+            return (
+              <div key={egg.rarity} className="shop-card">
+                <div className="shop-card-icon">
+                  <img className="item-image" src={EGG_IMAGES[egg.rarity] || EGG_IMAGES.common} alt={egg.rarity} />
+                </div>
+                <div className="shop-card-info">
+                  <span className="item-name" style={{ color: RARITY_COLORS[egg.rarity] }}>{egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)}</span>
+                  <span className="item-description">
+                    Random {egg.rarity} companion
+                    {egg.upgrade_chance > 0 && ` (${Math.round(egg.upgrade_chance * 100)}% chance for next tier)`}
+                  </span>
+                  <span className="item-description">{remaining} / {egg.daily_stock} left today</span>
+                  <span className="item-cost shop-unit-cost">
+                    <img className="cost-icon" src="/assets/Currency & Resource/ELE_Shard_20.png" alt="◆" /> {egg.cost} each
+                  </span>
+                </div>
+                {renderPurchase({
+                  cardId: `egg-${egg.rarity}`,
+                  unitPrice: egg.cost,
+                  currency: 'shard',
+                  remainingCap: remaining,
+                  purchasingKey: egg.rarity,
+                  buyLabel: 'Sold out',
+                  onBuy: (quantity) => handleEggPurchase(egg.rarity, quantity),
+                })}
               </div>
-              <div className="shop-card-info">
-                <span className="item-name" style={{ color: RARITY_COLORS[egg.rarity] }}>{egg.rarity.charAt(0).toUpperCase() + egg.rarity.slice(1)}</span>
-                <span className="item-description">
-                  Random {egg.rarity} companion
-                  {egg.upgrade_chance > 0 && ` (${Math.round(egg.upgrade_chance * 100)}% chance for next tier)`}
-                </span>
-              </div>
-              <div className="shop-card-purchase">
-                <span className="item-cost"><img className="cost-icon" src="/assets/Currency & Resource/ELE_Shard_20.png" alt="◆" /> {egg.cost}</span>
-                <button
-                  className="btn-buy"
-                  onClick={() => handleEggPurchase(egg.rarity)}
-                  disabled={shard < egg.cost || purchasing === egg.rarity}
-                >
-                  {purchasing === egg.rarity ? '...' : 'Buy'}
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -369,7 +471,7 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
         <div className="shop-grid" data-incubator-shop="">
           {incubatorOffers.map((item) => {
             const owned = ownedCounts[item.incubator_type] || 0;
-            const atCap = item.max_owned != null && owned >= item.max_owned;
+            const remainingCap = item.max_owned != null ? Math.max(0, item.max_owned - owned) : null;
             const currency = item.currency || 'dust';
             return (
               <div key={item.incubator_type} className="shop-card incubator-shop-card">
@@ -393,20 +495,20 @@ export function EconomyView(_companionUuid?: EconomyViewProps) {
                   {item.max_owned != null && (
                     <span className="incubator-cap-badge">{owned} / {item.max_owned} owned</span>
                   )}
-                </div>
-                <div className="shop-card-purchase">
-                  <span className="item-cost incubator-currency-badge">
+                  <span className="item-cost shop-unit-cost incubator-currency-badge">
                     <img className="cost-icon" src={CURRENCY_ICONS[currency]} alt="" />
-                    {item.cost} {CURRENCY_LABELS[currency] || currency}
+                    {item.cost} {CURRENCY_LABELS[currency] || currency} each
                   </span>
-                  <button
-                    className="btn-buy"
-                    onClick={() => handleIncubatorPurchase(item.incubator_type)}
-                    disabled={atCap || balanceFor(item.currency) < item.cost || purchasing === item.incubator_type}
-                  >
-                    {atCap ? 'Owned' : purchasing === item.incubator_type ? '...' : 'Buy'}
-                  </button>
                 </div>
+                {renderPurchase({
+                  cardId: item.incubator_type,
+                  unitPrice: item.cost,
+                  currency,
+                  remainingCap,
+                  purchasingKey: item.incubator_type,
+                  buyLabel: 'Owned',
+                  onBuy: (quantity) => handleIncubatorPurchase(item.incubator_type, quantity),
+                })}
               </div>
             );
           })}
