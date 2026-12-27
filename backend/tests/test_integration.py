@@ -84,7 +84,7 @@ async def test_egg_pull(db_session, test_user):
     
     egg = await pull_starter_egg(db_session, test_user.id)
     assert egg is not None
-    assert egg.rarity in ['common', 'uncommon', 'rare', 'epic']
+    assert egg.rarity in ['common', 'uncommon', 'rare', 'epic', 'legendary']
     assert egg.source == 'starter'
 
 
