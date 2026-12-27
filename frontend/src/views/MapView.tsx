@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
 import { useEconomyStore } from '../stores/economyStore';
+import { AssetIcon } from '../components/shared/AssetIcon';
 
 interface Station {
   id: string;
@@ -193,7 +194,12 @@ export function MapView() {
           </div>
           <div>
             <dt>Pickaxe</dt>
-            <dd>{pickaxeLabel(worldState, worldLoading, signedIn)}</dd>
+            <dd className="sanctuary-pickaxe-label">
+              {worldState?.tool_tier && (
+                <AssetIcon id={worldState.tool_tier} alt="" size="compact" />
+              )}
+              {pickaxeLabel(worldState, worldLoading, signedIn)}
+            </dd>
           </div>
           <div>
             <dt>Balance</dt>
