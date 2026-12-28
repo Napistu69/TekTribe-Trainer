@@ -1,12 +1,18 @@
 import { createHash } from 'crypto';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { resolve } from 'path';
 import * as THREE from 'three';
 import { ZONE_LIMIT } from '../controls';
+import { FP_EYE_HEIGHT } from '../cameraMode';
 import {
-  CAMP_VALLEY_SKY_URL,
+  GROUND_SKIRT_RADIUS_M,
+  GROUND_SKIRT_Y,
+  PLAYABLE_FLOOR_EDGE_M,
   PLAYABLE_HALF_EXTENT,
+  RIDGE_MAX_TOP_Y,
+  RIDGE_RING_INNER_M,
   SKY_DOME_RADIUS,
+  SKY_HORIZON_Y,
   STONECREST_SKY_URL,
   TEK_BARRIER_FRAGMENT,
   TEK_CYAN,
@@ -25,11 +31,6 @@ import {
   tekBarrierUniforms,
   updateTekBarrierUniforms,
 } from '../stonecrestContainment';
-import {
-  CAMP_CAMERA_FAR,
-  CAMP_SKY_HORIZON_Y,
-  CAMP_SKY_RADIUS,
-} from '../../components/camp/campValleySky';
 
 const srcRoot = resolve(__dirname, '../..');
 const publicRoot = resolve(__dirname, '../../../public');
@@ -45,27 +46,26 @@ function sha256(filePath: string): string {
 describe('Stonecrest ARK containment helpers', () => {
   it('exposes approved skybox URLs, camera far plane, and Tek barrier colors', () => {
     expect(STONECREST_SKY_URL).toBe('/assets/skybox/stonecrest_edge_sky_4k.webp');
-    expect(CAMP_VALLEY_SKY_URL).toBe('/assets/skybox/camp_ember_valley_sky_4k.webp');
     expect(SKY_DOME_RADIUS).toBe(200);
     expect(WORLD_CAMERA_FAR).toBeGreaterThanOrEqual(450);
     expect(TEK_CYAN).toBe('#29E0C8');
     expect(TEK_GOLD).toBe('#E8C46A');
     expect(PLAYABLE_HALF_EXTENT).toBe(ZONE_LIMIT);
     expect(TEK_DOME_RADIUS).toBeGreaterThan(ZONE_LIMIT * Math.SQRT2);
-    expect(CAMP_SKY_RADIUS).toBeGreaterThan(20);
-    expect(CAMP_CAMERA_FAR).toBeGreaterThan(CAMP_SKY_RADIUS + 20);
-    expect(CAMP_SKY_HORIZON_Y).toBeLessThan(0);
+    expect(SKY_HORIZON_Y).toBe(FP_EYE_HEIGHT);
+    expect(RIDGE_RING_INNER_M).toBeGreaterThan(ZONE_LIMIT * 3);
+    expect(RIDGE_MAX_TOP_Y).toBeLessThan(FP_EYE_HEIGHT);
+    expect(GROUND_SKIRT_RADIUS_M).toBeGreaterThan(PLAYABLE_FLOOR_EDGE_M + 40);
+    expect(GROUND_SKIRT_Y).toBeLessThan(0);
   });
 
-  it('verifies staged 4K WebP skyboxes by hash and byte size', () => {
+  it('verifies the staged 4K Stonecrest WebP skybox by hash and byte size', () => {
     const worldPath = resolve(publicRoot, 'assets/skybox/stonecrest_edge_sky_4k.webp');
     const campPath = resolve(publicRoot, 'assets/skybox/camp_ember_valley_sky_4k.webp');
     const worldBytes = readFileSync(worldPath);
-    const campBytes = readFileSync(campPath);
     expect(worldBytes.byteLength).toBe(360982);
-    expect(campBytes.byteLength).toBe(346506);
     expect(sha256(worldPath)).toBe('d2f80db29257228be5aa93c8ffc9bba2c32c988e45b105c1911a6d524989ade3');
-    expect(sha256(campPath)).toBe('04e57ca7902b8043af560132c06ddb9b810336fea2130f57c318ad84496defea');
+    expect(existsSync(campPath)).toBe(false);
   });
 
   it('builds hex-barrier uniforms and updates player proximity each sample', () => {
@@ -146,14 +146,14 @@ describe('Stonecrest ARK containment helpers', () => {
     expect(textureDisposed).toBe(true);
   });
 
-  it('wires the three containment layers into /world and the valley sky into camp', () => {
+  it('wires the three containment layers into /world and restores the Camp dark backdrop', () => {
     const scene = readSrc('world/StonecrestEdgeScene.tsx');
     const camera = readSrc('world/cameraMode.ts');
     const canvas = readSrc('world/WorldCanvas.tsx');
     const layers = readSrc('world/StonecrestContainment.tsx');
     const camp = readSrc('components/camp/CampSanctuary3D.tsx');
-    const campSky = readSrc('components/camp/campValleySky.ts');
     expect(scene).toContain('<StonecrestSkyDome');
+    expect(scene).toContain('<StonecrestGroundSkirt');
     expect(scene).toContain('<BasaltRidgeRing');
     expect(scene).toContain('<TekContainmentDome');
     expect(scene).toContain('fogExp2');
@@ -164,10 +164,11 @@ describe('Stonecrest ARK containment helpers', () => {
     expect(layers).toContain('STONECREST_SKY_URL');
     expect(layers).toContain('disposeSkyResources');
     expect(layers).toContain('updateTekBarrierUniforms');
-    expect(camp).toContain('createCampValleySkyDome');
-    expect(camp).toContain('CAMP_CAMERA_FAR');
-    expect(campSky).toContain('CAMP_VALLEY_SKY_URL');
-    expect(readSrc('world/stonecrestContainment.ts')).toContain(CAMP_VALLEY_SKY_URL);
+    expect(layers).toContain('GROUND_SKIRT_RADIUS_M');
+    expect(camp).toContain('#16101c');
+    expect(camp).not.toContain('createCampValleySkyDome');
+    expect(camp).not.toContain('campValleySky');
     expect(camp).not.toContain('UnrealBloom');
+    expect(existsSync(resolve(srcRoot, 'components/camp/campValleySky.ts'))).toBe(false);
   });
 });
