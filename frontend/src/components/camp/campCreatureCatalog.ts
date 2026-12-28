@@ -9,7 +9,7 @@ export interface CampCreatureLook {
   body: string;
   accent: string;
   belly: string;
-  plan: 'biped' | 'quad' | 'flyer' | 'dodo' | 'raptor' | 'parasaur' | 'ankylo' | 'stego' | 'rex' | 'dilo';
+  plan: 'biped' | 'quad' | 'flyer' | 'dodo' | 'raptor' | 'parasaur' | 'ankylo' | 'stego' | 'rex' | 'dilo' | 'carno';
 }
 
 export const CAMP_STEGO_GLB = '/assets/3d/creatures/stego_v03.glb';
@@ -46,6 +46,15 @@ export const CAMP_DILO_MORPH = 'Frill_Flare';
 export const CAMP_DILO_BONES = 38;
 export const CAMP_DILO_SOURCE_SIZE_M = { width: 0.843, length: 2.401, height: 1.177 } as const;
 export const CAMP_DILO_SCALE = 1.0;
+export const CAMP_CARNO_GLB = '/assets/3d/creatures/carno_v03.glb';
+export const CAMP_CARNO_SHA256 = 'f4168a9a7f2f4276cb4f2abe8c28cd17f8bfbc0cc35a252e9d49ec4302be72b9';
+export const CAMP_CARNO_FILE = 'carno_v03.glb';
+export const CAMP_CARNO_IDLE = 'Carno_Idle';
+export const CAMP_CARNO_WALK = 'Carno_Walk';
+export const CAMP_CARNO_HEADBUTT = 'Carno_Headbutt';
+export const CAMP_CARNO_BONES = 30;
+export const CAMP_CARNO_SOURCE_SIZE_M = { width: 1.501, length: 4.545, height: 2.592 } as const;
+export const CAMP_CARNO_SCALE = 0.54;
 export const CAMP_DEFAULT_ROAM_PADDING = 0.22;
 
 const SPECIES_ALIASES: Record<string, string> = {
@@ -62,6 +71,9 @@ const SPECIES_ALIASES: Record<string, string> = {
   dilo: 'dilo',
   dilophosaurus: 'dilo',
   dilophosaur: 'dilo',
+  carno: 'carno',
+  carnotaurus: 'carno',
+  carnotaur: 'carno',
   ankylo: 'ankylo',
   ankylosaurus: 'ankylo',
   rex: 'rex',
@@ -177,16 +189,16 @@ const LOOKS: Record<string, CampCreatureLook> = {
   },
   carno: {
     species: 'carno',
-    glb: null,
-    idle: null,
-    walk: null,
-    greet: null,
-    scale: 0.96,
-    roamPadding: CAMP_DEFAULT_ROAM_PADDING,
+    glb: CAMP_CARNO_GLB,
+    idle: CAMP_CARNO_IDLE,
+    walk: CAMP_CARNO_WALK,
+    greet: CAMP_CARNO_HEADBUTT,
+    scale: CAMP_CARNO_SCALE,
+    roamPadding: 1.28,
     body: '#8A3A32',
     accent: '#E8C46A',
     belly: '#C4A090',
-    plan: 'biped',
+    plan: 'carno',
   },
   argent: {
     species: 'argent',
@@ -283,4 +295,4 @@ export function campActorPadding(species: string): number {
   return campCreatureLook(species).roamPadding;
 }
 
-export const CAMP_GLB_SPECIES = ['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex', 'dilo'] as const;
+export const CAMP_GLB_SPECIES = ['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex', 'dilo', 'carno'] as const;

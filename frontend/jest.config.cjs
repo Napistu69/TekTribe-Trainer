@@ -21,5 +21,18 @@ module.exports = {
         },
       },
     ],
+    '^.+\\.jsx?$': [
+      'ts-jest',
+      {
+        tsconfig: {
+          allowJs: true,
+          module: 'commonjs',
+          moduleResolution: 'node',
+          esModuleInterop: true,
+          isolatedModules: true,
+        },
+      },
+    ],
   },
+  transformIgnorePatterns: ['/node_modules/(?!three/examples/jsm/)'],
 };

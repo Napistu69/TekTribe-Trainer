@@ -15,6 +15,12 @@ import {
   type CampCompanionSeed,
 } from '../campRoaming';
 import {
+  CAMP_CARNO_GLB,
+  CAMP_CARNO_HEADBUTT,
+  CAMP_CARNO_IDLE,
+  CAMP_CARNO_SCALE,
+  CAMP_CARNO_SOURCE_SIZE_M,
+  CAMP_CARNO_WALK,
   CAMP_DILO_GLB,
   CAMP_DILO_IDLE,
   CAMP_DILO_SCALE,
@@ -127,7 +133,7 @@ describe('camp roaming state machine', () => {
 
 describe('camp creature catalog', () => {
   it('wires Raptor v02 beside the existing GLB companions and falls back for other species', () => {
-    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex', 'dilo']);
+    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex', 'dilo', 'carno']);
     expect(campCreatureLook('raptor').glb).toBe('/assets/3d/creatures/raptor_v02.glb');
     expect(campCreatureLook('raptor').idle).toBe('Raptor_Idle');
     expect(campCreatureLook('raptor').walk).toBe('Raptor_Run');
@@ -140,6 +146,8 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('stego').plan).toBe('stego');
     expect(campCreatureLook('dilo').glb).toBe(CAMP_DILO_GLB);
     expect(campCreatureLook('dilo').plan).toBe('dilo');
+    expect(campCreatureLook('carno').glb).toBe(CAMP_CARNO_GLB);
+    expect(campCreatureLook('carno').plan).toBe('carno');
   });
 
   it('maps Parasaurolophus aliases onto parasaur_v08 clips and a camp-scale footprint', () => {
@@ -218,6 +226,32 @@ describe('camp creature catalog', () => {
       CAMP_PARASAUR_SOURCE_SIZE_M.height * CAMP_PARASAUR_SCALE,
     );
   });
+
+  it('maps Carnotaurus aliases onto carno_v03 clips and a camp-scale footprint', () => {
+    expect(resolveCampSpecies('Carnotaurus')).toBe('carno');
+    expect(resolveCampSpecies('carno-taurus')).toBe('carno');
+    expect(resolveCampSpecies('Carnotaur')).toBe('carno');
+    expect(campCreatureLook('carnotaurus').glb).toBe(CAMP_CARNO_GLB);
+    expect(campCreatureLook('carno').glb).toBe('/assets/3d/creatures/carno_v03.glb');
+    expect(campCreatureLook('carno').idle).toBe(CAMP_CARNO_IDLE);
+    expect(campCreatureLook('carno').walk).toBe(CAMP_CARNO_WALK);
+    expect(campCreatureLook('carno').greet).toBe(CAMP_CARNO_HEADBUTT);
+    expect(campCreatureLook('carno').idle).toBe('Carno_Idle');
+    expect(campCreatureLook('carno').walk).toBe('Carno_Walk');
+    expect(campCreatureLook('carno').greet).toBe('Carno_Headbutt');
+    expect(campCreatureLook('carno').scale).toBe(CAMP_CARNO_SCALE);
+    expect(CAMP_CARNO_SOURCE_SIZE_M).toEqual({ width: 1.501, length: 4.545, height: 2.592 });
+    expect(campCreatureLook('carno').scale * CAMP_CARNO_SOURCE_SIZE_M.height).toBeGreaterThan(
+      campCreatureLook('dilo').scale * CAMP_DILO_SOURCE_SIZE_M.height,
+    );
+    expect(campCreatureLook('carno').scale * CAMP_CARNO_SOURCE_SIZE_M.length).toBeGreaterThan(
+      campCreatureLook('dilo').scale * CAMP_DILO_SOURCE_SIZE_M.length,
+    );
+    expect(campCreatureLook('carno').scale * CAMP_CARNO_SOURCE_SIZE_M.height).toBeLessThan(
+      CAMP_REX_SOURCE_SIZE_M.height * CAMP_REX_SCALE,
+    );
+    expect(campActorPadding('carno')).toBeGreaterThan(CAMP_CARNO_SOURCE_SIZE_M.length * CAMP_CARNO_SCALE * 0.45);
+  });
 });
 
 describe('Parasaur roaming clearance', () => {
@@ -256,6 +290,29 @@ describe('Tyrannosaurus roaming clearance', () => {
       rng,
     );
     expect(actors[0].species).toBe('tyrannosaurus_rex');
+    for (let step = 0; step < 520; step += 1) {
+      tickCampRoaming(actors, 0.05, rng);
+      actors.forEach((actor) => {
+        expect(actorInsideKeepOut(actor)).toBe(false);
+        expect(isBlocked(actor, CAMP_WORLD, campActorPadding(actor.species))).toBe(false);
+      });
+    }
+  });
+});
+
+describe('Carnotaurus roaming clearance', () => {
+  it('keeps Horn the Carnotaurus from clipping the hearth, trough, shelter, or standing stones', () => {
+    const rng = mulberry32(41);
+    const actors = spawnCampActors(
+      [
+        { uuid: 'horn', species: 'carnotaurus', name: 'Horn' },
+        { uuid: 'a', species: 'dodo', name: 'Pip' },
+        { uuid: 'b', species: 'raptor', name: 'Kite' },
+      ],
+      'carno',
+      rng,
+    );
+    expect(actors[0].species).toBe('carnotaurus');
     for (let step = 0; step < 520; step += 1) {
       tickCampRoaming(actors, 0.05, rng);
       actors.forEach((actor) => {
