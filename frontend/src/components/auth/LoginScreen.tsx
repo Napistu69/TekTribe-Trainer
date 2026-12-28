@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { loginWithPassport } from '../../lib/passport';
+import { startPasskeyLogin } from '../../lib/overseerId';
 
 export function LoginScreen() {
   const [loading, setLoading] = useState(false);
@@ -10,11 +10,10 @@ export function LoginScreen() {
     setError(null);
 
     try {
-      // Redirect to Passport login page
-      await loginWithPassport();
-      // No need to handle return - page will redirect
-    } catch (err: any) {
-      setError(err.message || 'Login failed. Please try again.');
+      await startPasskeyLogin();
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Login failed. Please try again.';
+      setError(message);
       setLoading(false);
     }
   };
@@ -42,11 +41,11 @@ export function LoginScreen() {
           onClick={handleLogin}
           disabled={loading}
         >
-          {loading ? 'Connecting...' : 'Sign In'}
+          {loading ? 'Connecting...' : 'Sign in with TekTribe Passkey'}
         </button>
 
         <p className="login-hint">
-          Sign in with email. No wallet setup required.
+          Sovereign sign-in at id.overseer.ae. Zero seed phrases, self-custody by passkey.
         </p>
       </div>
     </div>

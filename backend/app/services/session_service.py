@@ -7,11 +7,16 @@ import redis.asyncio as redis
 
 from app.core.config import settings
 
-# Redis connection pool
+# Kept for tests that reset pooled connections between event loops.
 redis_pool = redis.ConnectionPool.from_url(
     settings.redis_url,
     decode_responses=True,
 )
+
+
+def _client() -> redis.Redis:
+    """Open a short-lived Redis client bound to the current event loop."""
+    return redis.from_url(settings.redis_url, decode_responses=True)
 
 
 async def get_redis() -> redis.Redis:
@@ -21,31 +26,40 @@ async def get_redis() -> redis.Redis:
 
 async def create_session(user_id: str, token: str) -> None:
     """Store a session in Redis with TTL."""
-    r = await get_redis()
-    key = f"session:{token}"
-    value = json.dumps({
-        "user_id": user_id,
-        "created_at": str(datetime.now(timezone.utc)),
-    })
-    await r.setex(key, settings.session_ttl_hours * 3600, value)
+    r = _client()
+    try:
+        key = f"session:{token}"
+        value = json.dumps({
+            "user_id": user_id,
+            "created_at": str(datetime.now(timezone.utc)),
+        })
+        await r.setex(key, settings.session_ttl_hours * 3600, value)
+    finally:
+        await r.aclose()
 
 
 async def validate_session(token: str) -> Optional[str]:
     """Validate a session token and return user_id if valid."""
-    r = await get_redis()
-    key = f"session:{token}"
-    data = await r.get(key)
-    if data is None:
-        return None
-    session = json.loads(data)
-    return session.get("user_id")
+    r = _client()
+    try:
+        key = f"session:{token}"
+        data = await r.get(key)
+        if data is None:
+            return None
+        session = json.loads(data)
+        return session.get("user_id")
+    finally:
+        await r.aclose()
 
 
 async def revoke_session(token: str) -> None:
     """Revoke a session token."""
-    r = await get_redis()
-    key = f"session:{token}"
-    await r.delete(key)
+    r = _client()
+    try:
+        key = f"session:{token}"
+        await r.delete(key)
+    finally:
+        await r.aclose()
 
 
 async def revoke_all_user_sessions(user_id: str) -> None:

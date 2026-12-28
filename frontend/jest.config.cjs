@@ -9,18 +9,7 @@ module.exports = {
     '\\.(css|less)$': '<rootDir>/src/test/styleMock.cjs',
   },
   transform: {
-    '^.+\\.tsx?$': [
-      'ts-jest',
-      {
-        tsconfig: {
-          module: 'commonjs',
-          moduleResolution: 'node',
-          esModuleInterop: true,
-          jsx: 'react-jsx',
-          isolatedModules: true,
-        },
-      },
-    ],
+    '^.+\\.tsx?$': '<rootDir>/src/test/tsJestImportMeta.cjs',
     '^.+\\.jsx?$': [
       'ts-jest',
       {

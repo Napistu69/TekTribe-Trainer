@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { SOUND_MUTE_EVENT, SOUND_VOLUME_EVENT, worldAudio } from '../../world/worldAudio';
 import { applyTheme, readStoredTheme, THEME_PRESETS, type ThemeKey } from '../../theme/theme';
+import { buildOverseerLogoutUrl, revokeTrainerSession } from '../../lib/overseerId';
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -11,6 +12,7 @@ interface SettingsModalProps {
 export function SettingsModal({ onClose }: SettingsModalProps) {
   const navigate = useNavigate();
   const logout = useAuthStore((s) => s.logout);
+  const sessionToken = useAuthStore((s) => s.sessionToken);
   const [soundOn, setSoundOn] = useState(() => !worldAudio.isMuted());
   const [volumePct, setVolumePct] = useState(() => Math.round(worldAudio.getVolume() * 100));
   const [theme, setTheme] = useState<ThemeKey>(() => readStoredTheme());
@@ -31,21 +33,11 @@ export function SettingsModal({ onClose }: SettingsModalProps) {
   }, []);
 
   const handleLogout = async () => {
-    // Clear local auth state first
+    await revokeTrainerSession(sessionToken);
     logout();
     onClose();
-    
-    // Try to logout from Passport (don't wait for it)
-    try {
-      const { logoutPassport } = await import('../../lib/passport');
-      logoutPassport().catch(() => {});
-    } catch {
-      // Ignore errors
-    }
-    
-    // Force clear localStorage and navigate
     localStorage.removeItem('tektribe-auth');
-    navigate('/login');
+    window.location.assign(buildOverseerLogoutUrl(`${window.location.origin}/login`));
   };
 
   const handleShowTutorials = () => {

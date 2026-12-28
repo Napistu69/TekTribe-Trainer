@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
-import { initPassport } from './lib/passport';
 import { registerServiceWorker } from './service-worker-registration';
 import { OverseerDialog } from './components/overseer/OverseerDialog';
 import { HatcheryHubView } from './views/HatcheryHubView';
@@ -24,13 +23,6 @@ import './theme/glass.css';
 function App() {
   useEffect(() => {
     registerServiceWorker();
-  }, []);
-
-  useEffect(() => {
-    const clientId = import.meta.env.VITE_CLIENT_ID;
-    if (clientId) {
-      initPassport(clientId, `${window.location.origin}/callback`);
-    }
   }, []);
 
   return (
