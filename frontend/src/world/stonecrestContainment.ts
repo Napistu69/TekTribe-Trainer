@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { ZONE_LIMIT } from './controls';
 
 export const STONECREST_SKY_URL = '/assets/skybox/stonecrest_edge_sky_4k.webp';
-export const CAMP_VALLEY_SKY_URL = '/assets/skybox/camp_ember_valley_sky_4k.webp';
 
 export const SKY_DOME_RADIUS = 200;
 export const WORLD_CAMERA_FAR = 450;
+/** Match first-person eye height so the painted horizon sits at eye level. */
 export const SKY_HORIZON_Y = 1.65;
 
 export const PLAYABLE_HALF_EXTENT = ZONE_LIMIT;
@@ -17,9 +17,17 @@ export const TEK_PROXIMITY_FULL_M = 8;
 export const TEK_CYAN = '#29E0C8';
 export const TEK_GOLD = '#E8C46A';
 
-export const RIDGE_RING_INNER_M = 68;
-export const RIDGE_RING_OUTER_M = 102;
-export const RIDGE_SINK_Y = -5.4;
+export const PLAYABLE_FLOOR_EDGE_M = 20;
+export const GROUND_SKIRT_Y = -0.018;
+export const GROUND_SKIRT_RADIUS_M = 118;
+export const GROUND_SKIRT_COLOR = '#8A6B45';
+export const GROUND_SKIRT_OUTER_COLOR = '#6A6258';
+
+export const RIDGE_RING_INNER_M = 74;
+export const RIDGE_RING_OUTER_M = 108;
+export const RIDGE_SINK_Y = -2.35;
+export const RIDGE_MAX_HEIGHT_M = 3.35;
+export const RIDGE_MAX_TOP_Y = Number((RIDGE_SINK_Y + RIDGE_MAX_HEIGHT_M * 0.92).toFixed(3));
 
 export const WORLD_FOG_COLOR = '#6E7380';
 export const WORLD_FOG_DENSITY = 0.0138;

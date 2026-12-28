@@ -84,8 +84,12 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).not.toContain('UnrealBloom');
     expect(scene).not.toContain('EffectComposer');
     expect(scene).not.toContain('UnrealBloom');
-    expect(viewport).toContain('createCampValleySkyDome');
-    expect(viewport).toContain('CAMP_CAMERA_FAR');
-    expect(viewport).toContain('valleySky.dispose');
+    expect(viewport).toContain("scene.background = new THREE.Color('#16101c')");
+    expect(viewport).toContain("FogExp2('#1a1424', 0.038)");
+    expect(viewport).toContain('setClearColor(0x16101c, 1)');
+    expect(viewport).toContain('PerspectiveCamera(42, 1, 0.1, 60)');
+    expect(viewport).not.toContain('createCampValleySkyDome');
+    expect(viewport).not.toContain('campValleySky');
+    expect(viewport).not.toContain('camp_ember_valley_sky');
   });
 });

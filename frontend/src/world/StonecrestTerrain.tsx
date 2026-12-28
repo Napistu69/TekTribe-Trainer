@@ -7,14 +7,17 @@ import { useGLB } from './useGLB';
 
 export const TERRAIN_GLB = '/assets/3d/terrain/stonecrest_terrain_kit_v01.glb';
 
+export const PERIMETER_BORDER_WALL_PIECES = [
+  'cliff_rim_straight',
+  'cliff_rim_corner_inner',
+  'cliff_rim_corner_outer',
+] as const;
+
 export const TERRAIN_PIECES = [
   'tile_earth_flat',
   'tile_path_straight',
   'tile_path_corner',
   'tile_terrace_step',
-  'cliff_rim_straight',
-  'cliff_rim_corner_inner',
-  'cliff_rim_corner_outer',
   'boulder_ridge_large',
   'boulder_cluster_med',
   'stone_arch_ruin',

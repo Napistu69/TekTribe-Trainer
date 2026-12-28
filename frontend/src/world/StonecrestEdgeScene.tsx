@@ -7,7 +7,7 @@ import { StonecrestTerrain } from './StonecrestTerrain';
 import { cloneSkinnedGltfScene, useGLB } from './useGLB';
 import { AnkyloActor } from './AnkyloActor';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
-import { BasaltRidgeRing, StonecrestSkyDome, TekContainmentDome } from './StonecrestContainment';
+import { BasaltRidgeRing, StonecrestGroundSkirt, StonecrestSkyDome, TekContainmentDome } from './StonecrestContainment';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
 import { HarvestFx, type HarvestBurst } from './HarvestFx';
 import { MagnetPull, nodeTypeForPickup } from './PickupDrop';
@@ -256,6 +256,7 @@ export function StonecrestEdgeScene({
       />
 
       <StonecrestSkyDome />
+      <StonecrestGroundSkirt />
       <BasaltRidgeRing />
       <TekContainmentDome playerX={avatar.x} playerZ={avatar.z} />
 
