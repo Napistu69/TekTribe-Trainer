@@ -246,7 +246,6 @@ export function StonecrestEdgeScene({
 }: SceneProps) {
   return (
     <>
-      <color attach="background" args={['#3A4450']} />
       <fogExp2 attach="fog" args={[FP_FOG, FP_FOG_DENSITY]} />
       <hemisphereLight args={[PALETTE.hemiSky, PALETTE.hemiGround, PALETTE.hemiIntensity]} />
       <directionalLight
