@@ -23,3 +23,40 @@ Contracts: PAUSED (not evaluated).
 
 ## Next action for the seat
 Rebase the 9 local commits onto `origin/main` (24 new incl. passkey auth), re-run both suites, then resolve the held push decision — `git push` to main triggers ci.yml + fly-deploy.yml.
+
+---
+
+## ADDENDUM (later same day): rebased onto the 24 new commits; backend green at 154
+
+`origin/main` included **PR #58 — Replace Immutable Passport with TekTribe Passkey
+auth** (plus PRs #55-#57: Carnotaurus v03, camp dark Stonecrest, Stonecrest 6-face
+cubemap skybox). The passkey PR **removed all three `@imtbl/*` packages** from
+`frontend/package.json` and added `PyJWT[crypto]==2.10.1` +
+`cryptography==44.0.0` to `backend/requirements.txt`.
+
+Rebase conflicts resolved:
+- `backend/requirements.txt` — kept `python-jose[cryptography]==3.4.0` and added
+  remote's `PyJWT[crypto]==2.10.1` + `cryptography==44.0.0`.
+- `frontend/package-lock.json` — took HEAD, then `npm install` + `npm audit fix`.
+
+Post-rebase verification:
+- Backend: venv synced (cryptography 44.0.0, pyjwt 2.10.1); fresh DB + **7
+  migrations** (new head `f3a8c1d9e2b7`) -> `pytest tests -q`: **154 passed,
+  EXIT=0, 11.64s**.
+- Frontend tests: `npm test` **28 suites / 150 tests passed** (4.3s).
+- npm audit: 12 (5 low, 6 moderate, 1 critical); `--omit=dev` = 0.
+- `origin/main` still pins `react-router-dom ^6.26.0` — my 7.18.8 bump is still unique.
+
+### Windows-only blocker: frontend `tsc`/build cannot run on this host
+
+`tsc --noEmit` fails on Windows with TS1261/TS1149/TS2459:
+`src/world/StonecrestContainment.tsx` and `src/world/stonecrestContainment.ts`
+differ only in file-extension casing, and `StonecrestContainment.tsx` imports
+`./stonecrestContainment` (lowercase) — on a case-insensitive filesystem that
+resolves back to the `.tsx` itself. `StonecrestEdgeScene.tsx` then can't find
+`TekContainmentDome`. This is in `origin/main`, not my commits, and **CI on main
+is green** (PR #58 CI + Deploy success 18:51), so it is a Windows-local
+limitation only. `npm test` (jest) still passes.
+
+Branch `game-engineer/deps-audit-2026-12-27` force-updated to `7b67ce0`.
+
