@@ -72,7 +72,8 @@ describe('Stonecrest unobstructed horizon', () => {
     expect(layers).toContain('circleGeometry');
     expect(layers).toContain('GROUND_SKIRT_RADIUS_M');
     expect(layers).toContain('RIDGE_MAX_HEIGHT_M');
-    expect(layers).toContain('position={[0, SKY_HORIZON_Y, 0]}');
+    expect(layers).toContain('CubeTextureLoader');
+    expect(layers).toContain('applyCubeSkyBackground');
     expect(scene).not.toContain('cliff_rim_straight');
     expect(scene).not.toContain('UnrealBloom');
   });

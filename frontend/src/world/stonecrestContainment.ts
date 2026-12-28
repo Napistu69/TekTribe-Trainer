@@ -3,7 +3,11 @@
 import * as THREE from 'three';
 import { ZONE_LIMIT } from './controls';
 
-export const STONECREST_SKY_URL = '/assets/skybox/stonecrest_edge_sky_4k.webp';
+export const STONECREST_SKY_CUBE_PATH = '/assets/skybox/stonecrest-v2/';
+export const STONECREST_SKY_CUBE_FACES = ['px.webp', 'nx.webp', 'py.webp', 'ny.webp', 'pz.webp', 'nz.webp'] as const;
+export const STONECREST_SKY_CUBE_URLS = STONECREST_SKY_CUBE_FACES.map(
+  (face) => `${STONECREST_SKY_CUBE_PATH}${face}`,
+);
 
 export const SKY_DOME_RADIUS = 200;
 export const WORLD_CAMERA_FAR = 450;
@@ -199,6 +203,35 @@ export function configureSkyTexture(texture: THREE.Texture): THREE.Texture {
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.needsUpdate = true;
   return texture;
+}
+
+export function configureCubeSkyTexture(texture: THREE.CubeTexture): THREE.CubeTexture {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function applyCubeSkyBackground(
+  scene: THREE.Scene,
+  cubeTexture: THREE.CubeTexture,
+): THREE.Scene['background'] {
+  const previous = scene.background;
+  scene.background = cubeTexture;
+  return previous;
+}
+
+export function restoreCubeSkyBackground(
+  scene: THREE.Scene,
+  previous: THREE.Scene['background'],
+  cubeTexture: THREE.CubeTexture | null,
+): void {
+  if (cubeTexture && scene.background === cubeTexture) {
+    scene.background = previous;
+  }
+  cubeTexture?.dispose();
 }
 
 export function createSkyDomeMaterial(texture: THREE.Texture): THREE.MeshBasicMaterial {

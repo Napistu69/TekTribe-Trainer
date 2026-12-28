@@ -12,66 +12,45 @@ import {
   RIDGE_RING_INNER_M,
   RIDGE_RING_OUTER_M,
   RIDGE_SINK_Y,
-  SKY_DOME_RADIUS,
-  SKY_HORIZON_Y,
-  STONECREST_SKY_URL,
+  STONECREST_SKY_CUBE_FACES,
+  STONECREST_SKY_CUBE_PATH,
   TEK_DOME_RADIUS,
-  configureSkyTexture,
+  applyCubeSkyBackground,
+  configureCubeSkyTexture,
   createTekBarrierMaterial,
   disposeSkyResources,
+  restoreCubeSkyBackground,
   updateTekBarrierUniforms,
 } from './stonecrestContainment';
 
 const IGNORE_RAYCAST = () => undefined;
 
 export function StonecrestSkyDome() {
-  const textureRef = useRef<THREE.Texture | null>(null);
-  const geometry = useMemo(() => new THREE.SphereGeometry(SKY_DOME_RADIUS, 48, 32), []);
-  const material = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#6d7c8c',
-        side: THREE.BackSide,
-        fog: false,
-        depthWrite: false,
-      }),
-    [],
-  );
+  const { scene } = useThree();
+  const cubeRef = useRef<THREE.CubeTexture | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const loader = new THREE.TextureLoader();
-    loader.load(STONECREST_SKY_URL, (loaded) => {
+    let previousBackground: THREE.Scene['background'] = scene.background;
+    const loader = new THREE.CubeTextureLoader();
+    loader.setPath(STONECREST_SKY_CUBE_PATH);
+    loader.load([...STONECREST_SKY_CUBE_FACES], (loaded) => {
       if (cancelled) {
         loaded.dispose();
         return;
       }
-      configureSkyTexture(loaded);
-      material.map = loaded;
-      material.color.set('#ffffff');
-      material.needsUpdate = true;
-      textureRef.current = loaded;
+      const cubeTexture = configureCubeSkyTexture(loaded);
+      previousBackground = applyCubeSkyBackground(scene, cubeTexture);
+      cubeRef.current = cubeTexture;
     });
     return () => {
       cancelled = true;
+      restoreCubeSkyBackground(scene, previousBackground, cubeRef.current);
+      cubeRef.current = null;
     };
-  }, [material]);
+  }, [scene]);
 
-  useLayoutEffect(() => () => {
-    disposeSkyResources({ geometry, material, texture: textureRef.current });
-    textureRef.current = null;
-  }, [geometry, material]);
-
-  return (
-    <mesh
-      geometry={geometry}
-      material={material}
-      position={[0, SKY_HORIZON_Y, 0]}
-      frustumCulled={false}
-      renderOrder={-20}
-      raycast={IGNORE_RAYCAST}
-    />
-  );
+  return null;
 }
 
 export function StonecrestGroundSkirt() {
