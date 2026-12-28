@@ -3,6 +3,12 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import * as THREE from 'three';
 import {
+  CAMP_CARNO_BONES,
+  CAMP_CARNO_FILE,
+  CAMP_CARNO_HEADBUTT,
+  CAMP_CARNO_IDLE,
+  CAMP_CARNO_SHA256,
+  CAMP_CARNO_WALK,
   CAMP_DILO_BONES,
   CAMP_DILO_FILE,
   CAMP_DILO_IDLE,
@@ -297,6 +303,38 @@ describe('Dilophosaurus v03 camp asset', () => {
     expect(campCreatureLook('dilo').idle).toBe(CAMP_DILO_IDLE);
     expect(campCreatureLook('dilo').walk).toBe(CAMP_DILO_WALK);
     expect(campCreatureLook('dilo').greet).toBe(CAMP_DILO_SPIT);
+  });
+});
+
+describe('Carnotaurus v03 camp asset', () => {
+  it('ships carno_v03.glb with the Form Forger SHA-256, clips, and 30-bone rig', () => {
+    const filePath = resolve(__dirname, '../../../../public/assets/3d/creatures', CAMP_CARNO_FILE);
+    const bytes = readFileSync(filePath);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    expect(digest).toBe(CAMP_CARNO_SHA256);
+    expect(bytes.byteLength).toBe(1_497_244);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const jsonLength = bytes.readUInt32LE(12);
+    const json = JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')) as {
+      animations?: Array<{ name?: string }>;
+      materials?: Array<{ name?: string; emissiveFactor?: number[] }>;
+      skins?: Array<{ joints?: number[] }>;
+      nodes?: Array<{ name?: string }>;
+    };
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_CARNO_IDLE,
+      CAMP_CARNO_WALK,
+      CAMP_CARNO_HEADBUTT,
+    ]);
+    expect(json.materials?.[0]?.name).toBe('M_Carno');
+    expect(json.materials?.[0]?.emissiveFactor).toBeUndefined();
+    expect(json.skins?.[0]?.joints?.length).toBe(29);
+    expect(json.nodes?.some((node) => node.name === 'Carno_Rig')).toBe(true);
+    expect((json.skins?.[0]?.joints?.length ?? 0) + 1).toBe(CAMP_CARNO_BONES);
+    expect(campCreatureLook('carno').glb).toContain(CAMP_CARNO_FILE);
+    expect(campCreatureLook('carno').idle).toBe(CAMP_CARNO_IDLE);
+    expect(campCreatureLook('carno').walk).toBe(CAMP_CARNO_WALK);
+    expect(campCreatureLook('carno').greet).toBe(CAMP_CARNO_HEADBUTT);
   });
 });
 

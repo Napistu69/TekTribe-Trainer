@@ -498,7 +498,7 @@ export default function CampSanctuary3D({
       group.add(body);
       const shadow = new THREE.Mesh(
         new THREE.CircleGeometry(
-          look.plan === 'parasaur' ? 0.78 : look.plan === 'dilo' ? 0.62 : 0.42,
+          look.plan === 'parasaur' ? 0.78 : look.plan === 'carno' ? 0.74 : look.plan === 'dilo' ? 0.62 : 0.42,
           16,
         ),
         new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.38, depthWrite: false }),
@@ -735,8 +735,10 @@ export default function CampSanctuary3D({
             ? 1.28
             : selectedActor.look.plan === 'stego'
               ? 1.12
-              : selectedActor.look.plan === 'parasaur'
-                ? 1.08
+            : selectedActor.look.plan === 'parasaur'
+              ? 1.08
+              : selectedActor.look.plan === 'carno'
+                ? 1.18
                 : selectedActor.look.plan === 'dilo'
                   ? 1.02
                   : 0.95),
@@ -758,9 +760,11 @@ export default function CampSanctuary3D({
             ? 5.15
             : selectedActor.look.plan === 'parasaur'
               ? 5.85
-              : selectedActor.look.plan === 'dilo'
-                ? 6.15
-                : 6.6;
+              : selectedActor.look.plan === 'carno'
+                ? 5.7
+                : selectedActor.look.plan === 'dilo'
+                  ? 6.15
+                  : 6.6;
         orbit.radius += ((focusRadius - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
       }
 
@@ -797,7 +801,7 @@ export default function CampSanctuary3D({
             if (holdingGreet) {
               actor.flourishAge = Math.max(actor.flourishAge, 0);
             } else if (
-              (actor.look.plan === 'parasaur' || actor.look.plan === 'dilo')
+              (actor.look.plan === 'parasaur' || actor.look.plan === 'dilo' || actor.look.plan === 'carno')
               && greetName
               && greetAction
               && !actor.sim.walking
