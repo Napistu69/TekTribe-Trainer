@@ -13,8 +13,10 @@ from app.core.database import get_db
 from app.main import app, global_exception_handler
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
-HEAD_REVISION = "e7f2a9c4d1b8"
-PARENT_REVISION = "d4e8a1c7b3f2"
+HEAD_REVISION = "f3a8c1d9e2b7"
+PARENT_REVISION = "e7f2a9c4d1b8"
+INCUBATOR_REVISION = "e7f2a9c4d1b8"
+INCUBATOR_PARENT = "d4e8a1c7b3f2"
 TOOL_TIER_REVISION = "d4e8a1c7b3f2"
 TOOL_TIER_PARENT = "c8e1f4a2b6d0"
 PASSPORT_REVISION = "c8e1f4a2b6d0"
@@ -79,12 +81,29 @@ def test_alembic_has_single_head_widening_passport_id():
     upgrade_source = inspect.getsource(revision.module.upgrade)
     downgrade_source = inspect.getsource(revision.module.downgrade)
 
-    assert "user_incubators" in upgrade_source
-    assert "hatch_ready_at" in upgrade_source
-    assert "hearth_permanent" in source
-    assert "op.drop_table(" in downgrade_source
-    assert '"user_incubators"' in downgrade_source
+    assert "tektribe_id" in upgrade_source
+    assert "passkey_credential_id" in upgrade_source
+    assert "passkey_pubkey" in upgrade_source
+    assert "display_name" in upgrade_source
+    assert '"passport_id"' in upgrade_source
+    assert '"email"' in upgrade_source
+    assert "nullable=True" in upgrade_source
+    assert "op.drop_column(" in downgrade_source
+    assert '"tektribe_id"' in downgrade_source
+    assert "op.drop_column(\"users\", \"passport_id\")" not in source
+    assert "op.drop_column(\"users\", \"email\")" not in source
     assert revision.module.down_revision == PARENT_REVISION
+
+    incubator = script.get_revision(INCUBATOR_REVISION)
+    assert incubator.down_revision == INCUBATOR_PARENT
+    incubator_source = Path(incubator.path).read_text(encoding="utf-8")
+    incubator_upgrade = inspect.getsource(incubator.module.upgrade)
+    incubator_downgrade = inspect.getsource(incubator.module.downgrade)
+    assert "user_incubators" in incubator_upgrade
+    assert "hatch_ready_at" in incubator_upgrade
+    assert "hearth_permanent" in incubator_source
+    assert "op.drop_table(" in incubator_downgrade
+    assert '"user_incubators"' in incubator_downgrade
 
     tool_tier = script.get_revision(TOOL_TIER_REVISION)
     assert tool_tier.down_revision == TOOL_TIER_PARENT
@@ -123,26 +142,26 @@ def login_client():
         app.dependency_overrides.pop(get_db, None)
 
 
-def test_login_unexpected_error_does_not_leak_and_keeps_cors(login_client, monkeypatch, caplog):
+def test_exchange_unexpected_error_does_not_leak_and_keeps_cors(login_client, monkeypatch, caplog):
     async def explode(*args, **kwargs):
         raise RuntimeError(LEAK)
 
-    monkeypatch.setattr("app.api.auth.user_service.get_or_create_user", explode)
+    monkeypatch.setattr("app.api.auth.exchange_authorization_code", explode)
 
     payload = {
-        "email": "trainer@example.com",
-        "passport_proof": "passport-proof",
-        "wallet_address": "0xabc",
+        "code": "auth-code",
+        "code_verifier": "verifier",
+        "redirect_uri": "http://localhost:5173/callback",
     }
 
     with caplog.at_level(logging.ERROR, logger="app.api.auth"):
         allowed = login_client.post(
-            "/api/auth/login",
+            "/api/auth/exchange",
             json=payload,
             headers={"Origin": ALLOWED_ORIGIN},
         )
         denied = login_client.post(
-            "/api/auth/login",
+            "/api/auth/exchange",
             json=payload,
             headers={"Origin": DISALLOWED_ORIGIN},
         )
@@ -162,21 +181,21 @@ def test_login_unexpected_error_does_not_leak_and_keeps_cors(login_client, monke
     assert denied.headers.get("access-control-allow-origin") != DISALLOWED_ORIGIN
 
     assert LEAK in caplog.text
-    assert "Unexpected error during login" in caplog.text
+    assert "Unexpected error during passkey exchange" in caplog.text
 
 
-def test_login_keeps_intentional_client_error(login_client):
+def test_legacy_passport_login_returns_gone(login_client):
     response = login_client.post(
         "/api/auth/login",
         json={
-            "email": "",
+            "email": "trainer@example.com",
             "passport_proof": "passport-proof",
             "wallet_address": "0xabc",
         },
     )
 
-    assert response.status_code == 400
-    assert response.json() == {"detail": "Email is required"}
+    assert response.status_code == 410
+    assert "TekTribe Passkey" in response.json()["detail"]
 
 
 @pytest.mark.asyncio

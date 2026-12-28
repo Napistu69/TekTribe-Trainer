@@ -15,7 +15,8 @@ npm run dev
 
 | Variable | Description |
 |----------|-------------|
-| `VITE_CLIENT_ID` | Immutable Passport Client ID from Hub |
+| `VITE_OVERSEER_ID_ISSUER` | TekTribe Passkey issuer (default: https://id.overseer.ae) |
+| `VITE_OVERSEER_ID_CLIENT_ID` | OAuth client ID (default: tektribe-trainer) |
 | `VITE_API_URL` | Backend FastAPI URL (default: http://localhost:8000) |
 
 ## Scripts

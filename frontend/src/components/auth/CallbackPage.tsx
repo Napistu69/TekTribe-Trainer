@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { getAuth, getEmailFromUser, getIdToken, getWalletAddressFromUser } from '../../lib/passport';
+import { consumeCallbackParams } from '../../lib/overseerId';
 import { useAuthStore } from '../../stores/authStore';
 
 export function CallbackPage() {
@@ -11,57 +11,24 @@ export function CallbackPage() {
   useEffect(() => {
     const handleCallback = async () => {
       try {
-        const auth = getAuth();
-        const passportUser = await auth.loginCallback();
-        
-        if (!passportUser) {
-          throw new Error('Login callback returned no user');
-        }
+        const { result } = await consumeCallbackParams(window.location.search);
 
-        // Extract user data
-        const email = getEmailFromUser(passportUser);
-        const walletAddress = getWalletAddressFromUser(passportUser);
-        const idToken = getIdToken(passportUser);
-        const passportId = passportUser?.profile?.sub || passportUser?.idToken || '';
-
-        if (!email) {
-          throw new Error('Email not provided by Passport');
-        }
-
-        // Send to backend for session creation
-        const response = await fetch(
-          `${import.meta.env.VITE_API_URL}/api/auth/login`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              email,
-              passport_proof: idToken || passportId,
-              wallet_address: walletAddress || '',
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error('Authentication failed');
-        }
-
-        const data = await response.json();
-
-        // Store auth state
         setAuth({
-          userId: data.user_id,
-          sessionToken: data.session_token,
-          userEmail: email,
-          walletAddress: walletAddress || '',
-          isNewUser: data.is_new_user,
-          lockdownActive: data.lockdown_state?.is_active ?? true,
+          userId: result.user_id,
+          sessionToken: result.session_token,
+          userEmail: result.email ?? null,
+          walletAddress: null,
+          tektribeId: result.tektribe_id ?? null,
+          passkeyPubkey: result.passkey_pubkey ?? null,
+          displayName: result.display_name ?? null,
+          isNewUser: result.is_new_user,
+          lockdownActive: result.lockdown_state?.is_active ?? true,
         });
 
-        // Navigate to Hatchery
         navigate('/', { replace: true });
-      } catch (err: any) {
-        setError(err.message || 'Login callback failed');
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Login callback failed';
+        setError(message);
       }
     };
     handleCallback();

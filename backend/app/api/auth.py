@@ -5,53 +5,76 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.security import create_session_token, verify_session_token
-from app.schemas import AuthResponse, LoginRequest, UserResponse
+from app.core.security import create_session_token
+from app.schemas import AuthResponse, ExchangeRequest, UserResponse
 from app.services import session_service, user_service
+from app.services.overseer_id_service import OverseerIdError, exchange_authorization_code
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
+PASSPORT_GONE_DETAIL = (
+    "Immutable Passport login is no longer available. Sign in with TekTribe Passkey."
+)
 
-@router.post("/login", response_model=AuthResponse)
-async def login(
-    request: LoginRequest,
+
+def _auth_response(user, token: str, is_new_user: bool) -> AuthResponse:
+    return AuthResponse(
+        user_id=user.id,
+        session_token=token,
+        is_new_user=is_new_user,
+        lockdown_state={
+            "is_active": True,
+            "graduated_at": None,
+            "care_actions_completed": 0,
+            "min_imprint_achieved": 0,
+        },
+        email=user.email,
+        tektribe_id=user.tektribe_id,
+        passkey_pubkey=user.passkey_pubkey,
+        display_name=user.display_name,
+    )
+
+
+@router.post("/login")
+async def login():
+    """Legacy Immutable Passport login is retired."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail=PASSPORT_GONE_DETAIL,
+    )
+
+
+@router.post("/exchange", response_model=AuthResponse)
+async def exchange(
+    request: ExchangeRequest,
     db: AsyncSession = Depends(get_db),
 ):
-    """Authenticate a user via Immutable Passport."""
+    """Exchange a TekTribe Passkey authorization code for a Trainer session."""
     try:
-        if not request.email:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Email is required",
-            )
-
-        user, is_new_user = await user_service.get_or_create_user(
+        claims = await exchange_authorization_code(
+            code=request.code,
+            code_verifier=request.code_verifier,
+            redirect_uri=request.redirect_uri,
+        )
+        user, is_new_user = await user_service.get_or_create_passkey_user(
             db=db,
-            email=request.email,
-            passport_id=request.passport_proof,
-            wallet_address=request.wallet_address,
+            tektribe_id=claims["sub"],
+            passkey_credential_id=claims.get("credential_id"),
+            passkey_pubkey=claims.get("pubkey_p256"),
+            display_name=claims.get("display_name"),
         )
 
         token = create_session_token(user.id)
         await session_service.create_session(user.id, token)
-
-        return AuthResponse(
-            user_id=user.id,
-            session_token=token,
-            is_new_user=is_new_user,
-            lockdown_state={
-                "is_active": True,
-                "graduated_at": None,
-                "care_actions_completed": 0,
-                "min_imprint_achieved": 0,
-            },
-        )
+        return _auth_response(user, token, is_new_user)
+    except OverseerIdError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     except HTTPException:
         raise
     except Exception:
-        logger.exception("Unexpected error during login")
+        logger.exception("Unexpected error during passkey exchange")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Authentication failed",
@@ -90,7 +113,7 @@ async def get_current_user(
 
 
 @router.post("/logout")
-async def logout(authorization: str = None):
+async def logout(authorization: str = Header(None, alias="Authorization")):
     """Revoke the current session."""
     if authorization and authorization.startswith("Bearer "):
         token = authorization.replace("Bearer ", "")

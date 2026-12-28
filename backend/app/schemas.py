@@ -8,26 +8,42 @@ from pydantic import BaseModel, Field
 # === Auth Schemas ===
 
 class LoginRequest(BaseModel):
-    """Request body for POST /auth/login."""
-    email: str
-    passport_proof: str
-    wallet_address: str
+    """Legacy Passport login body. POST /auth/login now returns 410 Gone."""
+    email: Optional[str] = None
+    passport_proof: Optional[str] = None
+    wallet_address: Optional[str] = None
+
+
+class ExchangeRequest(BaseModel):
+    """Request body for POST /auth/exchange."""
+    code: str
+    code_verifier: str
+    redirect_uri: str
 
 
 class AuthResponse(BaseModel):
-    """Response body for POST /auth/login."""
+    """Response body for POST /auth/exchange."""
     user_id: str
     session_token: str
     is_new_user: bool
     lockdown_state: dict
+    email: Optional[str] = None
+    tektribe_id: Optional[str] = None
+    passkey_pubkey: Optional[str] = None
+    display_name: Optional[str] = None
 
 
 class UserResponse(BaseModel):
     """Public user data — never includes wallet_address."""
     id: str
-    email: str
+    email: Optional[str] = None
     created_at: datetime
     lockdown_graduated: bool
+    tektribe_id: Optional[str] = None
+    passkey_pubkey: Optional[str] = None
+    display_name: Optional[str] = None
+
+    model_config = {"from_attributes": True}
 
 
 # === Companion Schemas ===

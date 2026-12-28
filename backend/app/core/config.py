@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     secret_key: str = "change-me-in-production"
     session_ttl_hours: int = 24
 
+    # TekTribe Passkey identity provider (id.overseer.ae)
+    overseer_id_issuer: str = os.getenv("OVERSEER_ID_ISSUER", "https://id.overseer.ae")
+    overseer_id_client_id: str = os.getenv("OVERSEER_ID_CLIENT_ID", "tektribe-trainer")
+
     # Extra browser origins, comma-separated. Merged into DEFAULT_CORS_ORIGINS.
     cors_origins: str = ""
     

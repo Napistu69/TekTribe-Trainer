@@ -7,14 +7,20 @@ interface AuthState {
   sessionToken: string | null;
   userEmail: string | null;
   walletAddress: string | null;
+  tektribeId: string | null;
+  passkeyPubkey: string | null;
+  displayName: string | null;
   isNewUser: boolean;
   lockdownActive: boolean;
   
   setAuth: (data: {
     userId: string;
     sessionToken: string;
-    userEmail: string;
-    walletAddress: string;
+    userEmail?: string | null;
+    walletAddress?: string | null;
+    tektribeId?: string | null;
+    passkeyPubkey?: string | null;
+    displayName?: string | null;
     isNewUser: boolean;
     lockdownActive: boolean;
   }) => void;
@@ -29,6 +35,9 @@ export const useAuthStore = create<AuthState>()(
       sessionToken: null,
       userEmail: null,
       walletAddress: null,
+      tektribeId: null,
+      passkeyPubkey: null,
+      displayName: null,
       isNewUser: false,
       lockdownActive: true,
       
@@ -37,8 +46,11 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: true,
           userId: data.userId,
           sessionToken: data.sessionToken,
-          userEmail: data.userEmail,
-          walletAddress: data.walletAddress,
+          userEmail: data.userEmail ?? null,
+          walletAddress: data.walletAddress ?? null,
+          tektribeId: data.tektribeId ?? null,
+          passkeyPubkey: data.passkeyPubkey ?? null,
+          displayName: data.displayName ?? null,
           isNewUser: data.isNewUser,
           lockdownActive: data.lockdownActive,
         }),
@@ -50,6 +62,9 @@ export const useAuthStore = create<AuthState>()(
           sessionToken: null,
           userEmail: null,
           walletAddress: null,
+          tektribeId: null,
+          passkeyPubkey: null,
+          displayName: null,
           isNewUser: false,
           lockdownActive: true,
         }),
