@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -22,6 +23,7 @@ ISSUER = "https://id.overseer.ae"
 CLIENT_ID = "tektribe-trainer"
 REDIRECT_URI = "http://localhost:5173/callback"
 KID = "tektribe-test-key"
+ES256_KID = "overseer-id-es256-1"
 
 
 def _b64url(data: bytes) -> str:
@@ -45,6 +47,26 @@ class SigningKey:
     def mint(self, claims: dict, *, kid: str | None = None) -> str:
         headers = {"kid": kid or self.kid, "alg": "EdDSA"}
         return jwt.encode(claims, self.private_key, algorithm="EdDSA", headers=headers)
+
+
+class ES256SigningKey:
+    def __init__(self, kid: str = ES256_KID):
+        self.private_key = ec.generate_private_key(ec.SECP256R1())
+        self.kid = kid
+        numbers = self.private_key.public_key().public_numbers()
+        self.jwk = {
+            "kty": "EC",
+            "crv": "P-256",
+            "use": "sig",
+            "alg": "ES256",
+            "kid": kid,
+            "x": _b64url(numbers.x.to_bytes(32, "big")),
+            "y": _b64url(numbers.y.to_bytes(32, "big")),
+        }
+
+    def mint(self, claims: dict, *, kid: str | None = None, alg: str = "ES256") -> str:
+        headers = {"kid": kid or self.kid, "alg": alg}
+        return jwt.encode(claims, self.private_key, algorithm="ES256", headers=headers)
 
 
 def _claims(**overrides) -> dict:
@@ -316,3 +338,67 @@ async def test_legacy_login_is_gone(client):
     response = await client.post("/api/auth/login", json={})
     assert response.status_code == 410
     assert "TekTribe Passkey" in response.json()["detail"]
+
+
+@pytest.fixture
+def es256_signing_key():
+    return ES256SigningKey()
+
+
+@pytest.mark.asyncio
+async def test_es256_exchange_creates_passkey_user(
+    client, mock_overseer, es256_signing_key
+):
+    claims = _claims()
+    mock_overseer["jwks_keys"] = [es256_signing_key.jwk]
+    mock_overseer["id_token"] = es256_signing_key.mint(claims)
+
+    response = await _exchange(client)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["is_new_user"] is True
+    assert body["tektribe_id"] == claims["sub"]
+    assert body["session_token"]
+
+    user = await _load_user(claims["sub"])
+    assert user is not None
+    assert user.email is None
+    assert user.passport_id is None
+    assert user.tektribe_id == claims["sub"]
+
+
+@pytest.mark.asyncio
+async def test_es256_rejects_invalid_signature(
+    client, mock_overseer, es256_signing_key
+):
+    other = ES256SigningKey()
+    mock_overseer["jwks_keys"] = [es256_signing_key.jwk]
+    mock_overseer["id_token"] = other.mint(_claims())
+    response = await _exchange(client)
+    assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_es256_rejects_expired_token(client, mock_overseer, es256_signing_key):
+    now = int(time.time())
+    mock_overseer["jwks_keys"] = [es256_signing_key.jwk]
+    mock_overseer["id_token"] = es256_signing_key.mint(_claims(iat=now - 120, exp=now - 60))
+    response = await _exchange(client)
+    assert response.status_code == 401
+    assert "expired" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_es256_rejects_alg_key_mismatch(
+    client, mock_overseer, signing_key, es256_signing_key
+):
+    claims = _claims()
+    mock_overseer["jwks_keys"] = [signing_key.jwk]
+    mock_overseer["id_token"] = es256_signing_key.mint(claims, kid=signing_key.kid)
+    mismatch = await _exchange(client)
+    assert mismatch.status_code == 401
+
+    mock_overseer["jwks_keys"] = [es256_signing_key.jwk]
+    mock_overseer["id_token"] = signing_key.mint(claims, kid=es256_signing_key.kid)
+    reverse = await _exchange(client)
+    assert reverse.status_code == 401
