@@ -52,6 +52,9 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).toContain('cloneGltfScene');
     expect(viewport).toContain("actor.look.plan === 'dilo'");
     expect(viewport).toContain("actor.look.plan === 'carno'");
+    expect(viewport).toContain("actor.look.plan === 'spino'");
+    expect(viewport).toContain('look.yawOffset');
+    expect(viewport).toContain('look.hoverY');
     expect(viewport).toContain('dressCampCreature');
     expect(viewport).toContain('plantOnSurface');
     expect(viewport).toContain('campShepherd');
@@ -59,12 +62,18 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).toContain('dressCampPropGlbs');
     expect(viewport).toContain('shadowMap.enabled = true');
     expect(viewport).toContain('syncActors');
+    expect(viewport).toContain('selectVisibleCampCompanions(companionsRef.current, activeRef.current)');
+    expect(viewport).toContain('CAMP_MAX_VISIBLE');
+    expect(viewport).not.toContain('spawnCampActors([companion]');
     expect(viewport).toContain('disposeLiveActor');
     expect(viewport).toContain('0 in habitat');
     expect(viewport).toContain('emptyPrompt');
     expect(guides).toContain('feathered-shepherd_v02.glb');
     expect(guides).toContain('furry-shepherd_v02.glb');
     expect(scene).toContain('ember-hearth-clearing');
+    expect(scene).not.toContain('hearth-flagstone');
+    expect(scene).toContain('inwardYaw(CAMP_SHELTER.x, CAMP_SHELTER.z)');
+    expect(scene).toContain('inwardYaw(CAMP_TROUGH.x, CAMP_TROUGH.z)');
     expect(scene).toContain('#ff8c3a');
     expect(scene).toContain('#E8C46A');
     expect(scene).toContain('sanctuary-beacon');

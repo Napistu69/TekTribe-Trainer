@@ -58,7 +58,7 @@ export function buildProceduralCreature(look: CampCreatureLook): THREE.Group {
     return group;
   }
 
-  if (look.plan === 'flyer') {
+  if (look.plan === 'flyer' || look.plan === 'ptera' || look.plan === 'argent') {
     const torso = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), body);
     torso.scale.set(0.9, 0.72, 1.25);
     torso.position.y = 0.58;
@@ -143,7 +143,7 @@ export function buildProceduralCreature(look: CampCreatureLook): THREE.Group {
     return group;
   }
 
-  const quad = look.plan === 'quad';
+  const quad = look.plan === 'quad' || look.plan === 'trike' || look.plan === 'spino';
   const torso = new THREE.Mesh(
     quad ? new THREE.SphereGeometry(0.28, 8, 6) : new THREE.CapsuleGeometry(0.18, 0.42, 3, 6),
     body,
@@ -166,7 +166,15 @@ export function buildProceduralCreature(look: CampCreatureLook): THREE.Group {
   } else {
     addLegs(group, limb, [[-0.1, 0.2, 0.04], [0.1, 0.2, 0.04]], 0.4, 0.05);
   }
-  if (look.plan === 'raptor' || look.plan === 'biped' || look.plan === 'rex' || look.plan === 'dilo' || look.plan === 'carno') {
+  if (
+    look.plan === 'raptor'
+    || look.plan === 'biped'
+    || look.plan === 'rex'
+    || look.plan === 'dilo'
+    || look.plan === 'carno'
+    || look.plan === 'allo'
+    || look.plan === 'mantis'
+  ) {
     const crest = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 5), accent);
     crest.position.set(0, 1.28, 0.1);
     group.add(crest);

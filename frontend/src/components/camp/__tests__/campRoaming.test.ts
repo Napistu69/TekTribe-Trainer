@@ -15,6 +15,19 @@ import {
   type CampCompanionSeed,
 } from '../campRoaming';
 import {
+  CAMP_ALLO_BITE_SLASH,
+  CAMP_ALLO_GLB,
+  CAMP_ALLO_IDLE,
+  CAMP_ALLO_SCALE,
+  CAMP_ALLO_SOURCE_SIZE_M,
+  CAMP_ALLO_WALK,
+  CAMP_ARGENT_DIVE_SWOOP,
+  CAMP_ARGENT_FLY,
+  CAMP_ARGENT_GLB,
+  CAMP_ARGENT_HOVER_Y,
+  CAMP_ARGENT_IDLE,
+  CAMP_ARGENT_SCALE,
+  CAMP_ARGENT_SOURCE_SIZE_M,
   CAMP_CARNO_GLB,
   CAMP_CARNO_HEADBUTT,
   CAMP_CARNO_IDLE,
@@ -28,24 +41,50 @@ import {
   CAMP_DILO_SPIT,
   CAMP_DILO_WALK,
   CAMP_GLB_SPECIES,
+  CAMP_MANTIS_GLB,
+  CAMP_MANTIS_IDLE,
+  CAMP_MANTIS_SCALE,
+  CAMP_MANTIS_SCYTHE_LEAP,
+  CAMP_MANTIS_SOURCE_SIZE_M,
+  CAMP_MANTIS_WALK,
   CAMP_PARASAUR_GLB,
   CAMP_PARASAUR_IDLE,
   CAMP_PARASAUR_SCALE,
   CAMP_PARASAUR_SONAR_PING,
   CAMP_PARASAUR_SOURCE_SIZE_M,
   CAMP_PARASAUR_WALK,
+  CAMP_PTERA_BARREL_ROLL,
+  CAMP_PTERA_FLY,
+  CAMP_PTERA_GLB,
+  CAMP_PTERA_HOVER_Y,
+  CAMP_PTERA_IDLE,
+  CAMP_PTERA_SCALE,
+  CAMP_PTERA_SOURCE_SIZE_M,
   CAMP_REX_GLB,
   CAMP_REX_IDLE,
   CAMP_REX_ROAR_BITE,
   CAMP_REX_SCALE,
   CAMP_REX_SOURCE_SIZE_M,
   CAMP_REX_WALK,
+  CAMP_SPINO_GLB,
+  CAMP_SPINO_IDLE,
+  CAMP_SPINO_SCALE,
+  CAMP_SPINO_SNAP_BITE,
+  CAMP_SPINO_SOURCE_SIZE_M,
+  CAMP_SPINO_WALK,
+  CAMP_SPINO_YAW_OFFSET,
   CAMP_STEGO_GLB,
   CAMP_STEGO_IDLE,
   CAMP_STEGO_SCALE,
   CAMP_STEGO_SOURCE_SIZE_M,
   CAMP_STEGO_TAIL_SWIPE,
   CAMP_STEGO_WALK,
+  CAMP_TRIKE_GLB,
+  CAMP_TRIKE_HORN_CHARGE,
+  CAMP_TRIKE_IDLE,
+  CAMP_TRIKE_SCALE,
+  CAMP_TRIKE_SOURCE_SIZE_M,
+  CAMP_TRIKE_WALK,
   campActorPadding,
   campCreatureLook,
   resolveCampSpecies,
@@ -64,23 +103,36 @@ const roster: CampCompanionSeed[] = [
 ];
 
 describe('camp companion visibility', () => {
-  it('prioritizes the active field companion and caps the clearing at eight actors', () => {
+  it('prioritizes the active field companion and caps the clearing at three actors', () => {
     const visible = selectVisibleCampCompanions(roster, 'ankylo');
+    expect(CAMP_MAX_VISIBLE).toBe(3);
     expect(visible).toHaveLength(CAMP_MAX_VISIBLE);
     expect(visible[0].species).toBe('ankylo');
     expect(visible.map((item) => item.uuid)).not.toContain('i');
+    expect(visible.map((item) => item.uuid)).toEqual(['d', 'a', 'b']);
   });
 
   it('returns an empty clearing when the roster is empty', () => {
     expect(selectVisibleCampCompanions([], 'dodo')).toEqual([]);
     expect(spawnCampActors([], 'dodo', mulberry32(1))).toEqual([]);
   });
+
+  it('keeps strictly three active Camp actors when four or more companions are passed', () => {
+    const visible = selectVisibleCampCompanions(roster, 'spino');
+    const actors = spawnCampActors(roster, 'spino', mulberry32(11));
+    expect(roster.length).toBeGreaterThan(CAMP_MAX_VISIBLE);
+    expect(visible).toHaveLength(3);
+    expect(actors).toHaveLength(3);
+    expect(visible[0].species).toBe('spino');
+    expect(actors.map((actor) => actor.uuid)).toEqual(visible.map((item) => item.uuid));
+    expect(actors.map((actor) => actor.uuid)).not.toContain('h');
+  });
 });
 
 describe('camp roaming state machine', () => {
   it('spawns actors outside the hearth keep-out and sanctuary props', () => {
     const actors = spawnCampActors(roster.slice(0, 4), 'raptor', mulberry32(7));
-    expect(actors).toHaveLength(4);
+    expect(actors).toHaveLength(CAMP_MAX_VISIBLE);
     actors.forEach((actor) => {
       expect(dist(actor, CAMP_WORLD.hearth)).toBeGreaterThanOrEqual(CAMP_HEARTH_KEEP_OUT);
       expect(isBlocked(actor)).toBe(false);
@@ -132,8 +184,29 @@ describe('camp roaming state machine', () => {
 });
 
 describe('camp creature catalog', () => {
-  it('wires Raptor v02 beside the existing GLB companions and falls back for other species', () => {
-    expect(CAMP_GLB_SPECIES).toEqual(['raptor', 'dodo', 'parasaur', 'ankylo', 'stego', 'rex', 'dilo', 'carno']);
+  it('wires all 14 TekTribe Trainer species onto real animated GLB assets', () => {
+    expect(CAMP_GLB_SPECIES).toEqual([
+      'raptor',
+      'dodo',
+      'parasaur',
+      'ankylo',
+      'stego',
+      'rex',
+      'dilo',
+      'carno',
+      'trike',
+      'ptera',
+      'mantis',
+      'allo',
+      'argent',
+      'spino',
+    ]);
+    expect(CAMP_GLB_SPECIES).toHaveLength(14);
+    CAMP_GLB_SPECIES.forEach((species) => {
+      const look = campCreatureLook(species);
+      expect(look.glb).toMatch(/^\/assets\/3d\/creatures\/.+\.glb$/);
+      expect(look.idle).toBeTruthy();
+    });
     expect(campCreatureLook('raptor').glb).toBe('/assets/3d/creatures/raptor_v02.glb');
     expect(campCreatureLook('raptor').idle).toBe('Raptor_Idle');
     expect(campCreatureLook('raptor').walk).toBe('Raptor_Run');
@@ -148,6 +221,12 @@ describe('camp creature catalog', () => {
     expect(campCreatureLook('dilo').plan).toBe('dilo');
     expect(campCreatureLook('carno').glb).toBe(CAMP_CARNO_GLB);
     expect(campCreatureLook('carno').plan).toBe('carno');
+    expect(campCreatureLook('trike').glb).toBe(CAMP_TRIKE_GLB);
+    expect(campCreatureLook('ptera').glb).toBe(CAMP_PTERA_GLB);
+    expect(campCreatureLook('mantis').glb).toBe(CAMP_MANTIS_GLB);
+    expect(campCreatureLook('allo').glb).toBe(CAMP_ALLO_GLB);
+    expect(campCreatureLook('argent').glb).toBe(CAMP_ARGENT_GLB);
+    expect(campCreatureLook('spino').glb).toBe(CAMP_SPINO_GLB);
   });
 
   it('maps Parasaurolophus aliases onto parasaur_v08 clips and a camp-scale footprint', () => {
@@ -251,6 +330,97 @@ describe('camp creature catalog', () => {
       CAMP_REX_SOURCE_SIZE_M.height * CAMP_REX_SCALE,
     );
     expect(campActorPadding('carno')).toBeGreaterThan(CAMP_CARNO_SOURCE_SIZE_M.length * CAMP_CARNO_SCALE * 0.45);
+  });
+
+  it('maps Triceratops aliases onto trike_v02 clips and a heavy-herbivore camp scale', () => {
+    expect(resolveCampSpecies('Triceratops')).toBe('trike');
+    expect(campCreatureLook('triceratops').glb).toBe(CAMP_TRIKE_GLB);
+    expect(campCreatureLook('trike').idle).toBe(CAMP_TRIKE_IDLE);
+    expect(campCreatureLook('trike').walk).toBe(CAMP_TRIKE_WALK);
+    expect(campCreatureLook('trike').greet).toBe(CAMP_TRIKE_HORN_CHARGE);
+    expect(campCreatureLook('trike').scale).toBe(CAMP_TRIKE_SCALE);
+    expect(campCreatureLook('trike').hoverY).toBe(0);
+    expect(CAMP_TRIKE_SOURCE_SIZE_M).toEqual({ width: 2.138, length: 5.806, height: 2.973 });
+    expect(campCreatureLook('trike').scale * CAMP_TRIKE_SOURCE_SIZE_M.length).toBeGreaterThan(
+      CAMP_STEGO_SOURCE_SIZE_M.length * CAMP_STEGO_SCALE,
+    );
+    expect(campActorPadding('trike')).toBeGreaterThan(CAMP_TRIKE_SOURCE_SIZE_M.length * CAMP_TRIKE_SCALE * 0.45);
+  });
+
+  it('maps Pteranodon aliases onto ptera_v02 hover/fly clips and a clearing hover height', () => {
+    expect(resolveCampSpecies('Pteranodon')).toBe('ptera');
+    expect(campCreatureLook('pteranodon').glb).toBe(CAMP_PTERA_GLB);
+    expect(campCreatureLook('ptera').idle).toBe(CAMP_PTERA_IDLE);
+    expect(campCreatureLook('ptera').walk).toBe(CAMP_PTERA_FLY);
+    expect(campCreatureLook('ptera').greet).toBe(CAMP_PTERA_BARREL_ROLL);
+    expect(campCreatureLook('ptera').scale).toBe(CAMP_PTERA_SCALE);
+    expect(campCreatureLook('ptera').hoverY).toBe(CAMP_PTERA_HOVER_Y);
+    expect(CAMP_PTERA_HOVER_Y).toBeGreaterThan(0.45);
+    expect(CAMP_PTERA_SOURCE_SIZE_M).toEqual({ width: 4.997, length: 3.31, height: 3.954 });
+  });
+
+  it('maps Mantis onto mantis_v02 clips at a Raptor/Dilo camp scale', () => {
+    expect(campCreatureLook('mantis').glb).toBe(CAMP_MANTIS_GLB);
+    expect(campCreatureLook('mantis').idle).toBe(CAMP_MANTIS_IDLE);
+    expect(campCreatureLook('mantis').walk).toBe(CAMP_MANTIS_WALK);
+    expect(campCreatureLook('mantis').greet).toBe(CAMP_MANTIS_SCYTHE_LEAP);
+    expect(campCreatureLook('mantis').scale).toBe(CAMP_MANTIS_SCALE);
+    expect(campCreatureLook('mantis').hoverY).toBe(0);
+    expect(CAMP_MANTIS_SOURCE_SIZE_M).toEqual({ width: 2.526, length: 3.2, height: 2.552 });
+    expect(campCreatureLook('mantis').scale * CAMP_MANTIS_SOURCE_SIZE_M.height).toBeGreaterThan(
+      campCreatureLook('dilo').scale * CAMP_DILO_SOURCE_SIZE_M.height,
+    );
+    expect(campCreatureLook('mantis').scale * CAMP_MANTIS_SOURCE_SIZE_M.height).toBeLessThan(
+      campCreatureLook('raptor').scale * 1.539,
+    );
+  });
+
+  it('maps Allosaurus aliases onto allo_v02 clips between Carno and Rex scale', () => {
+    expect(resolveCampSpecies('Allosaurus')).toBe('allo');
+    expect(campCreatureLook('allosaurus').glb).toBe(CAMP_ALLO_GLB);
+    expect(campCreatureLook('allo').idle).toBe(CAMP_ALLO_IDLE);
+    expect(campCreatureLook('allo').walk).toBe(CAMP_ALLO_WALK);
+    expect(campCreatureLook('allo').greet).toBe(CAMP_ALLO_BITE_SLASH);
+    expect(campCreatureLook('allo').scale).toBe(CAMP_ALLO_SCALE);
+    expect(campCreatureLook('allo').hoverY).toBe(0);
+    expect(CAMP_ALLO_SOURCE_SIZE_M).toEqual({ width: 2.301, length: 8.501, height: 3.314 });
+    expect(campCreatureLook('allo').scale * CAMP_ALLO_SOURCE_SIZE_M.height).toBeGreaterThan(
+      CAMP_CARNO_SOURCE_SIZE_M.height * CAMP_CARNO_SCALE - 0.08,
+    );
+    expect(campCreatureLook('allo').scale * CAMP_ALLO_SOURCE_SIZE_M.height).toBeLessThan(
+      CAMP_REX_SOURCE_SIZE_M.height * CAMP_REX_SCALE + 0.02,
+    );
+    expect(campActorPadding('allo')).toBeGreaterThan(CAMP_ALLO_SOURCE_SIZE_M.length * CAMP_ALLO_SCALE * 0.45);
+  });
+
+  it('maps Argentavis aliases onto argent_v03 fly clips and a higher hover than Ptera', () => {
+    expect(resolveCampSpecies('Argentavis')).toBe('argent');
+    expect(campCreatureLook('argentavis').glb).toBe(CAMP_ARGENT_GLB);
+    expect(campCreatureLook('argent').idle).toBe(CAMP_ARGENT_IDLE);
+    expect(campCreatureLook('argent').walk).toBe(CAMP_ARGENT_FLY);
+    expect(campCreatureLook('argent').greet).toBe(CAMP_ARGENT_DIVE_SWOOP);
+    expect(campCreatureLook('argent').scale).toBe(CAMP_ARGENT_SCALE);
+    expect(campCreatureLook('argent').hoverY).toBe(CAMP_ARGENT_HOVER_Y);
+    expect(CAMP_ARGENT_HOVER_Y).toBeGreaterThan(CAMP_PTERA_HOVER_Y);
+    expect(CAMP_ARGENT_SOURCE_SIZE_M).toEqual({ width: 5.822, length: 4.014, height: 3.766 });
+  });
+
+  it('maps Spinosaurus aliases onto spino_v03 clips with a 180° yaw so the -Z mesh faces forward', () => {
+    expect(resolveCampSpecies('Spinosaurus')).toBe('spino');
+    expect(campCreatureLook('spinosaurus').glb).toBe(CAMP_SPINO_GLB);
+    expect(campCreatureLook('spino').idle).toBe(CAMP_SPINO_IDLE);
+    expect(campCreatureLook('spino').walk).toBe(CAMP_SPINO_WALK);
+    expect(campCreatureLook('spino').greet).toBe(CAMP_SPINO_SNAP_BITE);
+    expect(campCreatureLook('spino').scale).toBe(CAMP_SPINO_SCALE);
+    expect(campCreatureLook('spino').yawOffset).toBe(CAMP_SPINO_YAW_OFFSET);
+    expect(campCreatureLook('spino').yawOffset).toBeCloseTo(Math.PI, 6);
+    expect(campCreatureLook('rex').yawOffset).toBe(0);
+    expect(campCreatureLook('spino').hoverY).toBe(0);
+    expect(CAMP_SPINO_SOURCE_SIZE_M).toEqual({ width: 3.357, length: 8.448, height: 4.214 });
+    expect(campCreatureLook('spino').scale * CAMP_SPINO_SOURCE_SIZE_M.height).toBeGreaterThan(
+      CAMP_REX_SOURCE_SIZE_M.height * CAMP_REX_SCALE,
+    );
+    expect(campActorPadding('spino')).toBeGreaterThan(CAMP_SPINO_SOURCE_SIZE_M.length * CAMP_SPINO_SCALE * 0.45);
   });
 });
 
