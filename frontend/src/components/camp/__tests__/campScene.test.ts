@@ -3,6 +3,16 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import * as THREE from 'three';
 import {
+  CAMP_ALLO_BITE_SLASH,
+  CAMP_ALLO_FILE,
+  CAMP_ALLO_IDLE,
+  CAMP_ALLO_SHA256,
+  CAMP_ALLO_WALK,
+  CAMP_ARGENT_DIVE_SWOOP,
+  CAMP_ARGENT_FILE,
+  CAMP_ARGENT_FLY,
+  CAMP_ARGENT_IDLE,
+  CAMP_ARGENT_SHA256,
   CAMP_CARNO_BONES,
   CAMP_CARNO_FILE,
   CAMP_CARNO_HEADBUTT,
@@ -16,21 +26,41 @@ import {
   CAMP_DILO_SHA256,
   CAMP_DILO_SPIT,
   CAMP_DILO_WALK,
+  CAMP_MANTIS_FILE,
+  CAMP_MANTIS_IDLE,
+  CAMP_MANTIS_SCYTHE_LEAP,
+  CAMP_MANTIS_SHA256,
+  CAMP_MANTIS_WALK,
   CAMP_PARASAUR_FILE,
   CAMP_PARASAUR_IDLE,
   CAMP_PARASAUR_SHA256,
   CAMP_PARASAUR_SONAR_PING,
   CAMP_PARASAUR_WALK,
+  CAMP_PTERA_BARREL_ROLL,
+  CAMP_PTERA_FILE,
+  CAMP_PTERA_FLY,
+  CAMP_PTERA_IDLE,
+  CAMP_PTERA_SHA256,
   CAMP_REX_FILE,
   CAMP_REX_IDLE,
   CAMP_REX_ROAR_BITE,
   CAMP_REX_SHA256,
   CAMP_REX_WALK,
+  CAMP_SPINO_FILE,
+  CAMP_SPINO_IDLE,
+  CAMP_SPINO_SHA256,
+  CAMP_SPINO_SNAP_BITE,
+  CAMP_SPINO_WALK,
   CAMP_STEGO_FILE,
   CAMP_STEGO_IDLE,
   CAMP_STEGO_SHA256,
   CAMP_STEGO_TAIL_SWIPE,
   CAMP_STEGO_WALK,
+  CAMP_TRIKE_FILE,
+  CAMP_TRIKE_HORN_CHARGE,
+  CAMP_TRIKE_IDLE,
+  CAMP_TRIKE_SHA256,
+  CAMP_TRIKE_WALK,
   campCreatureLook,
 } from '../campCreatureCatalog';
 import { plantOnSurface, plantRelicHover } from '../campGltfPlant';
@@ -338,6 +368,118 @@ describe('Carnotaurus v03 camp asset', () => {
   });
 });
 
+function readCreatureGlb(fileName: string): Buffer {
+  return readFileSync(resolve(__dirname, '../../../../public/assets/3d/creatures', fileName));
+}
+
+function glbJson(bytes: Buffer): {
+  animations?: Array<{ name?: string }>;
+  materials?: Array<{ name?: string; emissiveFactor?: number[] }>;
+  skins?: Array<{ joints?: number[] }>;
+} {
+  const jsonLength = bytes.readUInt32LE(12);
+  return JSON.parse(bytes.subarray(20, 20 + jsonLength).toString('utf8')) as {
+    animations?: Array<{ name?: string }>;
+    materials?: Array<{ name?: string; emissiveFactor?: number[] }>;
+    skins?: Array<{ joints?: number[] }>;
+  };
+}
+
+describe('final six camp creature GLBs', () => {
+  it('ships trike_v02.glb with the Form Forger SHA-256 and clip names', () => {
+    const bytes = readCreatureGlb(CAMP_TRIKE_FILE);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(CAMP_TRIKE_SHA256);
+    expect(bytes.byteLength).toBe(1_290_572);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const json = glbJson(bytes);
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_TRIKE_IDLE,
+      CAMP_TRIKE_WALK,
+      CAMP_TRIKE_HORN_CHARGE,
+    ]);
+    expect(json.materials?.[0]?.name).toBe('M_Trike');
+    expect(campCreatureLook('trike').glb).toContain(CAMP_TRIKE_FILE);
+  });
+
+  it('ships ptera_v02.glb with the Form Forger SHA-256 and hover/fly clips', () => {
+    const bytes = readCreatureGlb(CAMP_PTERA_FILE);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(CAMP_PTERA_SHA256);
+    expect(bytes.byteLength).toBe(1_227_556);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const json = glbJson(bytes);
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_PTERA_IDLE,
+      CAMP_PTERA_FLY,
+      CAMP_PTERA_BARREL_ROLL,
+    ]);
+    expect(campCreatureLook('ptera').glb).toContain(CAMP_PTERA_FILE);
+    expect(campCreatureLook('ptera').hoverY).toBeGreaterThan(0.45);
+  });
+
+  it('ships mantis_v02.glb with the Form Forger SHA-256 and clip names', () => {
+    const bytes = readCreatureGlb(CAMP_MANTIS_FILE);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(CAMP_MANTIS_SHA256);
+    expect(bytes.byteLength).toBe(1_328_540);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const json = glbJson(bytes);
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_MANTIS_IDLE,
+      CAMP_MANTIS_WALK,
+      CAMP_MANTIS_SCYTHE_LEAP,
+    ]);
+    expect(campCreatureLook('mantis').glb).toContain(CAMP_MANTIS_FILE);
+  });
+
+  it('ships allo_v02.glb with the Form Forger SHA-256 and clip names', () => {
+    const bytes = readCreatureGlb(CAMP_ALLO_FILE);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(CAMP_ALLO_SHA256);
+    expect(bytes.byteLength).toBe(1_278_876);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const json = glbJson(bytes);
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_ALLO_IDLE,
+      CAMP_ALLO_WALK,
+      CAMP_ALLO_BITE_SLASH,
+    ]);
+    expect(campCreatureLook('allo').glb).toContain(CAMP_ALLO_FILE);
+  });
+
+  it('ships argent_v03.glb with the Form Forger SHA-256 and fly clips', () => {
+    const bytes = readCreatureGlb(CAMP_ARGENT_FILE);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(CAMP_ARGENT_SHA256);
+    expect(bytes.byteLength).toBe(1_488_132);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const json = glbJson(bytes);
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_ARGENT_IDLE,
+      CAMP_ARGENT_FLY,
+      CAMP_ARGENT_DIVE_SWOOP,
+    ]);
+    expect(campCreatureLook('argent').glb).toContain(CAMP_ARGENT_FILE);
+    expect(campCreatureLook('argent').hoverY).toBeGreaterThan(campCreatureLook('ptera').hoverY);
+  });
+
+  it('ships spino_v03.glb with the Form Forger SHA-256, clips, and dual-lid eye materials', () => {
+    const bytes = readCreatureGlb(CAMP_SPINO_FILE);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(CAMP_SPINO_SHA256);
+    expect(bytes.byteLength).toBe(1_468_836);
+    expect(bytes.subarray(0, 4).toString('utf8')).toBe('glTF');
+    const json = glbJson(bytes);
+    expect((json.animations ?? []).map((clip) => clip.name)).toEqual([
+      CAMP_SPINO_IDLE,
+      CAMP_SPINO_WALK,
+      CAMP_SPINO_SNAP_BITE,
+    ]);
+    expect(json.materials?.map((material) => material.name)).toEqual([
+      'M_Spino',
+      'M_Spino_Eye_Amber',
+      'M_Spino_Nict',
+    ]);
+    expect(campCreatureLook('spino').glb).toContain(CAMP_SPINO_FILE);
+    expect(campCreatureLook('spino').yawOffset).toBeCloseTo(Math.PI, 6);
+  });
+});
+
 describe('non-GLB creature fallbacks', () => {
   it('builds a recognizable Stego silhouette with plates, legs, head, and tail', () => {
     const look = campCreatureLook('stego');
@@ -364,5 +506,7 @@ describe('non-GLB creature fallbacks', () => {
     expect(proceduralCreatureHasLimbs(buildProceduralCreature(campCreatureLook('trike')))).toBe(true);
     expect(proceduralCreatureHasLimbs(buildProceduralCreature(campCreatureLook('rex')))).toBe(true);
     expect(campCreatureLook('rex').plan).toBe('rex');
+    expect(campCreatureLook('trike').plan).toBe('trike');
+    expect(campCreatureLook('ptera').plan).toBe('ptera');
   });
 });

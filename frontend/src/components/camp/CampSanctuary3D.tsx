@@ -498,7 +498,15 @@ export default function CampSanctuary3D({
       group.add(body);
       const shadow = new THREE.Mesh(
         new THREE.CircleGeometry(
-          look.plan === 'parasaur' ? 0.78 : look.plan === 'carno' ? 0.74 : look.plan === 'dilo' ? 0.62 : 0.42,
+          look.plan === 'parasaur' || look.plan === 'trike' || look.plan === 'spino'
+            ? 0.78
+            : look.plan === 'carno' || look.plan === 'allo'
+              ? 0.74
+              : look.plan === 'dilo' || look.plan === 'mantis'
+                ? 0.62
+                : look.plan === 'ptera' || look.plan === 'argent'
+                  ? 0.58
+                  : 0.42,
           16,
         ),
         new THREE.MeshBasicMaterial({ color: '#120c08', transparent: true, opacity: 0.38, depthWrite: false }),
@@ -531,7 +539,8 @@ export default function CampSanctuary3D({
         if (gltf) {
           const cloned = cloneGltfScene(gltf);
           cloned.scale.setScalar(look.scale);
-          plantOnSurface(cloned, 0);
+          cloned.rotation.y = look.yawOffset;
+          plantOnSurface(cloned, look.hoverY);
           dressCampCreature(cloned, true);
           body.add(cloned);
           const attached = attachMixer(cloned, look, gltf.animations);
@@ -731,17 +740,21 @@ export default function CampSanctuary3D({
         desiredTarget.set(
           selectedActor.sim.x,
           clearingElevation(selectedActor.sim.x, selectedActor.sim.z, CAMP_CLEARING_RADIUS)
-            + (selectedActor.look.plan === 'rex'
+            + (selectedActor.look.plan === 'rex' || selectedActor.look.plan === 'spino'
             ? 1.28
-            : selectedActor.look.plan === 'stego'
+            : selectedActor.look.plan === 'stego' || selectedActor.look.plan === 'trike'
               ? 1.12
             : selectedActor.look.plan === 'parasaur'
               ? 1.08
-              : selectedActor.look.plan === 'carno'
+              : selectedActor.look.plan === 'carno' || selectedActor.look.plan === 'allo'
                 ? 1.18
-                : selectedActor.look.plan === 'dilo'
-                  ? 1.02
-                  : 0.95),
+                : selectedActor.look.plan === 'argent'
+                  ? 1.42
+                  : selectedActor.look.plan === 'ptera'
+                    ? 1.28
+                    : selectedActor.look.plan === 'dilo' || selectedActor.look.plan === 'mantis'
+                      ? 1.02
+                      : 0.95),
           selectedActor.sim.z,
         );
         focusBlend = Math.min(1, focusBlend + dt * 1.8);
@@ -754,17 +767,19 @@ export default function CampSanctuary3D({
         orbit.radius += ((1.72 - orbit.radius) * Math.min(1, dt * 2.1)) * focusBlend;
         orbit.phi += ((1.18 - orbit.phi) * Math.min(1, dt * 1.6)) * focusBlend;
       } else if (selectedActor) {
-        const focusRadius = selectedActor.look.plan === 'rex'
+        const focusRadius = selectedActor.look.plan === 'rex' || selectedActor.look.plan === 'spino'
           ? 5.55
-          : selectedActor.look.plan === 'stego'
+          : selectedActor.look.plan === 'stego' || selectedActor.look.plan === 'trike'
             ? 5.15
             : selectedActor.look.plan === 'parasaur'
               ? 5.85
-              : selectedActor.look.plan === 'carno'
+              : selectedActor.look.plan === 'carno' || selectedActor.look.plan === 'allo'
                 ? 5.7
-                : selectedActor.look.plan === 'dilo'
-                  ? 6.15
-                  : 6.6;
+                : selectedActor.look.plan === 'ptera' || selectedActor.look.plan === 'argent'
+                  ? 6.35
+                  : selectedActor.look.plan === 'dilo' || selectedActor.look.plan === 'mantis'
+                    ? 6.15
+                    : 6.6;
         orbit.radius += ((focusRadius - orbit.radius) * Math.min(1, dt * 1.6)) * focusBlend;
       }
 
@@ -801,7 +816,17 @@ export default function CampSanctuary3D({
             if (holdingGreet) {
               actor.flourishAge = Math.max(actor.flourishAge, 0);
             } else if (
-              (actor.look.plan === 'parasaur' || actor.look.plan === 'dilo' || actor.look.plan === 'carno')
+              (
+                actor.look.plan === 'parasaur'
+                || actor.look.plan === 'dilo'
+                || actor.look.plan === 'carno'
+                || actor.look.plan === 'trike'
+                || actor.look.plan === 'ptera'
+                || actor.look.plan === 'mantis'
+                || actor.look.plan === 'allo'
+                || actor.look.plan === 'argent'
+                || actor.look.plan === 'spino'
+              )
               && greetName
               && greetAction
               && !actor.sim.walking

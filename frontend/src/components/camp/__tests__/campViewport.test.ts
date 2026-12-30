@@ -52,6 +52,9 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).toContain('cloneGltfScene');
     expect(viewport).toContain("actor.look.plan === 'dilo'");
     expect(viewport).toContain("actor.look.plan === 'carno'");
+    expect(viewport).toContain("actor.look.plan === 'spino'");
+    expect(viewport).toContain('look.yawOffset');
+    expect(viewport).toContain('look.hoverY');
     expect(viewport).toContain('dressCampCreature');
     expect(viewport).toContain('plantOnSurface');
     expect(viewport).toContain('campShepherd');
