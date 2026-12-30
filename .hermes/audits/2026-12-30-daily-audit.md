@@ -55,3 +55,20 @@ remains **unverified** for 12-30.
   Postgres and Redis processes stay alive from memory, but cannot be restarted
   from scratch without re-downloading.
 - Branch `game-engineer/deps-audit-2026-12-27` now at `31eea8b`.
+
+---
+
+## ADDENDUM 2 (second run, 2026-12-30): rebased 14 onto 4 new; PyJWT/cryptography bumped
+
+- `origin/main` had 4 new commits (PR #59: final six creature GLBs, Ember-Hearth
+  clearing cap at 3) — local was `ahead 14, behind 4` (cron said behind 14).
+  Rebased clean, no conflicts.
+- pip-audit 65 advisories / 7 packages on the passkey pins. The cron's suggested
+  floors (pyjwt 2.12+, cryptography 44.0.1+) were too low: the advisory set needs
+  **pyjwt >= 2.15.0** and **cryptography >= 50.0.0**.
+  - `PyJWT[crypto] 2.10.1 -> 2.15.1`, `cryptography 44.0.0 -> 50.0.0`
+  - pip-audit: **65 -> 31** (pyasn1 12, starlette 14, pytest 2, ecdsa 2, python-jose 1)
+  - verified: `tests/test_passkey_auth.py` 16 passed (21.67s);
+    `tests/test_auth_migration_and_errors.py` 4 passed
+- Full suite started in background (host load made the 12-30 run 20m37s).
+
