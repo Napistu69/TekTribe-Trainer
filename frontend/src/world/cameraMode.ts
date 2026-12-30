@@ -1,4 +1,4 @@
-import { WORLD_CAMERA_FAR } from './stonecrestContainment';
+import { WORLD_CAMERA_FAR } from './stonecrestConstants';
 
 export const FP_EYE_HEIGHT = 1.65;
 export const FP_FOV = 68;

@@ -35,7 +35,7 @@ import {
   restoreCubeSkyBackground,
   tekBarrierUniforms,
   updateTekBarrierUniforms,
-} from '../stonecrestContainment';
+} from '../stonecrestConstants';
 
 const srcRoot = resolve(__dirname, '../..');
 const publicRoot = resolve(__dirname, '../../../public');
@@ -219,11 +219,11 @@ describe('Stonecrest ARK containment helpers', () => {
     expect(layers).toContain('disposeSkyResources');
     expect(layers).toContain('updateTekBarrierUniforms');
     expect(layers).toContain('GROUND_SKIRT_RADIUS_M');
-    expect(readSrc('world/stonecrestContainment.ts')).toContain("'/assets/skybox/stonecrest-v2/'");
+    expect(readSrc('world/stonecrestConstants.ts')).toContain("'/assets/skybox/stonecrest-v2/'");
     STONECREST_SKY_CUBE_FACES.forEach((face) => {
-      expect(readSrc('world/stonecrestContainment.ts')).toContain(`'${face}'`);
+      expect(readSrc('world/stonecrestConstants.ts')).toContain(`'${face}'`);
     });
-    expect(readSrc('world/stonecrestContainment.ts')).toContain('THREE.SRGBColorSpace');
+    expect(readSrc('world/stonecrestConstants.ts')).toContain('THREE.SRGBColorSpace');
     expect(camp).toContain('#16101c');
     expect(camp).not.toContain('createCampValleySkyDome');
     expect(camp).not.toContain('campValleySky');

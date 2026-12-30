@@ -8,7 +8,7 @@ import {
   RIDGE_MAX_TOP_Y,
   RIDGE_RING_INNER_M,
   SKY_HORIZON_Y,
-} from '../stonecrestContainment';
+} from '../stonecrestConstants';
 
 const srcRoot = resolve(__dirname, '../..');
 const WALL_PIECES = [

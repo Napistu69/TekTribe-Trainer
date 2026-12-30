@@ -21,7 +21,7 @@ import {
   disposeSkyResources,
   restoreCubeSkyBackground,
   updateTekBarrierUniforms,
-} from './stonecrestContainment';
+} from './stonecrestConstants';
 
 const IGNORE_RAYCAST = () => undefined;
 
