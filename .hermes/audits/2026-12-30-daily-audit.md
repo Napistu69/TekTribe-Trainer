@@ -71,4 +71,12 @@ remains **unverified** for 12-30.
   - verified: `tests/test_passkey_auth.py` 16 passed (21.67s);
     `tests/test_auth_migration_and_errors.py` 4 passed
 - Full suite started in background (host load made the 12-30 run 20m37s).
+- **Full suite result (post-bump): 153 passed, 1 failed, 20m36s** — identical to the
+  cron's pre-bump run. The single failure is
+  `tests/test_world.py::test_parasaur_sonar_reveals_buried_veins_with_base_tuning`:
+  it POSTs `/api/world/sonar` (12 s reveal window), then GETs `/api/world/state`
+  and asserts `revealed is True` + `reveal_remaining_s > 0`. On this loaded host
+  the 3-request test takes 35.79 s standalone, so the wall-clock window expires.
+  Not a code defect, not caused by the PyJWT/cryptography bump (the cron saw the
+  same failure before the bump).
 
