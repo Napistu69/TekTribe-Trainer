@@ -241,25 +241,6 @@ export async function dressCampPropGlbs(handles: EmberHearthHandles): Promise<vo
   });
 }
 
-function addHearthFlagstones(root: THREE.Group): void {
-  const stone = basaltMaterial();
-  const count = 16;
-  for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 + 0.12;
-    const radius = 1.72 + (i % 3) * 0.16;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.4), stone);
-    const x = CAMP_HEARTH.x + Math.sin(angle) * radius;
-    const z = CAMP_HEARTH.z + Math.cos(angle) * radius;
-    mesh.position.set(x, groundY(x, z) + 0.035, z);
-    mesh.rotation.y = angle;
-    mesh.rotation.z = ((i % 3) - 1) * 0.04;
-    mesh.name = `hearth-flagstone-${i}`;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    root.add(mesh);
-  }
-}
-
 function addBoulderRing(root: THREE.Group): void {
   const stone = basaltMaterial();
   const count = 18;
@@ -398,6 +379,7 @@ function addHearth(root: THREE.Group): { fireLight: THREE.PointLight; emberMotes
 function addShelter(root: THREE.Group): THREE.PointLight {
   const shelter = new THREE.Group();
   shelter.position.set(CAMP_SHELTER.x, groundY(CAMP_SHELTER.x, CAMP_SHELTER.z), CAMP_SHELTER.z);
+  shelter.rotation.y = inwardYaw(CAMP_SHELTER.x, CAMP_SHELTER.z);
   shelter.userData.propSlot = 'shelter';
   const meshSlot = markFallbackSlot(shelter, 'shelter');
   const timber = timberMaterial();
@@ -456,6 +438,7 @@ function addShelter(root: THREE.Group): THREE.PointLight {
 function addTrough(root: THREE.Group): void {
   const trough = new THREE.Group();
   trough.position.set(CAMP_TROUGH.x, groundY(CAMP_TROUGH.x, CAMP_TROUGH.z), CAMP_TROUGH.z);
+  trough.rotation.y = inwardYaw(CAMP_TROUGH.x, CAMP_TROUGH.z);
   trough.userData.propSlot = 'trough';
   const meshSlot = markFallbackSlot(trough, 'trough');
   const basin = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.32, 0.62), stoneMaterial('#4A453E'));
@@ -617,6 +600,7 @@ function addBeacon(root: THREE.Group): {
 } {
   const group = new THREE.Group();
   group.position.set(CAMP_BEACON.x, groundY(CAMP_BEACON.x, CAMP_BEACON.z), CAMP_BEACON.z);
+  group.rotation.y = inwardYaw(CAMP_BEACON.x, CAMP_BEACON.z);
   group.userData.propSlot = 'beacon-plinth';
   const meshSlot = markFallbackSlot(group, 'beacon-plinth');
   const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.42, 8), stoneMaterial('#3E3934'));
@@ -670,7 +654,6 @@ export function buildEmberHearthClearing(scene: THREE.Scene): EmberHearthHandles
   root.name = 'ember-hearth-clearing';
   root.userData.propSlots = CAMP_PROP_SLOTS.map((slot) => slot.id);
   root.add(sculptMossGlade());
-  addHearthFlagstones(root);
   addBoulderRing(root);
   addPerimeterTufts(root);
   const { fireLight, emberMotes } = addHearth(root);

@@ -64,12 +64,12 @@ export interface CampRoamWorld {
 export const CAMP_CLEARING_RADIUS = 7.4;
 export const CAMP_HEARTH: CampVec2 = { x: 0, z: 0 };
 export const CAMP_HEARTH_KEEP_OUT = 1.28;
-export const CAMP_TROUGH: CampVec2 = { x: 3.55, z: 1.85 };
-export const CAMP_SHELTER: CampVec2 = { x: -3.9, z: -2.55 };
-export const CAMP_BEACON: CampVec2 = { x: 0.15, z: -4.85 };
-export const CAMP_FEATHERED_PERCH: CampVec2 = { x: -1.48, z: -2.12 };
-export const CAMP_FURRY_PLINTH: CampVec2 = { x: 4.78, z: 0.58 };
-export const CAMP_MAX_VISIBLE = 8;
+export const CAMP_TROUGH: CampVec2 = { x: 6.23, z: 2.85 };
+export const CAMP_SHELTER: CampVec2 = { x: -5.76, z: -3.89 };
+export const CAMP_BEACON: CampVec2 = { x: 0.12, z: -6.88 };
+export const CAMP_FEATHERED_PERCH: CampVec2 = { x: -3.22, z: 6.04 };
+export const CAMP_FURRY_PLINTH: CampVec2 = { x: 6.72, z: -1.76 };
+export const CAMP_MAX_VISIBLE = 3;
 export const CAMP_SOCIAL_RADIUS = 1.35;
 export const CAMP_ARRIVE_RADIUS = 0.38;
 export const CAMP_WALK_SPEED = 1.15;
@@ -97,32 +97,32 @@ export const CAMP_OBSTACLES: CampObstacle[] = [
 ];
 
 export const CAMP_WAYPOINTS: CampWaypoint[] = [
-  { id: 'roam-n', x: 0.2, z: 3.35, kind: 'roam' },
-  { id: 'roam-ne', x: 2.55, z: 3.15, kind: 'roam' },
-  { id: 'roam-e', x: 4.15, z: -0.35, kind: 'roam' },
-  { id: 'roam-se', x: 2.35, z: -3.25, kind: 'roam' },
-  { id: 'roam-s', x: -1.15, z: -3.45, kind: 'roam' },
-  { id: 'roam-sw', x: -1.95, z: -0.55, kind: 'roam' },
-  { id: 'roam-w', x: -4.25, z: 1.15, kind: 'roam' },
-  { id: 'roam-nw', x: -2.15, z: 3.45, kind: 'roam' },
-  { id: 'hearth-n', x: 0.15, z: 2.15, kind: 'hearth' },
-  { id: 'hearth-e', x: 2.05, z: 0.35, kind: 'hearth' },
-  { id: 'hearth-s', x: -0.25, z: -2.15, kind: 'hearth' },
-  { id: 'hearth-w', x: -2.15, z: 0.15, kind: 'hearth' },
-  { id: 'trough-a', x: 2.42, z: 1.42, kind: 'trough' },
-  { id: 'trough-b', x: 3.05, z: 0.72, kind: 'trough' },
-  { id: 'shelter-a', x: -1.55, z: -1.05, kind: 'shelter' },
-  { id: 'hearth-outer-n', x: 0.18, z: 3.12, kind: 'hearth' },
-  { id: 'hearth-outer-e', x: 3.08, z: 0.22, kind: 'hearth' },
-  { id: 'hearth-outer-s', x: -0.22, z: -3.08, kind: 'hearth' },
-  { id: 'hearth-outer-w', x: -3.12, z: 0.18, kind: 'hearth' },
-  { id: 'trough-outer-a', x: 1.72, z: 1.18, kind: 'trough' },
-  { id: 'trough-outer-b', x: 2.18, z: 0.28, kind: 'trough' },
-  { id: 'shelter-outer-a', x: -1.15, z: -0.42, kind: 'shelter' },
-  { id: 'roam-outer-n', x: 0.15, z: 4.55, kind: 'roam' },
-  { id: 'roam-outer-e', x: 4.85, z: -1.55, kind: 'roam' },
-  { id: 'roam-outer-s', x: -0.35, z: -4.35, kind: 'roam' },
-  { id: 'roam-outer-w', x: -4.85, z: 1.85, kind: 'roam' },
+  { id: 'roam-n', x: 0.2, z: 3.55, kind: 'roam' },
+  { id: 'roam-ne', x: 2.85, z: 3.35, kind: 'roam' },
+  { id: 'roam-e', x: 4.35, z: -0.25, kind: 'roam' },
+  { id: 'roam-se', x: 2.65, z: -3.45, kind: 'roam' },
+  { id: 'roam-s', x: -1.25, z: -3.65, kind: 'roam' },
+  { id: 'roam-sw', x: -3.15, z: -2.35, kind: 'roam' },
+  { id: 'roam-w', x: -4.35, z: 1.25, kind: 'roam' },
+  { id: 'roam-nw', x: -2.35, z: 3.65, kind: 'roam' },
+  { id: 'hearth-n', x: 0.15, z: 2.25, kind: 'hearth' },
+  { id: 'hearth-e', x: 2.15, z: 0.35, kind: 'hearth' },
+  { id: 'hearth-s', x: -0.25, z: -2.25, kind: 'hearth' },
+  { id: 'hearth-w', x: -2.25, z: 0.15, kind: 'hearth' },
+  { id: 'trough-a', x: 4.55, z: 2.15, kind: 'trough' },
+  { id: 'trough-b', x: 4.85, z: 1.35, kind: 'trough' },
+  { id: 'shelter-a', x: -4.15, z: -2.75, kind: 'shelter' },
+  { id: 'hearth-outer-n', x: 0.18, z: 3.35, kind: 'hearth' },
+  { id: 'hearth-outer-e', x: 3.35, z: 0.22, kind: 'hearth' },
+  { id: 'hearth-outer-s', x: -0.22, z: -3.35, kind: 'hearth' },
+  { id: 'hearth-outer-w', x: -3.35, z: 0.18, kind: 'hearth' },
+  { id: 'trough-outer-a', x: 3.85, z: 2.55, kind: 'trough' },
+  { id: 'trough-outer-b', x: 4.15, z: 1.55, kind: 'trough' },
+  { id: 'shelter-outer-a', x: -3.55, z: -2.15, kind: 'shelter' },
+  { id: 'roam-outer-n', x: 0.15, z: 4.85, kind: 'roam' },
+  { id: 'roam-outer-e', x: 4.95, z: -1.65, kind: 'roam' },
+  { id: 'roam-outer-s', x: -0.35, z: -4.75, kind: 'roam' },
+  { id: 'roam-outer-w', x: -4.95, z: 1.95, kind: 'roam' },
 ];
 
 export const CAMP_WORLD: CampRoamWorld = {

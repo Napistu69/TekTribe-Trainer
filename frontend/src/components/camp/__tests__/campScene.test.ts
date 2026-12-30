@@ -138,7 +138,9 @@ describe('modular camp prop slots', () => {
   it('wires the five Ember-Hearth Clearing GLBs and keeps perch fallbacks', () => {
     expect(campPropSlot('hearth')?.glb).toBe('/assets/3d/camp/camp-hearth_v03.glb');
     expect(campPropSlot('shelter')?.glb).toBe('/assets/3d/camp/camp-shelter_v02.glb');
+    expect(campPropSlot('shelter')?.yaw).toBeCloseTo(inwardYaw(campPropSlot('shelter')!.x, campPropSlot('shelter')!.z), 6);
     expect(campPropSlot('trough')?.glb).toBe('/assets/3d/camp/camp-trough_v03.glb');
+    expect(campPropSlot('trough')?.yaw).toBeCloseTo(inwardYaw(campPropSlot('trough')!.x, campPropSlot('trough')!.z), 6);
     expect(campPropSlot('stone-0')?.glb).toBe('/assets/3d/camp/camp-standing-stone_v02.glb');
     expect(campPropSlot('beacon-plinth')?.glb).toBe('/assets/3d/camp/camp-beacon-plinth_v03.glb');
     expect(campPropSlot('beacon-plinth')?.surfaceY).toBe(CAMP_BEACON_PLINTH_TOP_Y);
@@ -176,6 +178,18 @@ describe('modular camp prop slots', () => {
     expect(hearth.radius).toBeGreaterThan(0.85);
     expect(shelter.x).toBe(CAMP_SHELTER.x);
     expect(trough.z).toBe(CAMP_TROUGH.z);
+  });
+
+  it('parks sanctuary props outside the standing-stone ring and faces the hut and trough inward', () => {
+    const stoneRadii = CAMP_OBSTACLES.filter((item) => item.id.startsWith('stone-')).map((stone) => Math.hypot(stone.x, stone.z));
+    const ring = Math.max(...stoneRadii);
+    (['shelter', 'trough', 'beacon-plinth', 'feathered-perch', 'furry-plinth'] as const).forEach((id) => {
+      const slot = campPropSlot(id)!;
+      expect(Math.hypot(slot.x, slot.z)).toBeGreaterThan(ring);
+      expect(Math.hypot(slot.x, slot.z)).toBeLessThan(CAMP_CLEARING_RADIUS);
+    });
+    expect(campPropSlot('shelter')?.yaw).toBeCloseTo(Math.atan2(-CAMP_SHELTER.x, -CAMP_SHELTER.z), 6);
+    expect(campPropSlot('trough')?.yaw).toBeCloseTo(Math.atan2(-CAMP_TROUGH.x, -CAMP_TROUGH.z), 6);
   });
 });
 

@@ -103,11 +103,13 @@ const roster: CampCompanionSeed[] = [
 ];
 
 describe('camp companion visibility', () => {
-  it('prioritizes the active field companion and caps the clearing at eight actors', () => {
+  it('prioritizes the active field companion and caps the clearing at three actors', () => {
     const visible = selectVisibleCampCompanions(roster, 'ankylo');
+    expect(CAMP_MAX_VISIBLE).toBe(3);
     expect(visible).toHaveLength(CAMP_MAX_VISIBLE);
     expect(visible[0].species).toBe('ankylo');
     expect(visible.map((item) => item.uuid)).not.toContain('i');
+    expect(visible.map((item) => item.uuid)).toEqual(['d', 'a', 'b']);
   });
 
   it('returns an empty clearing when the roster is empty', () => {
@@ -119,7 +121,7 @@ describe('camp companion visibility', () => {
 describe('camp roaming state machine', () => {
   it('spawns actors outside the hearth keep-out and sanctuary props', () => {
     const actors = spawnCampActors(roster.slice(0, 4), 'raptor', mulberry32(7));
-    expect(actors).toHaveLength(4);
+    expect(actors).toHaveLength(CAMP_MAX_VISIBLE);
     actors.forEach((actor) => {
       expect(dist(actor, CAMP_WORLD.hearth)).toBeGreaterThanOrEqual(CAMP_HEARTH_KEEP_OUT);
       expect(isBlocked(actor)).toBe(false);
