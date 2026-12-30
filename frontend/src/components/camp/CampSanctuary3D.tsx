@@ -25,6 +25,8 @@ import {
 import { clearingElevation } from './campTerrain';
 import { CAMP_CLEARING_RADIUS } from './campRoaming';
 import {
+  CAMP_MAX_VISIBLE,
+  selectVisibleCampCompanions,
   spawnCampActors,
   tickCampRoaming,
   triggerCampCare,
@@ -589,8 +591,8 @@ export default function CampSanctuary3D({
       try {
         do {
           pendingActorSync = false;
-          const roster = companionsRef.current;
-          const key = roster.map((item) => item.uuid).join(',');
+          const roster = selectVisibleCampCompanions(companionsRef.current, activeRef.current);
+          const key = `${activeRef.current ?? ''}:${roster.map((item) => item.uuid).join(',')}`;
           lastRosterKey = key;
           const desired = new Set(roster.map((item) => item.uuid));
 
@@ -600,6 +602,10 @@ export default function CampSanctuary3D({
             disposeLiveActor(actor);
             live.splice(index, 1);
           }
+          while (live.length > CAMP_MAX_VISIBLE) {
+            const extra = live.pop();
+            if (extra) disposeLiveActor(extra);
+          }
 
           const present = new Set(live.map((actor) => actor.sim.uuid));
           const missing = roster.filter((item) => !present.has(item.uuid));
@@ -608,14 +614,15 @@ export default function CampSanctuary3D({
           const sims = spawnCampActors(roster, activeRef.current);
           for (const companion of missing) {
             if (disposed) return;
-            if (!companionsRef.current.some((item) => item.uuid === companion.uuid)) continue;
+            if (live.length >= CAMP_MAX_VISIBLE) break;
+            if (!roster.some((item) => item.uuid === companion.uuid)) continue;
             if (live.some((actor) => actor.sim.uuid === companion.uuid)) continue;
-            const sim = sims.find((item) => item.uuid === companion.uuid)
-              ?? spawnCampActors([companion], activeRef.current)[0];
+            const sim = sims.find((item) => item.uuid === companion.uuid);
             if (!sim) continue;
             const actor = await buildLiveActor(sim);
             if (!actor) return;
-            if (disposed || !companionsRef.current.some((item) => item.uuid === sim.uuid)) {
+            const stillVisible = selectVisibleCampCompanions(companionsRef.current, activeRef.current);
+            if (disposed || !stillVisible.some((item) => item.uuid === sim.uuid) || live.length >= CAMP_MAX_VISIBLE) {
               disposeLiveActor(actor);
               continue;
             }
@@ -701,7 +708,8 @@ export default function CampSanctuary3D({
       const elapsed = clock.elapsedTime;
       hearth.tick(elapsed);
 
-      const rosterKey = companionsRef.current.map((item) => item.uuid).join(',');
+      const visibleRoster = selectVisibleCampCompanions(companionsRef.current, activeRef.current);
+      const rosterKey = `${activeRef.current ?? ''}:${visibleRoster.map((item) => item.uuid).join(',')}`;
       if (rosterKey !== lastRosterKey) void syncActors();
 
       if (resetRef.current !== lastReset) {

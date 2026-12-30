@@ -116,6 +116,17 @@ describe('camp companion visibility', () => {
     expect(selectVisibleCampCompanions([], 'dodo')).toEqual([]);
     expect(spawnCampActors([], 'dodo', mulberry32(1))).toEqual([]);
   });
+
+  it('keeps strictly three active Camp actors when four or more companions are passed', () => {
+    const visible = selectVisibleCampCompanions(roster, 'spino');
+    const actors = spawnCampActors(roster, 'spino', mulberry32(11));
+    expect(roster.length).toBeGreaterThan(CAMP_MAX_VISIBLE);
+    expect(visible).toHaveLength(3);
+    expect(actors).toHaveLength(3);
+    expect(visible[0].species).toBe('spino');
+    expect(actors.map((actor) => actor.uuid)).toEqual(visible.map((item) => item.uuid));
+    expect(actors.map((actor) => actor.uuid)).not.toContain('h');
+  });
 });
 
 describe('camp roaming state machine', () => {

@@ -62,6 +62,9 @@ describe('lazy camp sanctuary viewport', () => {
     expect(viewport).toContain('dressCampPropGlbs');
     expect(viewport).toContain('shadowMap.enabled = true');
     expect(viewport).toContain('syncActors');
+    expect(viewport).toContain('selectVisibleCampCompanions(companionsRef.current, activeRef.current)');
+    expect(viewport).toContain('CAMP_MAX_VISIBLE');
+    expect(viewport).not.toContain('spawnCampActors([companion]');
     expect(viewport).toContain('disposeLiveActor');
     expect(viewport).toContain('0 in habitat');
     expect(viewport).toContain('emptyPrompt');
