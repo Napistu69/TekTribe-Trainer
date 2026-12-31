@@ -2,10 +2,10 @@ import type { PointerEvent } from 'react';
 
 export type RadialSliceId =
   | 'attack'
-  | 'dodo'
-  | 'parasaur'
+  | 'roster'
+  | 'next'
   | 'recall'
-  | 'ankylo'
+  | 'prev'
   | 'scan';
 
 export interface RadialSlice {
@@ -15,10 +15,10 @@ export interface RadialSlice {
 
 export const RADIAL_SLICES: RadialSlice[] = [
   { id: 'attack', label: 'Attack Node' },
-  { id: 'dodo', label: 'Switch: Dodo' },
-  { id: 'parasaur', label: 'Switch: Parasaur' },
+  { id: 'roster', label: 'Companion Roster' },
+  { id: 'next', label: 'Next Companion' },
   { id: 'recall', label: 'Recall / Follow' },
-  { id: 'ankylo', label: 'Switch: Ankylo' },
+  { id: 'prev', label: 'Prev Companion' },
   { id: 'scan', label: 'Scan / Sonar' },
 ];
 

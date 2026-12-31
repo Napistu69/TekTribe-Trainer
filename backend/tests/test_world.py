@@ -254,7 +254,7 @@ async def test_state_picks_highest_imprint_idle_companion_and_reads_respawn(sche
 
     assert requested.status_code == 200, requested.text
     assert requested.json()["active_companion"]["uuid"] == str(away.uuid)
-    assert requested.json()["active_companion"]["has_3d"] is False
+    assert requested.json()["active_companion"]["has_3d"] is True
 
 
 @pytest.mark.asyncio
@@ -795,7 +795,7 @@ async def test_field_companion_defaults_to_dodo_and_persists_switch(schema_ready
         switched = await _equip_companion(client, headers, "parasaur")
         after = await client.get("/api/world/state", headers=headers)
         persisted = await _redis_get(world_service.field_companion_key(user.id))
-        invalid = await _equip_companion(client, headers, "raptor")
+        invalid = await _equip_companion(client, headers, "phoenix")
         back = await _equip_companion(client, headers, "dodo")
         restored = await client.get("/api/world/state", headers=headers)
 
@@ -1167,7 +1167,8 @@ async def test_ankylo_field_companion_persists_and_reduces_heavy_node_strikes(sc
         switched = await _equip_companion(client, headers, "ankylo")
         state = await client.get("/api/world/state", headers=headers)
         persisted = await _redis_get(world_service.field_companion_key(user.id))
-        invalid = await _equip_companion(client, headers, "raptor")
+        invalid = await _equip_companion(client, headers, "phoenix")
+        raptor = await _equip_companion(client, headers, "raptor")
 
     assert switched.status_code == 200, switched.text
     assert switched.json()["active_field_companion"] == "ankylo"
@@ -1177,7 +1178,9 @@ async def test_ankylo_field_companion_persists_and_reduces_heavy_node_strikes(sc
     assert body["field_companions"]["ankylo"]["species"] == "ankylo"
     assert persisted == "ankylo"
     assert invalid.status_code == 400, invalid.text
-    assert "ankylo" in invalid.json()["detail"]
+    assert "14" in invalid.json()["detail"]
+    assert raptor.status_code == 200, raptor.text
+    assert raptor.json()["active_field_companion"] == "raptor"
     # Metal copper/crystal drop by 1; stone and geode stay on the tier baseline.
     assert _node_strikes(body, COPPER_NODE) == 2
     assert _node_strikes(body, CRYSTAL_NODE) == 3

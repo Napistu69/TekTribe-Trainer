@@ -38,6 +38,14 @@ import {
 } from '../world/types';
 import { worldAudio } from '../world/worldAudio';
 import { WorldHotbar } from '../world/WorldHotbar';
+import { WorldCompanionSelector } from '../world/WorldCompanionSelector';
+import {
+  WORLD_FIELD_SPECIES,
+  resolveWorldFieldSpecies,
+  worldCompanionFollow,
+  worldCompanionLook,
+  type WorldFieldSpecies,
+} from '../world/worldCompanionCatalog';
 import {
   WorldRadialWheel,
   clampRadialCursor,
@@ -57,9 +65,23 @@ const COMPANION_SEND_LEASH_M = 8;
 const COMPANION_SEND_ARRIVE_M = 1.35;
 const COMPANION_SEND_DWELL_MS = 800;
 
-const FIELD_CYCLE: FieldCompanion[] = ['dodo', 'parasaur', 'ankylo'];
+const FIELD_CYCLE: FieldCompanion[] = [...WORLD_FIELD_SPECIES];
 const TOOL_HOTKEYS: Record<string, ToolTier> = { '1': 'stone', '2': 'metal', '3': 'tek' };
 const COMPANION_HOTKEYS: Record<string, FieldCompanion> = { '4': 'dodo', '5': 'parasaur', '6': 'ankylo' };
+
+function ownsFieldSpecies(state: WorldState | null, species: FieldCompanion): boolean {
+  if (!state) return species === 'dodo';
+  if (species === 'dodo') return Boolean(state.field_companions?.dodo ?? true);
+  if (species === 'parasaur') return Boolean(state.field_companions?.parasaur ?? true);
+  return Boolean(state.field_companions?.[species]);
+}
+
+function ownedCompanionMap(state: WorldState | null): Record<WorldFieldSpecies, boolean> {
+  return WORLD_FIELD_SPECIES.reduce((map, species) => {
+    map[species] = ownsFieldSpecies(state, species);
+    return map;
+  }, {} as Record<WorldFieldSpecies, boolean>);
+}
 
 interface Toast {
   id: number;
@@ -130,6 +152,8 @@ export default function WorldView() {
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [companionWalking, setCompanionWalking] = useState(false);
   const [tailSlamSeq, setTailSlamSeq] = useState(0);
+  const [actionSeq, setActionSeq] = useState(0);
+  const [rosterOpen, setRosterOpen] = useState(false);
   const [sonarActive, setSonarActive] = useState(false);
   const [sonarAge, setSonarAge] = useState(0);
   const [sonarOrigin, setSonarOrigin] = useState<Vec2>({ x: 2.4, z: 1.35 });
@@ -429,7 +453,11 @@ export default function WorldView() {
     };
     setCompanionTarget({ x: node.x, z: node.z });
     setAssisting(true);
-  }, [pushToast]);
+    setActionSeq((current) => current + 1);
+    if ((state?.active_field_companion ?? 'dodo') === 'ankylo') {
+      setTailSlamSeq((current) => current + 1);
+    }
+  }, [pushToast, state?.active_field_companion]);
   sendCompanionToTargetRef.current = sendCompanionToTarget;
 
   const recallCompanion = useCallback(() => {
@@ -512,10 +540,11 @@ export default function WorldView() {
         return next;
       });
       setCompanion((current) => {
-        const field = state?.active_field_companion ?? 'dodo';
+        const field = resolveWorldFieldSpecies(state?.active_field_companion);
         const yaw = lookYawRef.current;
-        const ahead = field === 'ankylo' ? 2.55 : field === 'parasaur' ? 2.15 : 1.35;
-        const side = field === 'ankylo' ? 2.8 : field === 'parasaur' ? 2.6 : 2.4;
+        const followClearance = worldCompanionFollow(field);
+        const ahead = followClearance.ahead;
+        const side = followClearance.side;
         const follow = companionTarget ?? {
           x: avatarRef.current.x - Math.sin(yaw) * ahead - Math.cos(yaw) * side,
           z: avatarRef.current.z - Math.cos(yaw) * ahead + Math.sin(yaw) * side,
@@ -675,7 +704,7 @@ export default function WorldView() {
     };
   }, [pendingNode, state, submitHarvest]);
 
-  const fieldCompanion: FieldCompanion = state?.active_field_companion ?? 'dodo';
+  const fieldCompanion: FieldCompanion = resolveWorldFieldSpecies(state?.active_field_companion);
   const collarEquipped = Boolean(
     state?.equipped_gear.includes('gear_parasaur_collar')
     || state?.sonar?.collar_equipped
@@ -688,12 +717,12 @@ export default function WorldView() {
     : fieldCompanion === 'ankylo'
       ? (state?.equipped_gear.includes('gear_ankylo_harness') ? 'Reinforced Harness' : null)
       : (state?.equipped_gear.includes('gear_dodo_satchel') ? 'Forage Satchel' : null);
-  const ownsAnkylo = Boolean(state?.field_companions?.ankylo);
+  const ownedCompanions = ownedCompanionMap(state);
 
   const switchCompanion = useCallback(async (companion: FieldCompanion) => {
     if (!sessionToken) return;
-    if (companion === 'ankylo' && !state?.field_companions?.ankylo) {
-      pushToast('Ankylo is not yet in your field roster');
+    if (!ownsFieldSpecies(state, companion)) {
+      pushToast(`${worldCompanionLook(companion).label} is not yet in your field roster`);
       return;
     }
     if (companion !== (state?.active_field_companion ?? 'dodo')) {
@@ -718,7 +747,7 @@ export default function WorldView() {
     } catch {
       pushToast('Could not switch companion');
     }
-  }, [pushToast, refreshState, sessionToken, state?.active_field_companion, state?.field_companions?.ankylo]);
+  }, [pushToast, refreshState, sessionToken, state]);
 
   const startSonar = useCallback(async () => {
     if (!sessionToken || fieldCompanion !== 'parasaur') {
@@ -847,9 +876,9 @@ export default function WorldView() {
       fpTarget: fpTarget?.node_id ?? null,
       sendCompanion: () => sendCompanionToTargetRef.current(),
       radialOpen,
-      lookPaused: radialOpen,
+      lookPaused: radialOpen || rosterOpen,
     };
-  }, [avatar, beginHarvest, companion, equipTier, fieldCompanion, fpTarget, radialOpen, scanning, sonarActive, startScan, startSonar, state, switchCompanion]);
+  }, [avatar, beginHarvest, companion, equipTier, fieldCompanion, fpTarget, radialOpen, rosterOpen, scanning, sonarActive, startScan, startSonar, state, switchCompanion]);
 
   const closeRadial = useCallback(() => {
     radialHeldRef.current = false;
@@ -867,8 +896,17 @@ export default function WorldView() {
       sendCompanionToTargetRef.current();
       return;
     }
-    if (slice === 'dodo' || slice === 'parasaur' || slice === 'ankylo') {
-      void switchCompanion(slice);
+    if (slice === 'roster') {
+      setRosterOpen(true);
+      return;
+    }
+    if (slice === 'next' || slice === 'prev') {
+      const owned = FIELD_CYCLE.filter((companion) => ownsFieldSpecies(state, companion));
+      const current = resolveWorldFieldSpecies(state?.active_field_companion);
+      const index = Math.max(0, owned.indexOf(current));
+      const delta = slice === 'next' ? 1 : -1;
+      const next = owned[(index + delta + owned.length) % owned.length] ?? 'dodo';
+      void switchCompanion(next);
       return;
     }
     if (slice === 'recall') {
@@ -880,18 +918,16 @@ export default function WorldView() {
     } else {
       startScan();
     }
-  }, [closeRadial, fieldCompanion, recallCompanion, startScan, switchCompanion]);
+  }, [closeRadial, fieldCompanion, recallCompanion, startScan, state, switchCompanion]);
   executeRadialSliceRef.current = executeRadialSlice;
 
   const cycleCompanion = useCallback(() => {
-    const owned = FIELD_CYCLE.filter((companion) => (
-      companion !== 'ankylo' || Boolean(state?.field_companions?.ankylo)
-    ));
-    const current = state?.active_field_companion ?? 'dodo';
+    const owned = FIELD_CYCLE.filter((companion) => ownsFieldSpecies(state, companion));
+    const current = resolveWorldFieldSpecies(state?.active_field_companion);
     const index = Math.max(0, owned.indexOf(current));
-    const next = owned[(index + 1) % owned.length] ?? 'dodo';
+    const next = owned[(index + 1) % Math.max(1, owned.length)] ?? 'dodo';
     void switchCompanion(next);
-  }, [state?.active_field_companion, state?.field_companions?.ankylo, switchCompanion]);
+  }, [state, switchCompanion]);
 
   useEffect(() => {
     const onHotbarKey = (event: KeyboardEvent) => {
@@ -906,6 +942,10 @@ export default function WorldView() {
       const tier = TOOL_HOTKEYS[key];
       if (tier) {
         void equipTier(tier);
+        return;
+      }
+      if (key === '7') {
+        setRosterOpen(true);
         return;
       }
       const companion = COMPANION_HOTKEYS[key];
@@ -1059,6 +1099,7 @@ export default function WorldView() {
         fieldCompanion={fieldCompanion}
         companionWalking={companionWalking}
         tailSlamSeq={tailSlamSeq}
+        actionSeq={actionSeq}
         sonarActive={sonarActive}
         sonarAge={sonarAge}
         sonarRadius={sonarRadius}
@@ -1098,7 +1139,7 @@ export default function WorldView() {
         onCompanion={() => {
           worldAudio.unlock();
         }}
-        lookPaused={radialOpen}
+        lookPaused={radialOpen || rosterOpen}
         onFpSend={() => {
           worldAudio.unlock();
           sendCompanionToTarget();
@@ -1153,6 +1194,17 @@ export default function WorldView() {
         onPointerLeave={() => setStick({ x: 0, z: 0 })}
       />
 
+      <WorldCompanionSelector
+        open={rosterOpen}
+        active={fieldCompanion}
+        owned={ownedCompanions}
+        onChoose={(species) => {
+          setRosterOpen(false);
+          void switchCompanion(species);
+        }}
+        onClose={() => setRosterOpen(false)}
+      />
+
       <WorldRadialWheel
         open={radialOpen}
         cursor={radialCursor}
@@ -1167,11 +1219,8 @@ export default function WorldView() {
         tools={state.tools}
         toolTier={state.tool_tier}
         fieldCompanion={fieldCompanion}
-        ownedCompanions={{
-          dodo: true,
-          parasaur: Boolean(state.field_companions?.parasaur ?? true),
-          ankylo: ownsAnkylo,
-        }}
+        ownedCompanions={ownedCompanions}
+        onOpenRoster={() => setRosterOpen(true)}
         equippedGear={state.equipped_gear}
         onEquip={(tier) => {
           void equipTier(tier);

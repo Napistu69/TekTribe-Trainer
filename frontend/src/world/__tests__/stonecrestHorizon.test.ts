@@ -5,6 +5,11 @@ import { FP_EYE_HEIGHT } from '../cameraMode';
 import {
   GROUND_SKIRT_RADIUS_M,
   PLAYABLE_FLOOR_EDGE_M,
+  TEK_DOME_RADIUS,
+  WORLD_GROUND_RADIUS_M,
+  WORLD_GROUND_TILE_M,
+  stonecrestGroundExtensionCenters,
+  worldGroundUvRepeat,
   RIDGE_MAX_TOP_Y,
   RIDGE_RING_INNER_M,
   SKY_HORIZON_Y,
@@ -59,6 +64,10 @@ describe('Stonecrest unobstructed horizon', () => {
   it('extends a fogged ground skirt past the playable floor and keeps distant ridges below the obelisk sightline', () => {
     expect(ZONE_LIMIT).toBe(18.6);
     expect(PLAYABLE_FLOOR_EDGE_M).toBeGreaterThan(ZONE_LIMIT);
+    expect(WORLD_GROUND_RADIUS_M).toBe(TEK_DOME_RADIUS);
+    expect(WORLD_GROUND_RADIUS_M).toBeGreaterThan(PLAYABLE_FLOOR_EDGE_M);
+    expect(worldGroundUvRepeat()).toBeCloseTo((TEK_DOME_RADIUS * 2) / WORLD_GROUND_TILE_M, 6);
+    expect(stonecrestGroundExtensionCenters().length).toBeGreaterThan(8);
     expect(GROUND_SKIRT_RADIUS_M).toBeGreaterThan(RIDGE_RING_INNER_M);
     expect(SKY_HORIZON_Y).toBe(FP_EYE_HEIGHT);
     expect(RIDGE_MAX_TOP_Y).toBeLessThan(1.1);
@@ -71,6 +80,12 @@ describe('Stonecrest unobstructed horizon', () => {
     expect(scene).toContain('fogExp2');
     expect(layers).toContain('circleGeometry');
     expect(layers).toContain('GROUND_SKIRT_RADIUS_M');
+    expect(layers).toContain('WORLD_GROUND_RADIUS_M');
+    expect(readSrc('world/StonecrestTerrain.tsx')).toContain('stonecrestGroundExtensionCenters');
+    expect(readSrc('world/StonecrestTerrain.tsx')).toContain('GroundExtension');
+    expect(readSrc('world/StonecrestTerrain.tsx')).toContain('kit.geometry.clone()');
+    expect(readSrc('world/StonecrestTerrain.tsx')).toContain('groundExtensionYaw');
+    expect(scene).toContain('WORLD_GROUND_RADIUS_M * 2');
     expect(layers).toContain('RIDGE_MAX_HEIGHT_M');
     expect(layers).toContain('CubeTextureLoader');
     expect(layers).toContain('applyCubeSkyBackground');

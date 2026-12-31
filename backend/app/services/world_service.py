@@ -43,9 +43,24 @@ TOOL_RANK = {"stone": 1, "metal": 2, "tek": 3}
 TIER_TOO_LOW = "Tier too low — craft a Metal Pickaxe at the Forge"
 ET = ZoneInfo("America/New_York")
 EXPEDITION_STATES = {"on_expedition", "expedition"}
-FIELD_COMPANIONS = ("dodo", "parasaur", "ankylo")
+FIELD_COMPANIONS = (
+    "dodo",
+    "parasaur",
+    "ankylo",
+    "raptor",
+    "dilo",
+    "trike",
+    "stego",
+    "carno",
+    "rex",
+    "spino",
+    "allo",
+    "mantis",
+    "ptera",
+    "argent",
+)
 DEFAULT_FIELD_COMPANION = "dodo"
-FIELD_COMPANION_ERROR = "companion must be dodo, parasaur, or ankylo"
+FIELD_COMPANION_ERROR = "companion must be one of the 14 TekTribe field species"
 ANKYLO_STRIKE_NODES = frozenset({"copper_vein", "stonecrest_crystal"})
 HARNESS_NODE_TYPES = frozenset({"copper_vein", "stonecrest_crystal", "mycelial_geode"})
 HARNESS_BONUS_NOTE = "Reinforced Harness +25%"
@@ -270,7 +285,7 @@ def _companion_payload(companion: Companion | None) -> dict | None:
         "uuid": str(companion.uuid),
         "species": species,
         "name": companion.name,
-        "has_3d": species.lower() == "dodo",
+        "has_3d": species.strip().lower() in FIELD_COMPANIONS,
     }
 
 

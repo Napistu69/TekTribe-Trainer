@@ -22,6 +22,9 @@ export const TEK_CYAN = '#29E0C8';
 export const TEK_GOLD = '#E8C46A';
 
 export const PLAYABLE_FLOOR_EDGE_M = 20;
+export const WORLD_GROUND_TILE_M = 4;
+/** Textured Stonecrest floor reaches the Tek hex-dome so no inner ground seam shows first. */
+export const WORLD_GROUND_RADIUS_M = TEK_DOME_RADIUS;
 export const GROUND_SKIRT_Y = -0.018;
 export const GROUND_SKIRT_RADIUS_M = 118;
 export const GROUND_SKIRT_COLOR = '#8A6B45';
@@ -103,6 +106,47 @@ void main() {
 export interface PlayablePoint {
   x: number;
   z: number;
+}
+
+export function worldGroundUvRepeat(
+  radiusM = WORLD_GROUND_RADIUS_M,
+  tileM = WORLD_GROUND_TILE_M,
+): number {
+  return (radiusM * 2) / tileM;
+}
+
+export function tileIntersectsGroundDisk(
+  centerX: number,
+  centerZ: number,
+  radiusM = WORLD_GROUND_RADIUS_M,
+  tileM = WORLD_GROUND_TILE_M,
+): boolean {
+  const half = tileM * 0.5;
+  const closestX = Math.max(centerX - half, Math.min(0, centerX + half));
+  const closestZ = Math.max(centerZ - half, Math.min(0, centerZ + half));
+  return Math.hypot(closestX, closestZ) <= radiusM + 1e-6;
+}
+
+export function stonecrestGroundExtensionCenters(
+  radiusM = WORLD_GROUND_RADIUS_M,
+  tileM = WORLD_GROUND_TILE_M,
+  innerHalf = PLAYABLE_FLOOR_EDGE_M,
+): Array<{ x: number; z: number }> {
+  const centers: Array<{ x: number; z: number }> = [];
+  const extent = Math.ceil(radiusM / tileM) * tileM;
+  for (let x = -extent + tileM * 0.5; x <= extent - tileM * 0.5 + 1e-6; x += tileM) {
+    for (let z = -extent + tileM * 0.5; z <= extent - tileM * 0.5 + 1e-6; z += tileM) {
+      const fullyInsideInner =
+        x + tileM * 0.5 <= innerHalf + 1e-6
+        && x - tileM * 0.5 >= -innerHalf - 1e-6
+        && z + tileM * 0.5 <= innerHalf + 1e-6
+        && z - tileM * 0.5 >= -innerHalf - 1e-6;
+      if (fullyInsideInner) continue;
+      if (!tileIntersectsGroundDisk(x, z, radiusM, tileM)) continue;
+      centers.push({ x, z });
+    }
+  }
+  return centers;
 }
 
 export function clampToPlayableSquare(

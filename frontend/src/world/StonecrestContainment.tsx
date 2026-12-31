@@ -7,7 +7,7 @@ import {
   GROUND_SKIRT_OUTER_COLOR,
   GROUND_SKIRT_RADIUS_M,
   GROUND_SKIRT_Y,
-  PLAYABLE_FLOOR_EDGE_M,
+  WORLD_GROUND_RADIUS_M,
   RIDGE_MAX_HEIGHT_M,
   RIDGE_RING_INNER_M,
   RIDGE_RING_OUTER_M,
@@ -76,7 +76,7 @@ export function StonecrestGroundSkirt() {
         frustumCulled={false}
         raycast={IGNORE_RAYCAST}
       >
-        <ringGeometry args={[PLAYABLE_FLOOR_EDGE_M + 8, GROUND_SKIRT_RADIUS_M, 72]} />
+        <ringGeometry args={[WORLD_GROUND_RADIUS_M, GROUND_SKIRT_RADIUS_M, 72]} />
         <meshStandardMaterial
           color={GROUND_SKIRT_OUTER_COLOR}
           roughness={1}

@@ -24,6 +24,7 @@ interface WorldCanvasProps {
   fieldCompanion: FieldCompanion;
   companionWalking: boolean;
   tailSlamSeq: number;
+  actionSeq: number;
   sonarActive: boolean;
   sonarAge: number;
   sonarRadius: number;

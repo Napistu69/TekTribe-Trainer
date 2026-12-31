@@ -12,7 +12,9 @@ export interface WorldTool {
   unlocked: boolean;
 }
 
-export type FieldCompanion = 'dodo' | 'parasaur' | 'ankylo';
+import type { WorldFieldSpecies } from './worldCompanionCatalog';
+
+export type { WorldFieldSpecies as FieldCompanion } from './worldCompanionCatalog';
 
 export interface WorldNode {
   node_id: string;
@@ -79,12 +81,8 @@ export interface WorldState {
   pickup_radius_bonus_m?: number;
   tek_magnet_m?: number;
   active_companion: WorldCompanion | null;
-  active_field_companion?: FieldCompanion;
-  field_companions?: {
-    dodo: WorldCompanion | null;
-    parasaur: WorldCompanion | null;
-    ankylo: WorldCompanion | null;
-  };
+  active_field_companion?: WorldFieldSpecies;
+  field_companions?: Partial<Record<WorldFieldSpecies, WorldCompanion | null>>;
   active_guide: { guide_id: string; glb: string | null };
   nodes: WorldNode[];
   daily: WorldDaily;

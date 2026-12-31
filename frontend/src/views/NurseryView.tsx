@@ -340,7 +340,7 @@ export function NurseryView({ embedded = false }: { embedded?: boolean } = {}) {
   const handleSetActive = async (target: CollectibleCompanion) => {
     setSelectedCompanion(target.uuid);
     if (!isFieldCompanionSpecies(target.species)) {
-      setMessage('Only Dodo, Parasaur, and Ankylo can take the field.');
+      setMessage('Hatch or unlock this companion before sending it into Stonecrest Edge.');
       return;
     }
     const ok = await setActiveFieldCompanion(target.species);
