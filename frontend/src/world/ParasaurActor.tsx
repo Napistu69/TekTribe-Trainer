@@ -114,6 +114,7 @@ export function ParasaurActor({
   walking,
   pinging,
   pingAge,
+  actionSeq = 0,
   onCompanion,
 }: {
   position: Vec2;
@@ -121,6 +122,7 @@ export function ParasaurActor({
   walking: boolean;
   pinging: boolean;
   pingAge: number;
+  actionSeq?: number;
   onCompanion: () => void;
 }) {
   const gltf = useGLB(PARASAUR_GLB);
@@ -131,9 +133,22 @@ export function ParasaurActor({
   const pingClock = useRef(0);
   const walkingRef = useRef(walking);
   const pingingRef = useRef(pinging);
+  const lastAction = useRef(actionSeq);
+  const acting = useRef(false);
   const scene = useMemo(() => (gltf ? cloneSkinnedGltfScene(gltf) : null), [gltf]);
   walkingRef.current = walking;
   pingingRef.current = pinging;
+
+  useLayoutEffect(() => {
+    if (actionSeq === lastAction.current) return;
+    lastAction.current = actionSeq;
+    if (pingingRef.current) return;
+    const sonar = actions.current[PARASAUR_SONAR];
+    if (!sonar) return;
+    acting.current = true;
+    fadeParasaurClip(actions.current, current.current, PARASAUR_SONAR, SONAR_FADE_S, true);
+    current.current = PARASAUR_SONAR;
+  }, [actionSeq]);
 
   useLayoutEffect(() => {
     if (!scene) return;
@@ -172,6 +187,7 @@ export function ParasaurActor({
     }
     const onFinished = (event: { action: THREE.AnimationAction }) => {
       if (event.action.getClip().name !== PARASAUR_SONAR) return;
+      acting.current = false;
       if (pingingRef.current) return;
       const resume = walkingRef.current ? PARASAUR_WALK : PARASAUR_IDLE;
       fadeParasaurClip(actions.current, PARASAUR_SONAR, resume, LOCOMOTION_FADE_S, false);
@@ -194,7 +210,7 @@ export function ParasaurActor({
 
   useFrame((_, dt) => {
     mixer.current?.update(dt);
-    const desired = pinging ? PARASAUR_SONAR : walking ? PARASAUR_WALK : PARASAUR_IDLE;
+    const desired = pinging || acting.current ? PARASAUR_SONAR : walking ? PARASAUR_WALK : PARASAUR_IDLE;
     if (desired !== current.current) {
       fadeParasaurClip(
         actions.current,

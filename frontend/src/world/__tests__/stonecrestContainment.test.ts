@@ -9,6 +9,11 @@ import {
   GROUND_SKIRT_Y,
   PLAYABLE_FLOOR_EDGE_M,
   PLAYABLE_HALF_EXTENT,
+  WORLD_GROUND_RADIUS_M,
+  WORLD_GROUND_TILE_M,
+  stonecrestGroundExtensionCenters,
+  tileIntersectsGroundDisk,
+  worldGroundUvRepeat,
   RIDGE_MAX_TOP_Y,
   RIDGE_RING_INNER_M,
   SKY_DOME_RADIUS,
@@ -71,6 +76,21 @@ describe('Stonecrest ARK containment helpers', () => {
     expect(RIDGE_MAX_TOP_Y).toBeLessThan(FP_EYE_HEIGHT);
     expect(GROUND_SKIRT_RADIUS_M).toBeGreaterThan(PLAYABLE_FLOOR_EDGE_M + 40);
     expect(GROUND_SKIRT_Y).toBeLessThan(0);
+    expect(WORLD_GROUND_RADIUS_M).toBe(TEK_DOME_RADIUS);
+    expect(worldGroundUvRepeat()).toBeCloseTo((WORLD_GROUND_RADIUS_M * 2) / WORLD_GROUND_TILE_M, 6);
+    expect(tileIntersectsGroundDisk(22, 0)).toBe(true);
+    expect(tileIntersectsGroundDisk(30, 30)).toBe(false);
+    const extension = stonecrestGroundExtensionCenters();
+    expect(extension.length).toBeGreaterThan(8);
+    expect(extension.every((tile) => Math.hypot(tile.x, tile.z) > PLAYABLE_FLOOR_EDGE_M - WORLD_GROUND_TILE_M)).toBe(true);
+    const covers = (x: number, z: number) => extension.some((tile) => (
+      Math.abs(x - tile.x) <= WORLD_GROUND_TILE_M * 0.5 + 1e-6
+      && Math.abs(z - tile.z) <= WORLD_GROUND_TILE_M * 0.5 + 1e-6
+    ));
+    expect(covers(PLAYABLE_FLOOR_EDGE_M + 1.2, 0)).toBe(true);
+    expect(covers(WORLD_GROUND_RADIUS_M - 0.05, 0)).toBe(true);
+    expect(covers(0, -(WORLD_GROUND_RADIUS_M - 0.05))).toBe(true);
+    expect(readSrc('world/StonecrestTerrain.tsx')).toContain('kit.geometry.clone()');
   });
 
   it('verifies staged cubemap faces by hash and byte size', () => {

@@ -2,7 +2,22 @@ export const COLOR_REGION_IDS = ['R0', 'R1', 'R2', 'R3', 'R4', 'R5'] as const;
 
 export type ColorRegionId = (typeof COLOR_REGION_IDS)[number];
 
-export const FIELD_COMPANION_SPECIES = ['dodo', 'parasaur', 'ankylo'] as const;
+export const FIELD_COMPANION_SPECIES = [
+  'dodo',
+  'parasaur',
+  'ankylo',
+  'raptor',
+  'dilo',
+  'trike',
+  'stego',
+  'carno',
+  'rex',
+  'spino',
+  'allo',
+  'mantis',
+  'ptera',
+  'argent',
+] as const;
 
 export type FieldCompanionSpecies = (typeof FIELD_COMPANION_SPECIES)[number];
 
@@ -325,7 +340,39 @@ export function companionImage(species: string): string {
 }
 
 export function isFieldCompanionSpecies(species: string): species is FieldCompanionSpecies {
-  return (FIELD_COMPANION_SPECIES as readonly string[]).includes(species);
+  const key = species.trim().toLowerCase().replace(/[\s_-]+/g, '');
+  const aliases: Record<string, FieldCompanionSpecies> = {
+    dodo: 'dodo',
+    raphus: 'dodo',
+    parasaur: 'parasaur',
+    parasaurolophus: 'parasaur',
+    ankylo: 'ankylo',
+    ankylosaurus: 'ankylo',
+    raptor: 'raptor',
+    velociraptor: 'raptor',
+    dilo: 'dilo',
+    dilophosaurus: 'dilo',
+    trike: 'trike',
+    triceratops: 'trike',
+    stego: 'stego',
+    stegosaurus: 'stego',
+    carno: 'carno',
+    carnotaurus: 'carno',
+    rex: 'rex',
+    trex: 'rex',
+    tyrannosaurus: 'rex',
+    tyrannosaurusrex: 'rex',
+    spino: 'spino',
+    spinosaurus: 'spino',
+    allo: 'allo',
+    allosaurus: 'allo',
+    mantis: 'mantis',
+    ptera: 'ptera',
+    pteranodon: 'ptera',
+    argent: 'argent',
+    argentavis: 'argent',
+  };
+  return Boolean(aliases[key]);
 }
 
 export function companionLevel(companion: CollectibleCompanion): number {

@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import arenaLayout from './arena_layout.json';
 import { PALETTE } from './stonecrestPalette';
+import { stonecrestGroundExtensionCenters, WORLD_GROUND_TILE_M } from './stonecrestContainment';
 import { useGLB } from './useGLB';
 
 export const TERRAIN_GLB = '/assets/3d/terrain/stonecrest_terrain_kit_v01.glb';
@@ -37,9 +38,10 @@ const LAYOUT = arenaLayout as unknown as {
 const SEAM_PIECES = new Set<TerrainPiece>(['mycelial_seam_straight', 'mycelial_seam_node']);
 const SEAM_REST = 0.25;
 const SEAM_SCAN_PEAK = 0.72;
-const TILE = 4;
+const TILE = WORLD_GROUND_TILE_M;
 const GRID = 10;
 const ORIGIN = -18;
+const GROUND_EXTENSION = stonecrestGroundExtensionCenters();
 const IGNORE_RAYCAST = () => undefined;
 
 interface PieceKit {
@@ -96,6 +98,7 @@ function TerrainFallback() {
   const ground = useRef<THREE.InstancedMesh>(null);
   const path = useRef<THREE.InstancedMesh>(null);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const groundSlots = GRID * GRID + GROUND_EXTENSION.length;
 
   useLayoutEffect(() => {
     if (!ground.current || !path.current) return;
@@ -119,6 +122,14 @@ function TerrainFallback() {
         }
       }
     }
+    GROUND_EXTENSION.forEach((tile) => {
+      dummy.position.set(tile.x, 0, tile.z);
+      dummy.rotation.set(-Math.PI / 2, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      ground.current?.setMatrixAt(g, dummy.matrix);
+      g += 1;
+    });
     ground.current.count = g;
     path.current.count = p;
     ground.current.instanceMatrix.needsUpdate = true;
@@ -129,7 +140,7 @@ function TerrainFallback() {
     <group>
       <instancedMesh
         ref={ground}
-        args={[undefined, undefined, GRID * GRID]}
+        args={[undefined, undefined, groundSlots]}
         frustumCulled={false}
         raycast={IGNORE_RAYCAST}
       >
@@ -150,6 +161,51 @@ function TerrainFallback() {
         <meshStandardMaterial color={PALETTE.path} roughness={0.9} metalness={0} />
       </instancedMesh>
     </group>
+  );
+}
+
+function groundExtensionYaw(tile: { x: number; z: number }): number {
+  const ix = Math.round((tile.x + 18) / WORLD_GROUND_TILE_M);
+  const iz = Math.round((tile.z + 18) / WORLD_GROUND_TILE_M);
+  return ((ix + iz) % 4) * (Math.PI / 2);
+}
+
+function applyGroundExtensionMatrices(mesh: THREE.InstancedMesh, dummy: THREE.Object3D): void {
+  GROUND_EXTENSION.forEach((tile, index) => {
+    dummy.position.set(tile.x, 0, tile.z);
+    dummy.rotation.set(0, groundExtensionYaw(tile), 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index, dummy.matrix);
+  });
+  mesh.count = GROUND_EXTENSION.length;
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.computeBoundingSphere();
+}
+
+function GroundExtension({ kit }: { kit: PieceKit }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  // Keep a private geometry so the outer 4 m earth ring can instance beside the inner floor.
+  const geometry = useMemo(() => kit.geometry.clone(), [kit.geometry]);
+
+  useLayoutEffect(() => () => geometry.dispose(), [geometry]);
+
+  useLayoutEffect(() => {
+    if (!mesh.current) return;
+    applyGroundExtensionMatrices(mesh.current, dummy);
+  }, [dummy, geometry]);
+
+  if (GROUND_EXTENSION.length === 0) return null;
+
+  return (
+    <instancedMesh
+      ref={mesh}
+      args={[geometry, kit.material, GROUND_EXTENSION.length]}
+      frustumCulled={false}
+      dispose={null}
+      raycast={IGNORE_RAYCAST}
+    />
   );
 }
 
@@ -242,18 +298,21 @@ export function StonecrestTerrain({
     };
     debug.loaded = true;
     debug.pieces = kits.pieces.length;
-    debug.instances = kits.pieces.reduce((sum, piece) => sum + piece.placements.length, 0);
+    debug.instances = kits.pieces.reduce((sum, piece) => sum + piece.placements.length, 0) + GROUND_EXTENSION.length;
     debug.emissiveIntensity = pulse;
     (window as typeof window & { __tektribeTerrain?: typeof debug }).__tektribeTerrain = debug;
   });
 
   if (!kits) return <TerrainFallback />;
 
+  const earth = kits.pieces.find((kit) => kit.name === 'tile_earth_flat');
+
   return (
     <group>
       {kits.pieces.map((kit) => (
         <PieceInstances key={kit.name} kit={kit} />
       ))}
+      {earth && <GroundExtension kit={earth} />}
     </group>
   );
 }

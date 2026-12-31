@@ -6,13 +6,16 @@ import { NodeMesh } from './NodeMesh';
 import { StonecrestTerrain } from './StonecrestTerrain';
 import { cloneSkinnedGltfScene, useGLB } from './useGLB';
 import { AnkyloActor } from './AnkyloActor';
+import { Companion3D } from './Companion3D';
 import { BuriedVeinMarker, ParasaurActor, SonarRing } from './ParasaurActor';
+import { worldCompanionLook } from './worldCompanionCatalog';
 import { BasaltRidgeRing, StonecrestGroundSkirt, StonecrestSkyDome, TekContainmentDome } from './StonecrestContainment';
 import { FirstPersonViewmodel } from './FirstPersonViewmodel';
 import { HarvestFx, type HarvestBurst } from './HarvestFx';
 import { MagnetPull, nodeTypeForPickup } from './PickupDrop';
 import { OverseerGuide } from './OverseerGuide';
 import { FP_FOG, FP_FOG_DENSITY } from './cameraMode';
+import { WORLD_GROUND_RADIUS_M } from './stonecrestContainment';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
 
@@ -29,6 +32,7 @@ interface SceneProps {
   fieldCompanion: FieldCompanion;
   companionWalking: boolean;
   tailSlamSeq: number;
+  actionSeq: number;
   sonarActive: boolean;
   sonarAge: number;
   sonarRadius: number;
@@ -218,6 +222,7 @@ export function StonecrestEdgeScene({
   fieldCompanion,
   companionWalking,
   tailSlamSeq,
+  actionSeq,
   sonarActive,
   sonarAge,
   sonarRadius,
@@ -260,7 +265,7 @@ export function StonecrestEdgeScene({
       <TekContainmentDome playerX={avatar.x} playerZ={avatar.z} />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.13, 0]}>
-        <planeGeometry args={[40, 40]} />
+        <planeGeometry args={[WORLD_GROUND_RADIUS_M * 2, WORLD_GROUND_RADIUS_M * 2]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
@@ -330,6 +335,7 @@ export function StonecrestEdgeScene({
           walking={companionWalking}
           pinging={sonarActive}
           pingAge={sonarAge}
+          actionSeq={actionSeq}
           onCompanion={onCompanion}
         />
       ) : fieldCompanion === 'ankylo' ? (
@@ -340,7 +346,7 @@ export function StonecrestEdgeScene({
           tailSlamSeq={tailSlamSeq}
           onCompanion={onCompanion}
         />
-      ) : (
+      ) : fieldCompanion === 'dodo' ? (
         <DodoActor
           position={companion}
           yaw={companionYaw}
@@ -348,8 +354,18 @@ export function StonecrestEdgeScene({
           walking={companionWalking}
           onCompanion={onCompanion}
         />
+      ) : (
+        <Companion3D
+          key={fieldCompanion}
+          species={fieldCompanion}
+          position={companion}
+          yaw={companionYaw}
+          walking={companionWalking}
+          actionSeq={actionSeq}
+          onCompanion={onCompanion}
+        />
       )}
-      <BlobShadow x={companion.x} z={companion.z} radius={fieldCompanion === 'ankylo' ? 0.72 : 0.48} />
+      <BlobShadow x={companion.x} z={companion.z} radius={worldCompanionLook(fieldCompanion).shadowRadius} />
       <OverseerGuide scanning={scanning} scanAge={scanAge} speaking={guideSpeaking} avatar={avatar} />
       <ScanRings nodes={nodes.filter((node) => !node.buried)} scanning={scanning} toolTier={toolTier} />
       <ScanPulse origin={scanOrigin} age={scanAge} active={scanning} />
