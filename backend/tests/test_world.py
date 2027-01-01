@@ -840,7 +840,23 @@ async def test_sonar_requires_parasaur_and_rejects_dodo(schema_ready):
 
 
 @pytest.mark.asyncio
-async def test_parasaur_sonar_reveals_buried_veins_with_base_tuning(schema_ready, no_bonus_drops):
+async def test_parasaur_sonar_reveals_buried_veins_with_base_tuning(
+    schema_ready, no_bonus_drops, monkeypatch
+):
+    # The reveal window is a Redis TTL (12 s wall clock). On a loaded host a
+    # single state hop can eat >8 s, expiring the key before the GET and making
+    # this assertion fail for reasons unrelated to the code under test. Pin the
+    # reveal TTL read so the assertion is deterministic; cooldown TTLs still use
+    # the real clock.
+    real_pttl = world_service._pttl_seconds
+
+    async def _pinned_reveal_pttl(client, key):
+        if key.startswith("world:sonar:reveal:"):
+            return 9.0
+        return await real_pttl(client, key)
+
+    monkeypatch.setattr(world_service, "_pttl_seconds", _pinned_reveal_pttl)
+
     user = await _create_user()
     companion = await _create_companion(user.id, species="parasaur", name="Echo")
     await _grant_items(user.id, {"tool_metal_pickaxe": 1})
