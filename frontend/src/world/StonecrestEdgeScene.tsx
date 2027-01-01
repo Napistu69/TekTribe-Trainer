@@ -15,7 +15,7 @@ import { HarvestFx, type HarvestBurst } from './HarvestFx';
 import { MagnetPull, nodeTypeForPickup } from './PickupDrop';
 import { OverseerGuide } from './OverseerGuide';
 import { FP_FOG, FP_FOG_DENSITY } from './cameraMode';
-import { WORLD_GROUND_RADIUS_M } from './stonecrestContainment';
+import { WORLD_GROUND_RADIUS_M } from './stonecrestConstants';
 import type { FieldCompanion, ToolTier, Vec2, WorldNode } from './types';
 import { worldAudio } from './worldAudio';
 

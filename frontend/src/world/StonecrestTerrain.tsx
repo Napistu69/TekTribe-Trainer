@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import arenaLayout from './arena_layout.json';
 import { PALETTE } from './stonecrestPalette';
-import { stonecrestGroundExtensionCenters, WORLD_GROUND_TILE_M } from './stonecrestContainment';
+import { stonecrestGroundExtensionCenters, WORLD_GROUND_TILE_M } from './stonecrestConstants';
 import { useGLB } from './useGLB';
 
 export const TERRAIN_GLB = '/assets/3d/terrain/stonecrest_terrain_kit_v01.glb';
