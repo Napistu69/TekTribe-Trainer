@@ -25,3 +25,17 @@ Origin had moved (`5e817cb` → `219dae9`, PR #60 world-companions); the 19 loca
 
 ## Next action for the seat
 Push the 20-ahead rebased chain as a fresh branch (main push stays held — ci.yml/fly-deploy), then make the sonar test load-proof: derive the state-read deadline from a monotonic budget or widen `SONAR_REVEAL_S` test margin, so the wall-clock flake can't mask real regressions on busy hosts.
+
+---
+
+## ADDENDUM (seat, 2027-01-01): branch published + sonar flake fixed
+
+- Branch published: `game-engineer/audit-2027-01-01` at `ce96b8f` (21 ahead of
+  origin/main). `main` push still held for the Weaver (ci.yml + fly-deploy).
+- Sonar flake fixed in `tests/test_world.py` (`6752837`): the reveal window is a
+  12 s Redis TTL and a slow host expires it between the sonar POST and the state
+  GET. The test now monkeypatches `world_service._pttl_seconds` so reveal keys
+  (`world:sonar:reveal:*`) return a pinned 9.0 s while cooldown keys still read
+  the real clock. Verified: `1 passed, 37.93 s` under the same load.
+- Only that one test used the revealed-True pattern (grepped for siblings).
+
